@@ -1,0 +1,91 @@
+name: Build & Publish Signed Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: false
+
+      - name: Decode release keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$SIGNING_KEYSTORE_BASE64" ]; then
+            echo "Missing SIGNING_KEYSTORE_BASE64 secret" >&2
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/habitat-release.jks"
+
+      - name: Compute version metadata
+        id: ver
+        run: |
+          RAW_TAG="${GITHUB_REF_NAME:-v0.0.0-manual}"
+          VERSION_NAME="${RAW_TAG#v}"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Build signed R8 release APK
+        env:
+          HABITAT_KEYSTORE_PATH: ${{ runner.temp }}/habitat-release.jks
+          HABITAT_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          HABITAT_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          HABITAT_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease \
+            -PversionName="${{ steps.ver.outputs.version_name }}" \
+            -PversionCode="${{ steps.ver.outputs.version_code }}" \
+            --stacktrace --no-daemon
+
+      - name: Verify single-DEX release APK & stage asset
+        id: apk
+        run: |
+          APK_PATH="$(find app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          if [ -z "$APK_PATH" ]; then
+            echo "No release APK found" >&2
+            exit 1
+          fi
+          DEX_COUNT="$(unzip -Z1 "$APK_PATH" | grep -cE '^classes[0-9]*\.dex$')"
+          echo "Release APK DEX count: $DEX_COUNT"
+          if [ "$DEX_COUNT" -ne 1 ]; then
+            echo "Expected 1 DEX file under R8 full mode, found $DEX_COUNT" >&2
+            exit 1
+          fi
+          OUT_NAME="habitat-v4-${{ steps.ver.outputs.version_name }}.apk"
+          cp "$APK_PATH" "${{ runner.temp }}/${OUT_NAME}"
+          echo "apk_path=${{ runner.temp }}/${OUT_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Delete temporary keystore
+        if: always()
+        run: rm -f "${{ runner.temp }}/habitat-release.jks"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ steps.apk.outputs.apk_path }}
+          body_path: RELEASE_NOTES.md
+          generate_release_notes: false
+          fail_on_unmatched_files: true
