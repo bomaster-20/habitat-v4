@@ -1,10 +1,12 @@
 package com.habitat.companion.v4.core.domain.model
 
+import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.serialization.Serializable
 
 /**
- * Allow-listed non-secret backup payload (schemaVersion = 1, Slice 0 compatible).
- * Optional defaulted Slice 1 fields keep older Slice 0 backups importable.
+ * Allow-listed non-secret backup payload (schemaVersion = 1, Slice 0/1/2 compatible).
+ * Optional defaulted fields keep older backups importable.
  * Zero API key, token, or credential fields exist here — not even nullable.
  */
 @Serializable
@@ -25,6 +27,12 @@ data class BackupPayload(
     val weekendDays: List<String> = AppSettings.DEFAULT_WEEKEND_DAYS.map { it.name },
     val onboardingComplete: Boolean = false,
     val geminiModelId: String = AppSettings.DEFAULT_GEMINI_MODEL,
+    val proofQuickMinutes: Int = ProofPayoutConfig.DEFAULT_QUICK_MINUTES,
+    val proofDeepMinutes: Int = ProofPayoutConfig.DEFAULT_DEEP_MINUTES,
+    val proofHeavyMinutes: Int = ProofPayoutConfig.DEFAULT_HEAVY_MINUTES,
+    val proofFailMinutes: Int = ProofPayoutConfig.DEFAULT_FAIL_MINUTES,
+    val proofStrictness: String = ProofStrictness.STRICT.name,
+    val proofVerificationEnabled: Boolean = true,
     val selectedCurboxPackage: String? = null,
     val curboxUnlockConditionId: String = AppSettings.DEFAULT_UNLOCK_CONDITION_ID,
     val earlyRelockSnapFocusEnabled: Boolean = false,
@@ -32,6 +40,10 @@ data class BackupPayload(
     val companionHostEnabled: Boolean = false,
     val autoDndOnHardLock: Boolean = false,
     val tamperNotificationsEnabled: Boolean = false,
+    val tasksOrgSyncEnabled: Boolean = false,
+    val voiceAiRefineEnabled: Boolean = true,
+    val subtaskMicroPayoutEnabled: Boolean = false,
+    val subtaskMicroPayoutMinutes: Int = AppSettings.DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES,
     val enabledModules: List<String> = ModuleRegistry.defaultEnabledIds().map { it.name },
 ) {
     fun toAppSettings(): AppSettings {
@@ -62,6 +74,12 @@ data class BackupPayload(
             weekendDays = parsedWeekend,
             onboardingComplete = onboardingComplete,
             geminiModelId = geminiModelId.trim().ifBlank { AppSettings.DEFAULT_GEMINI_MODEL },
+            proofQuickMinutes = proofQuickMinutes.coerceIn(0, 180),
+            proofDeepMinutes = proofDeepMinutes.coerceIn(0, 240),
+            proofHeavyMinutes = proofHeavyMinutes.coerceIn(0, 360),
+            proofFailMinutes = proofFailMinutes.coerceIn(0, 60),
+            proofStrictness = safeEnumValueOf(proofStrictness, ProofStrictness.STRICT),
+            proofVerificationEnabled = proofVerificationEnabled,
             selectedCurboxPackage = selectedCurboxPackage?.trim()?.takeIf { it.isNotEmpty() },
             curboxUnlockConditionId = curboxUnlockConditionId.trim()
                 .ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID },
@@ -70,6 +88,10 @@ data class BackupPayload(
             companionHostEnabled = companionHostEnabled,
             autoDndOnHardLock = autoDndOnHardLock,
             tamperNotificationsEnabled = tamperNotificationsEnabled,
+            tasksOrgSyncEnabled = tasksOrgSyncEnabled,
+            voiceAiRefineEnabled = voiceAiRefineEnabled,
+            subtaskMicroPayoutEnabled = subtaskMicroPayoutEnabled,
+            subtaskMicroPayoutMinutes = subtaskMicroPayoutMinutes.coerceIn(0, 15),
             enabledModules = parsedModules,
         )
     }
@@ -96,6 +118,12 @@ data class BackupPayload(
                 weekendDays = settings.weekendDays.map { it.name }.sorted(),
                 onboardingComplete = settings.onboardingComplete,
                 geminiModelId = settings.geminiModelId,
+                proofQuickMinutes = settings.proofQuickMinutes,
+                proofDeepMinutes = settings.proofDeepMinutes,
+                proofHeavyMinutes = settings.proofHeavyMinutes,
+                proofFailMinutes = settings.proofFailMinutes,
+                proofStrictness = settings.proofStrictness.name,
+                proofVerificationEnabled = settings.proofVerificationEnabled,
                 selectedCurboxPackage = settings.selectedCurboxPackage,
                 curboxUnlockConditionId = settings.curboxUnlockConditionId,
                 earlyRelockSnapFocusEnabled = settings.earlyRelockSnapFocusEnabled,
@@ -103,6 +131,10 @@ data class BackupPayload(
                 companionHostEnabled = settings.companionHostEnabled,
                 autoDndOnHardLock = settings.autoDndOnHardLock,
                 tamperNotificationsEnabled = settings.tamperNotificationsEnabled,
+                tasksOrgSyncEnabled = settings.tasksOrgSyncEnabled,
+                voiceAiRefineEnabled = settings.voiceAiRefineEnabled,
+                subtaskMicroPayoutEnabled = settings.subtaskMicroPayoutEnabled,
+                subtaskMicroPayoutMinutes = settings.subtaskMicroPayoutMinutes,
                 enabledModules = settings.enabledModules.map { it.name }.sorted(),
             )
         }

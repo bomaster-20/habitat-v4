@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
@@ -41,6 +44,8 @@ import com.habitat.companion.v4.integration.curbox.CurboxBinderClient
 @Composable
 fun FocusScreen(
     viewModel: FocusViewModel,
+    onOpenSubmitProof: () -> Unit,
+    onOpenProofGallery: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,6 +91,16 @@ fun FocusScreen(
                 verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
             ) {
                 Text("Focus", style = MaterialTheme.typography.headlineMedium)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onOpenSubmitProof,
+                        modifier = Modifier.weight(1f).testTag("focus_open_submit_proof"),
+                    ) { Text("Verify Proof") }
+                    OutlinedButton(
+                        onClick = onOpenProofGallery,
+                        modifier = Modifier.weight(1f).testTag("focus_open_proof_gallery"),
+                    ) { Text("Proof Vault") }
+                }
                 if (isTablet) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

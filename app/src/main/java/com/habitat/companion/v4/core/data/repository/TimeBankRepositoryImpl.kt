@@ -69,6 +69,20 @@ class TimeBankRepositoryImpl(
             }
         }
 
+    override val allEntries: Flow<List<TimeBankEntry>> =
+        timeBankDao.observeAll().map { rows ->
+            rows.map { r ->
+                TimeBankEntry(
+                    id = r.id,
+                    deltaMinutes = r.deltaMinutes,
+                    type = safeEnumValueOf(r.type, TimeBankEntryType.EARN),
+                    label = r.label,
+                    idempotencyKey = r.idempotencyKey,
+                    createdAtEpochMs = r.createdAtEpochMs,
+                )
+            }
+        }
+
     override suspend fun getBalanceMinutes(): Int = timeBankDao.getBalanceMinutes()
 
     override suspend fun credit(

@@ -30,6 +30,10 @@ fun TodayScreen(
     viewModel: TodayViewModel,
     onOpenSettings: () -> Unit,
     onOpenFocus: () -> Unit,
+    onOpenSubmitProof: () -> Unit,
+    onOpenProofGallery: () -> Unit,
+    onOpenWrapped: () -> Unit,
+    onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -61,6 +65,8 @@ fun TodayScreen(
                                 hapticSnap()
                                 viewModel.onBadgeTapped()
                             })
+                            TodayUpNextCard(state, onOpenTasks)
+                            ProofVaultQuickCard(state, onOpenSubmitProof, onOpenProofGallery, onOpenWrapped)
                             StorageSpineCard(state, onOpenFocus)
                         }
                         Column(
@@ -76,6 +82,8 @@ fun TodayScreen(
                         hapticSnap()
                         viewModel.onBadgeTapped()
                     })
+                    TodayUpNextCard(state, onOpenTasks)
+                    ProofVaultQuickCard(state, onOpenSubmitProof, onOpenProofGallery, onOpenWrapped)
                     StorageSpineCard(state, onOpenFocus)
                     SummaryChipsCard(state, onOpenSettings)
                     ModuleRegistryCard(state, viewModel::onModuleSelected)

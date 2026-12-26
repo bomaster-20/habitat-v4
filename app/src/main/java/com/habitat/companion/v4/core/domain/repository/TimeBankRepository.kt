@@ -20,6 +20,7 @@ sealed interface RefundResult {
 interface TimeBankRepository {
     val summary: Flow<TimeBankSummary>
     val recentEntries: Flow<List<TimeBankEntry>>
+    val allEntries: Flow<List<TimeBankEntry>>
 
     suspend fun getBalanceMinutes(): Int
     suspend fun credit(

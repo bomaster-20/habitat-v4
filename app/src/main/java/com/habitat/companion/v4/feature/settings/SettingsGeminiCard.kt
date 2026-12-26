@@ -1,0 +1,230 @@
+package com.habitat.companion.v4.feature.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.ai.GeminiModelPresets
+import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsGeminiCard(
+    settings: AppSettings,
+    hasApiKey: Boolean,
+    pinging: Boolean,
+    pingMessage: String?,
+    pingIsError: Boolean,
+    onSaveApiKey: (String) -> Unit,
+    onClearApiKey: () -> Unit,
+    onTestConnection: () -> Unit,
+    onSelectModelId: (String) -> Unit,
+    onRequestQuickMinutes: (Int) -> Unit,
+    onRequestDeepMinutes: (Int) -> Unit,
+    onRequestHeavyMinutes: (Int) -> Unit,
+    onRequestFailMinutes: (Int) -> Unit,
+    onRequestStrictness: (ProofStrictness) -> Unit,
+    onRequestVerificationEnabled: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var apiKeyDraft by remember { mutableStateOf("") }
+    var customModelDraft by remember(settings.geminiModelId) { mutableStateOf(settings.geminiModelId) }
+
+    HabitatSurfaceCard(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Outlined.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Text("Gemini & Proof Economy", style = MaterialTheme.typography.titleMedium)
+        }
+        Text(
+            text = if (hasApiKey) "Key stored in AndroidKeyStore vault (noBackupFilesDir)." else "No key saved yet. Never backed up or logged.",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (hasApiKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = apiKeyDraft,
+            onValueChange = { apiKeyDraft = it },
+            label = { Text(if (hasApiKey) "Replace Gemini API key" else "Paste Gemini API key") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().testTag("setting_gemini_key_input"),
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    if (apiKeyDraft.isNotBlank()) {
+                        onSaveApiKey(apiKeyDraft)
+                        apiKeyDraft = ""
+                    }
+                },
+                enabled = apiKeyDraft.isNotBlank(),
+                modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
+            ) { Text("Save Key") }
+            OutlinedButton(
+                onClick = onTestConnection,
+                enabled = hasApiKey && !pinging,
+                modifier = Modifier.weight(1f).testTag("setting_gemini_test_ping"),
+            ) {
+                if (pinging) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Test Ping")
+                }
+            }
+            if (hasApiKey) {
+                TextButton(onClick = onClearApiKey, modifier = Modifier.testTag("setting_gemini_clear_key")) {
+                    Text("Clear", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        pingMessage?.let { msg ->
+            Text(
+                text = msg,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (pingIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
+        }
+
+        Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(10.dp))
+        Text("Model ID", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GeminiModelPresets.presets.forEach { preset ->
+                FilterChip(
+                    selected = settings.geminiModelId == preset.id,
+                    onClick = { onSelectModelId(preset.id) },
+                    modifier = Modifier.testTag("setting_gemini_model_${preset.id}"),
+                    label = { Text(preset.label) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().paddingTopSafe(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = customModelDraft,
+                onValueChange = { customModelDraft = it },
+                label = { Text("Custom model ID") },
+                singleLine = true,
+                modifier = Modifier.weight(1f).testTag("setting_gemini_custom_model"),
+            )
+            OutlinedButton(
+                onClick = { onSelectModelId(customModelDraft) },
+                modifier = Modifier.testTag("setting_gemini_apply_model"),
+            ) { Text("Use") }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(10.dp))
+        Text("Proof Payouts & Friction", style = MaterialTheme.typography.titleSmall)
+        Text(
+            text = "Tightening applies immediately. Loosening triggers a blunt warning dialog.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        PayoutStepperRow("Quick", settings.proofQuickMinutes, 5, 5..60, onRequestQuickMinutes, "quick")
+        PayoutStepperRow("Deep", settings.proofDeepMinutes, 5, 5..120, onRequestDeepMinutes, "deep")
+        PayoutStepperRow("Heavy", settings.proofHeavyMinutes, 5, 10..180, onRequestHeavyMinutes, "heavy")
+        PayoutStepperRow("On FAIL", settings.proofFailMinutes, 1, 0..15, onRequestFailMinutes, "fail")
+
+        Spacer(Modifier.height(8.dp))
+        Text("Proof Strictness", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProofStrictness.entries.forEach { level ->
+                FilterChip(
+                    selected = settings.proofStrictness == level,
+                    onClick = { onRequestStrictness(level) },
+                    modifier = Modifier.testTag("setting_proof_strictness_${level.name.lowercase()}"),
+                    label = { Text(level.label) },
+                )
+            }
+        }
+        Text(settings.proofStrictness.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Require Gemini Proof Verification", style = MaterialTheme.typography.bodyMedium)
+                Text("Turning OFF saves proofs without grading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(
+                checked = settings.proofVerificationEnabled,
+                onCheckedChange = onRequestVerificationEnabled,
+                modifier = Modifier.testTag("setting_proof_verification_toggle"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun PayoutStepperRow(
+    label: String,
+    value: Int,
+    step: Int,
+    range: IntRange,
+    onChange: (Int) -> Unit,
+    tagKey: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(
+                onClick = { onChange((value - step).coerceIn(range)) },
+                enabled = value > range.first,
+                modifier = Modifier.testTag("setting_payout_${tagKey}_minus"),
+            ) { Text("−$step", style = MaterialTheme.typography.labelLarge.tabular()) }
+            Text("${value}m", style = MaterialTheme.typography.titleSmall.tabular())
+            TextButton(
+                onClick = { onChange((value + step).coerceIn(range)) },
+                enabled = value < range.last,
+                modifier = Modifier.testTag("setting_payout_${tagKey}_plus"),
+            ) { Text("+$step", style = MaterialTheme.typography.labelLarge.tabular()) }
+        }
+    }
+}
+
+private fun Modifier.paddingTopSafe(): Modifier = this

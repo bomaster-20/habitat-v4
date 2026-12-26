@@ -83,12 +83,12 @@ class CheckRequirementActivity : ComponentActivity() {
             requestId.isNotEmpty() &&
             requestId.length <= 100
 
-        if (!valid || requestId == null) {
+        val safeRequestId = requestId?.takeIf { valid } ?: run {
             finish()
             return
         }
 
-        val quoteSeed = requestId.hashCode()
+        val quoteSeed = safeRequestId.hashCode()
         setContent {
             val liveSettings by app.container.settingsRepository.settings.collectAsStateWithLifecycle(
                 initialValue = settings,

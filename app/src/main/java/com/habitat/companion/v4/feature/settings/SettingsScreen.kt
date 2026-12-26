@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
@@ -121,20 +122,24 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
                         ) {
-                            ThemePolarityCard(state.settings.themeConfig, viewModel::setBaseMode, viewModel::setColorScope, viewModel::setPresetId)
-                            ShapeTypographyCard(state.settings.themeConfig, viewModel::setCornerStyle, viewModel::setDensity, viewModel::setFontPairing)
+                            GeminiCardHost(state, viewModel)
                             SettingsCurboxCard(state.settings, viewModel::setEarlyRelockSnapFocus, viewModel::setCompanionHost, viewModel::setAutoDndOnHardLock, viewModel::setTamperNotifications)
+                            SettingsTasksCard(state.settings, viewModel::setTasksOrgSync, viewModel::setVoiceAiRefine, viewModel::requestSubtaskPayoutEnabled, viewModel::requestSubtaskPayoutMinutes)
+                            ThemePolarityCard(state.settings.themeConfig, viewModel::setBaseMode, viewModel::setColorScope, viewModel::setPresetId)
                         }
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
                         ) {
+                            ShapeTypographyCard(state.settings.themeConfig, viewModel::setCornerStyle, viewModel::setDensity, viewModel::setFontPairing)
                             MotionAndChromeCard(state.settings.themeConfig, viewModel::setMotionScale, viewModel::setSimpleMode, viewModel::setNavBarStyle, viewModel::setCelebrationStyle, viewModel::setHapticsEnabled, viewModel::triggerCelebrationPreview)
                             EconomyModulesAndBackupCard(state.settings, viewModel::setEconomyMode, viewModel::setModuleEnabled, viewModel::openBackupSheet)
                         }
                     }
                 } else {
+                    GeminiCardHost(state, viewModel)
                     SettingsCurboxCard(state.settings, viewModel::setEarlyRelockSnapFocus, viewModel::setCompanionHost, viewModel::setAutoDndOnHardLock, viewModel::setTamperNotifications)
+                    SettingsTasksCard(state.settings, viewModel::setTasksOrgSync, viewModel::setVoiceAiRefine, viewModel::requestSubtaskPayoutEnabled, viewModel::requestSubtaskPayoutMinutes)
                     ThemePolarityCard(state.settings.themeConfig, viewModel::setBaseMode, viewModel::setColorScope, viewModel::setPresetId)
                     ShapeTypographyCard(state.settings.themeConfig, viewModel::setCornerStyle, viewModel::setDensity, viewModel::setFontPairing)
                     MotionAndChromeCard(state.settings.themeConfig, viewModel::setMotionScale, viewModel::setSimpleMode, viewModel::setNavBarStyle, viewModel::setCelebrationStyle, viewModel::setHapticsEnabled, viewModel::triggerCelebrationPreview)
@@ -166,5 +171,35 @@ fun SettingsScreen(
                 onDismiss = viewModel::dismissBackupSheet,
             )
         }
+
+        state.pendingFrictionChange?.let { pending ->
+            FrictionWarningDialog(
+                changeSummary = pending.summary,
+                seed = pending.seed,
+                onConfirm = viewModel::confirmPendingFriction,
+                onDismiss = viewModel::dismissPendingFriction,
+            )
+        }
     }
+}
+
+@Composable
+private fun GeminiCardHost(state: SettingsUiState, viewModel: SettingsViewModel) {
+    SettingsGeminiCard(
+        settings = state.settings,
+        hasApiKey = state.hasApiKey,
+        pinging = state.pingInProgress,
+        pingMessage = state.pingMessage,
+        pingIsError = state.pingIsError,
+        onSaveApiKey = viewModel::saveApiKey,
+        onClearApiKey = viewModel::clearApiKey,
+        onTestConnection = viewModel::testGeminiConnection,
+        onSelectModelId = viewModel::setGeminiModelId,
+        onRequestQuickMinutes = viewModel::requestQuickMinutes,
+        onRequestDeepMinutes = viewModel::requestDeepMinutes,
+        onRequestHeavyMinutes = viewModel::requestHeavyMinutes,
+        onRequestFailMinutes = viewModel::requestFailMinutes,
+        onRequestStrictness = viewModel::requestProofStrictness,
+        onRequestVerificationEnabled = viewModel::requestProofVerificationEnabled,
+    )
 }

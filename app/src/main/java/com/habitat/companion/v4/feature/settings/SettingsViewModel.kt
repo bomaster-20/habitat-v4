@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.habitat.companion.v4.core.data.backup.BackupManager
+import com.habitat.companion.v4.core.domain.ai.GeminiModelPresets
+import com.habitat.companion.v4.core.domain.ai.GeminiPingResult
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
 import com.habitat.companion.v4.core.domain.model.EconomyMode
@@ -15,15 +17,24 @@ import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.CurboxRepository
+import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class PendingFrictionChange(
+    val summary: String,
+    val seed: Int,
+    val applyAction: suspend () -> Unit,
+)
 
 data class SettingsUiState(
     val settings: AppSettings = AppSettings(),
@@ -32,15 +43,21 @@ data class SettingsUiState(
     val exportedJsonDraft: String = "",
     val backupStatusMessage: String? = null,
     val backupStatusIsError: Boolean = false,
+    val hasApiKey: Boolean = false,
+    val pingInProgress: Boolean = false,
+    val pingMessage: String? = null,
+    val pingIsError: Boolean = false,
+    val pendingFrictionChange: PendingFrictionChange? = null,
 )
 
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val curboxRepository: CurboxRepository,
+    private val proofRepository: ProofRepository,
     private val backupManager: BackupManager,
 ) : ViewModel() {
 
-    private val localState = MutableStateFlow(LocalSettingsState())
+    private val localState = MutableStateFlow(LocalSettingsState(hasApiKey = proofRepository.hasApiKey()))
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settings,
@@ -53,6 +70,11 @@ class SettingsViewModel(
             exportedJsonDraft = local.exportedJsonDraft,
             backupStatusMessage = local.statusMessage,
             backupStatusIsError = local.statusIsError,
+            hasApiKey = local.hasApiKey,
+            pingInProgress = local.pingInProgress,
+            pingMessage = local.pingMessage,
+            pingIsError = local.pingIsError,
+            pendingFrictionChange = local.pendingFrictionChange,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -76,11 +98,85 @@ class SettingsViewModel(
     fun setEarlyRelockSnapFocus(enabled: Boolean) { viewModelScope.launch { settingsRepository.setEarlyRelockSnapFocusEnabled(enabled) } }
     fun setAutoDndOnHardLock(enabled: Boolean) { viewModelScope.launch { settingsRepository.setAutoDndOnHardLock(enabled) } }
     fun setTamperNotifications(enabled: Boolean) { viewModelScope.launch { settingsRepository.setTamperNotificationsEnabled(enabled) } }
-
-    fun setCompanionHost(enabled: Boolean) {
+    fun setTasksOrgSync(enabled: Boolean) { viewModelScope.launch { settingsRepository.setTasksOrgSyncEnabled(enabled) } }
+    fun setVoiceAiRefine(enabled: Boolean) { viewModelScope.launch { settingsRepository.setVoiceAiRefineEnabled(enabled) } }
+    fun setCompanionHost(enabled: Boolean) { viewModelScope.launch { settingsRepository.setCompanionHostEnabled(enabled); curboxRepository.setCompanionHosting(enabled) } }
+    fun saveApiKey(rawKey: String) {
+        proofRepository.saveApiKey(rawKey)
+        localState.update { it.copy(hasApiKey = proofRepository.hasApiKey(), pingMessage = "Key encrypted in vault.", pingIsError = false) }
+    }
+    fun clearApiKey() {
+        proofRepository.clearApiKey()
+        localState.update { it.copy(hasApiKey = false, pingMessage = "API key cleared.", pingIsError = false) }
+    }
+    fun setGeminiModelId(raw: String) {
+        val safe = GeminiModelPresets.sanitizeModelId(raw)
         viewModelScope.launch {
-            settingsRepository.setCompanionHostEnabled(enabled)
-            curboxRepository.setCompanionHosting(enabled)
+            settingsRepository.setGeminiModelId(safe)
+            localState.update { it.copy(pingMessage = "Active model: $safe", pingIsError = false) }
+        }
+    }
+    fun testGeminiConnection() {
+        viewModelScope.launch {
+            val modelId = settingsRepository.settings.first().geminiModelId
+            localState.update { it.copy(pingInProgress = true, pingMessage = null, pingIsError = false) }
+            when (val res = proofRepository.testConnection(modelId)) {
+                is GeminiPingResult.Ok -> localState.update { it.copy(pingInProgress = false, pingMessage = "OK • ${res.modelId} (${res.latencyMs}ms)", pingIsError = false) }
+                is GeminiPingResult.Failed -> localState.update { it.copy(pingInProgress = false, pingMessage = res.error.userMessage, pingIsError = true) }
+            }
+        }
+    }
+    fun requestQuickMinutes(next: Int) = guardPayout("Quick", uiState.value.settings.proofQuickMinutes, next) { settingsRepository.setProofQuickMinutes(next) }
+    fun requestDeepMinutes(next: Int) = guardPayout("Deep", uiState.value.settings.proofDeepMinutes, next) { settingsRepository.setProofDeepMinutes(next) }
+    fun requestHeavyMinutes(next: Int) = guardPayout("Heavy", uiState.value.settings.proofHeavyMinutes, next) { settingsRepository.setProofHeavyMinutes(next) }
+    fun requestSubtaskPayoutEnabled(enabled: Boolean) {
+        if (enabled && !uiState.value.settings.subtaskMicroPayoutEnabled) {
+            askFriction("Enabling subtask micro-payouts grants Time Bank minutes without photo proof.") {
+                settingsRepository.setSubtaskMicroPayoutEnabled(true)
+            }
+        } else viewModelScope.launch { settingsRepository.setSubtaskMicroPayoutEnabled(enabled) }
+    }
+    fun requestSubtaskPayoutMinutes(next: Int) = guardPayout("Subtask", uiState.value.settings.subtaskMicroPayoutMinutes, next) { settingsRepository.setSubtaskMicroPayoutMinutes(next) }
+    fun requestFailMinutes(next: Int) {
+        val current = uiState.value.settings.proofFailMinutes
+        if (next > current || (next > 0 && current == 0)) askFriction("Granting ${next}m on FAIL weakens the gatekeeper.") { settingsRepository.setProofFailMinutes(next) }
+        else viewModelScope.launch { settingsRepository.setProofFailMinutes(next) }
+    }
+    fun requestProofStrictness(next: ProofStrictness) {
+        val current = uiState.value.settings.proofStrictness
+        if (next.rank < current.rank) askFriction("Lowering strictness from ${current.label} to ${next.label}.") { settingsRepository.setProofStrictness(next) }
+        else viewModelScope.launch { settingsRepository.setProofStrictness(next) }
+    }
+    fun requestProofVerificationEnabled(enabled: Boolean) {
+        if (!enabled) askFriction("Disabling Gemini proof verification lets unverified proofs bank minutes.") { settingsRepository.setProofVerificationEnabled(false) }
+        else viewModelScope.launch { settingsRepository.setProofVerificationEnabled(true) }
+    }
+
+    fun confirmPendingFriction() {
+        val pending = localState.value.pendingFrictionChange ?: return
+        localState.update { it.copy(pendingFrictionChange = null) }
+        viewModelScope.launch { pending.applyAction() }
+    }
+
+    fun dismissPendingFriction() = localState.update { it.copy(pendingFrictionChange = null) }
+
+    private fun guardPayout(label: String, current: Int, next: Int, apply: suspend () -> Unit) {
+        if (next > current) {
+            askFriction("Raising $label payout from ${current}m to ${next}m.") { apply() }
+        } else {
+            viewModelScope.launch { apply() }
+        }
+    }
+
+    private fun askFriction(summary: String, apply: suspend () -> Unit) {
+        localState.update {
+            it.copy(
+                pendingFrictionChange = PendingFrictionChange(
+                    summary = summary,
+                    seed = summary.hashCode() + it.celebrationTrigger,
+                    applyAction = apply,
+                ),
+            )
         }
     }
 
@@ -118,17 +214,23 @@ class SettingsViewModel(
         val exportedJsonDraft: String = "",
         val statusMessage: String? = null,
         val statusIsError: Boolean = false,
+        val hasApiKey: Boolean = false,
+        val pingInProgress: Boolean = false,
+        val pingMessage: String? = null,
+        val pingIsError: Boolean = false,
+        val pendingFrictionChange: PendingFrictionChange? = null,
     )
 
     companion object {
         fun factory(
             settingsRepository: SettingsRepository,
             curboxRepository: CurboxRepository,
+            proofRepository: ProofRepository,
             backupManager: BackupManager,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SettingsViewModel(settingsRepository, curboxRepository, backupManager) as T
+                SettingsViewModel(settingsRepository, curboxRepository, proofRepository, backupManager) as T
         }
     }
 }

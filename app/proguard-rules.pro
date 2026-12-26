@@ -34,6 +34,38 @@
     public static ** valueOf(java.lang.String);
 }
 
+-keepclassmembers class com.habitat.companion.v4.core.domain.ai.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.ai.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.ai.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.ai.** { *; }
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.proof.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.proof.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.proof.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.proof.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.proof.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.wrapped.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.wrapped.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.wrapped.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.wrapped.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.wrapped.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.tasks.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.tasks.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.tasks.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.tasks.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.tasks.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Preserve source file/line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

@@ -1,0 +1,240 @@
+package com.habitat.companion.v4.core.data.repository
+
+import android.net.Uri
+import com.habitat.companion.v4.core.data.db.HabitatDatabase
+import com.habitat.companion.v4.core.data.db.proofs.ProofDao
+import com.habitat.companion.v4.core.data.db.proofs.ProofRecordEntity
+import com.habitat.companion.v4.core.data.db.timebank.TimeBankDao
+import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
+import com.habitat.companion.v4.core.data.media.ProofPhotoStore
+import com.habitat.companion.v4.core.domain.ai.GeminiError
+import com.habitat.companion.v4.core.domain.ai.GeminiParseResult
+import com.habitat.companion.v4.core.domain.ai.GeminiPingResult
+import com.habitat.companion.v4.core.domain.ai.VerdictDecision
+import com.habitat.companion.v4.core.domain.friction.BumTaskRoast
+import com.habitat.companion.v4.core.domain.proof.ProofPayoutCalculator
+import com.habitat.companion.v4.core.domain.proof.ProofRecord
+import com.habitat.companion.v4.core.domain.proof.ProofStatus
+import com.habitat.companion.v4.core.domain.proof.ProofSubmissionResult
+import com.habitat.companion.v4.core.domain.proof.ProofTier
+import com.habitat.companion.v4.core.domain.repository.ProofRepository
+import com.habitat.companion.v4.core.domain.repository.SecretVault
+import com.habitat.companion.v4.core.domain.repository.SettingsRepository
+import com.habitat.companion.v4.core.domain.timebank.TimeBankEntryType
+import com.habitat.companion.v4.integration.ai.GeminiProofClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/**
+ * Coordinates durable proof photos in filesDir/proofs/, BYOK Gemini verification,
+ * and atomic single-transaction Time Bank credits (unique idempotencyKey = proof_pass_{id}).
+ */
+class ProofRepositoryImpl(
+    private val database: HabitatDatabase,
+    private val proofDao: ProofDao,
+    private val timeBankDao: TimeBankDao,
+    private val photoStore: ProofPhotoStore,
+    private val secretVault: SecretVault,
+    private val settingsRepository: SettingsRepository,
+    private val geminiClient: GeminiProofClient,
+) : ProofRepository {
+
+    override val proofs: Flow<List<ProofRecord>> =
+        proofDao.observeAll().map { rows -> rows.map(ProofRecordEntity::toDomain) }
+
+    override suspend fun submitProof(
+        taskTitle: String,
+        tier: ProofTier,
+        sourceUriString: String,
+        isPreSavedLocalPath: Boolean,
+    ): ProofSubmissionResult = withContext(Dispatchers.IO) {
+        val cleanTitle = taskTitle.trim().take(180)
+        if (cleanTitle.isEmpty()) {
+            return@withContext ProofSubmissionResult.Error("Describe what you finished first.")
+        }
+
+        val savedPath = if (isPreSavedLocalPath) {
+            photoStore.normalizeLocalCapture(sourceUriString)
+        } else {
+            photoStore.persistDownscaledFromUri(Uri.parse(sourceUriString))
+        } ?: return@withContext ProofSubmissionResult.Error("Could not save proof photo safely.")
+
+        val now = System.currentTimeMillis()
+        val draft = ProofRecord(
+            id = UUID.randomUUID().toString(),
+            taskTitle = cleanTitle,
+            tier = tier,
+            status = ProofStatus.PENDING_RETRY,
+            category = "Pending",
+            tags = emptyList(),
+            verdictNote = "Waiting for Gemini verification.",
+            awardedMinutes = 0,
+            photoPath = savedPath,
+            createdAtEpochMs = now,
+        )
+        proofDao.upsert(ProofRecordEntity.fromDomain(draft))
+        gradeExisting(draft)
+    }
+
+    override suspend fun retryProof(proofId: String): ProofSubmissionResult = withContext(Dispatchers.IO) {
+        val existing = proofDao.getById(proofId)?.toDomain()
+            ?: return@withContext ProofSubmissionResult.Error("Proof not found.")
+        if (existing.status == ProofStatus.SAVED_PASS) {
+            return@withContext ProofSubmissionResult.VerifiedPass(existing)
+        }
+        gradeExisting(existing)
+    }
+
+    override suspend fun retryAllPending(): Int = withContext(Dispatchers.IO) {
+        val pending = proofDao.listByStatus(ProofStatus.PENDING_RETRY.name)
+        var verified = 0
+        for (entity in pending) {
+            when (gradeExisting(entity.toDomain())) {
+                is ProofSubmissionResult.VerifiedPass,
+                is ProofSubmissionResult.VerifiedFail,
+                -> verified += 1
+                else -> Unit
+            }
+        }
+        verified
+    }
+
+    override suspend fun deleteProof(proofId: String) = withContext(Dispatchers.IO) {
+        val existing = proofDao.getById(proofId) ?: return@withContext
+        proofDao.deleteById(proofId)
+        photoStore.deletePhoto(existing.photoPath)
+    }
+
+    override fun hasApiKey(): Boolean = secretVault.hasApiKey()
+    override fun saveApiKey(key: String) = secretVault.saveApiKey(key)
+    override fun clearApiKey() = secretVault.clearApiKey()
+
+    override suspend fun testConnection(modelId: String): GeminiPingResult {
+        val apiKey = secretVault.readApiKey()
+            ?: return GeminiPingResult.Failed(GeminiError.MissingKey)
+        return geminiClient.ping(apiKey = apiKey, modelId = modelId)
+    }
+
+    private suspend fun gradeExisting(draft: ProofRecord): ProofSubmissionResult {
+        val settings = settingsRepository.settings.first()
+        val now = System.currentTimeMillis()
+        val bumRoast = BumTaskRoast.roastOrNull(draft.taskTitle)
+
+        // Short-circuit obvious filler tasks with 0m without burning an API call.
+        if (bumRoast != null) {
+            val failed = draft.copy(
+                status = ProofStatus.FAILED,
+                category = "Filler",
+                tags = listOf("0m", "roast"),
+                verdictNote = bumRoast,
+                awardedMinutes = 0,
+                errorMessage = null,
+                gradedAtEpochMs = now,
+            )
+            proofDao.upsert(ProofRecordEntity.fromDomain(failed))
+            return ProofSubmissionResult.VerifiedFail(failed)
+        }
+
+        // Honest manual pass path ONLY when the user explicitly disabled verification (after FrictionWarningDialog).
+        if (!settings.proofVerificationEnabled) {
+            val payout = ProofPayoutCalculator.calculatePayout(
+                taskTitle = draft.taskTitle,
+                tier = draft.tier,
+                passed = true,
+                economyMode = settings.economyMode,
+                config = settings.proofPayoutConfig,
+            )
+            val saved = draft.copy(
+                status = ProofStatus.SAVED_PASS,
+                category = "Unverified",
+                tags = listOf("manual"),
+                verdictNote = "Verification disabled in Settings.",
+                awardedMinutes = payout,
+                errorMessage = null,
+                gradedAtEpochMs = now,
+            )
+            persistPassAtomically(saved, now)
+            return ProofSubmissionResult.VerifiedPass(saved)
+        }
+
+        val apiKey = secretVault.readApiKey()
+            ?: return savePending(draft, GeminiError.MissingKey.userMessage)
+
+        val base64 = photoStore.readBase64Jpeg(draft.photoPath)
+            ?: return ProofSubmissionResult.Error("Saved proof photo is missing or unreadable.")
+
+        return when (
+            val result = geminiClient.verifyProof(
+                apiKey = apiKey,
+                modelId = settings.geminiModelId,
+                taskTitle = draft.taskTitle,
+                tier = draft.tier,
+                strictness = settings.proofStrictness,
+                jpegBase64 = base64,
+            )
+        ) {
+            is GeminiParseResult.Failure -> savePending(draft, result.error.userMessage)
+            is GeminiParseResult.Success -> {
+                val verdict = result.verdict
+                val passed = verdict.verdict == VerdictDecision.PASS
+                val payout = ProofPayoutCalculator.calculatePayout(
+                    taskTitle = draft.taskTitle,
+                    tier = draft.tier,
+                    passed = passed,
+                    economyMode = settings.economyMode,
+                    config = settings.proofPayoutConfig,
+                )
+                val updated = draft.copy(
+                    status = if (passed) ProofStatus.SAVED_PASS else ProofStatus.FAILED,
+                    category = verdict.category,
+                    tags = verdict.tags,
+                    verdictNote = verdict.roastOrNote,
+                    awardedMinutes = payout,
+                    errorMessage = null,
+                    gradedAtEpochMs = now,
+                )
+                if (passed || payout > 0) {
+                    persistPassAtomically(updated, now)
+                } else {
+                    proofDao.upsert(ProofRecordEntity.fromDomain(updated))
+                }
+                if (passed) ProofSubmissionResult.VerifiedPass(updated)
+                else ProofSubmissionResult.VerifiedFail(updated)
+            }
+        }
+    }
+
+    private suspend fun persistPassAtomically(record: ProofRecord, nowEpochMs: Long) {
+        database.runInHabitatTransaction {
+            proofDao.upsert(ProofRecordEntity.fromDomain(record))
+            if (record.awardedMinutes > 0) {
+                timeBankDao.insertIgnore(
+                    TimeBankLedgerEntity(
+                        deltaMinutes = record.awardedMinutes,
+                        type = TimeBankEntryType.EARN.name,
+                        label = "${record.category}: ${record.taskTitle.take(60)}",
+                        idempotencyKey = "proof_pass_${record.id}",
+                        createdAtEpochMs = nowEpochMs,
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun savePending(
+        draft: ProofRecord,
+        reason: String,
+    ): ProofSubmissionResult.SavedPendingRetry {
+        val pending = draft.copy(
+            status = ProofStatus.PENDING_RETRY,
+            errorMessage = reason,
+            verdictNote = reason,
+        )
+        proofDao.upsert(ProofRecordEntity.fromDomain(pending))
+        return ProofSubmissionResult.SavedPendingRetry(pending, reason)
+    }
+}

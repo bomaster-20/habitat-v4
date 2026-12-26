@@ -17,6 +17,9 @@ interface TimeBankDao {
     @Query("SELECT * FROM time_bank_ledger ORDER BY createdAtEpochMs DESC, id DESC LIMIT :limit")
     fun observeRecent(limit: Int = 40): Flow<List<TimeBankLedgerEntity>>
 
+    @Query("SELECT * FROM time_bank_ledger ORDER BY createdAtEpochMs DESC, id DESC")
+    fun observeAll(): Flow<List<TimeBankLedgerEntity>>
+
     @Query("SELECT COALESCE(SUM(deltaMinutes), 0) FROM time_bank_ledger WHERE deltaMinutes > 0 AND createdAtEpochMs >= :sinceEpochMs")
     fun observeEarnedSince(sinceEpochMs: Long): Flow<Int>
 

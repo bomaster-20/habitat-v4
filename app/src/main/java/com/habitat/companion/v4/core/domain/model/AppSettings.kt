@@ -1,5 +1,7 @@
 package com.habitat.companion.v4.core.domain.model
 
+import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -26,6 +28,12 @@ data class AppSettings(
     val weekendDays: Set<HabitatWeekday> = DEFAULT_WEEKEND_DAYS,
     val onboardingComplete: Boolean = false,
     val geminiModelId: String = DEFAULT_GEMINI_MODEL,
+    val proofQuickMinutes: Int = ProofPayoutConfig.DEFAULT_QUICK_MINUTES,
+    val proofDeepMinutes: Int = ProofPayoutConfig.DEFAULT_DEEP_MINUTES,
+    val proofHeavyMinutes: Int = ProofPayoutConfig.DEFAULT_HEAVY_MINUTES,
+    val proofFailMinutes: Int = ProofPayoutConfig.DEFAULT_FAIL_MINUTES,
+    val proofStrictness: ProofStrictness = ProofStrictness.STRICT,
+    val proofVerificationEnabled: Boolean = true,
     val selectedCurboxPackage: String? = null,
     val curboxUnlockConditionId: String = DEFAULT_UNLOCK_CONDITION_ID,
     val earlyRelockSnapFocusEnabled: Boolean = false,
@@ -33,11 +41,24 @@ data class AppSettings(
     val companionHostEnabled: Boolean = false,
     val autoDndOnHardLock: Boolean = false,
     val tamperNotificationsEnabled: Boolean = false,
+    val tasksOrgSyncEnabled: Boolean = false,
+    val voiceAiRefineEnabled: Boolean = true,
+    val subtaskMicroPayoutEnabled: Boolean = false,
+    val subtaskMicroPayoutMinutes: Int = DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES,
     val enabledModules: Set<ModuleId> = ModuleRegistry.defaultEnabledIds(),
 ) {
+    val proofPayoutConfig: ProofPayoutConfig
+        get() = ProofPayoutConfig(
+            quickMinutes = proofQuickMinutes,
+            deepMinutes = proofDeepMinutes,
+            heavyMinutes = proofHeavyMinutes,
+            failMinutes = proofFailMinutes,
+        )
+
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_UNLOCK_CONDITION_ID = "habitat_timebank_v1"
+        const val DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES = 1
         val DEFAULT_WEEKEND_DAYS: Set<HabitatWeekday> =
             setOf(HabitatWeekday.FRIDAY, HabitatWeekday.SATURDAY)
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Scoped strictly to filesDir/proofs/ so camera captures persist safely across cache clears -->
+    <files-path
+        name="proofs"
+        path="proofs/" />
+</paths>

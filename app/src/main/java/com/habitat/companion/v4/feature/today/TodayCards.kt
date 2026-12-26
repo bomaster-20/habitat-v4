@@ -32,8 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +62,7 @@ internal fun GreetingHeroCard(state: TodayUiState, onBadgeTap: () -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (state.greeting.isMidnightOil) "02:00–05:00" else "SLICE 1 • LIVE",
+                    text = if (state.greeting.isMidnightOil) "02:00–05:00" else "SLICE 3 • M1 LIVE",
                     style = MaterialTheme.typography.labelMedium.tabular(),
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -104,9 +106,7 @@ internal fun GreetingHeroCard(state: TodayUiState, onBadgeTap: () -> Unit) {
                     text = line,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .testTag("today_secret_reaction"),
+                    modifier = Modifier.padding(top = 12.dp).testTag("today_secret_reaction"),
                 )
             }
         }
@@ -148,8 +148,41 @@ internal fun StorageSpineCard(state: TodayUiState, onOpenFocus: () -> Unit) {
         Spacer(Modifier.height(8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AssistChip(onClick = onOpenFocus, label = { Text(statusPill, style = MaterialTheme.typography.labelLarge.tabular()) })
-            AssistChip(onClick = onOpenFocus, label = { Text("Room v2 • habitat.db", style = MaterialTheme.typography.labelSmall.tabular()) })
+            AssistChip(onClick = onOpenFocus, label = { Text("Room v4 • habitat.db", style = MaterialTheme.typography.labelSmall.tabular()) })
         }
+    }
+}
+
+@Composable
+internal fun ProofVaultQuickCard(
+    state: TodayUiState,
+    onOpenSubmitProof: () -> Unit,
+    onOpenProofGallery: () -> Unit,
+    onOpenWrapped: () -> Unit,
+) {
+    HabitatSurfaceCard {
+        Text("Proofs & Wrapped", style = MaterialTheme.typography.titleMedium)
+        Text(
+            text = "${state.savedProofCount} saved • ${state.pendingProofCount} pending retry • ${state.settings.proofStrictness.label} bar",
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = onOpenSubmitProof,
+                modifier = Modifier.weight(1f).testTag("today_open_submit_proof"),
+            ) { Text("Verify Proof") }
+            OutlinedButton(
+                onClick = onOpenProofGallery,
+                modifier = Modifier.weight(1f).testTag("today_open_proof_gallery"),
+            ) { Text("Vault") }
+        }
+        Spacer(Modifier.height(6.dp))
+        OutlinedButton(
+            onClick = onOpenWrapped,
+            modifier = Modifier.fillMaxWidth().testTag("today_open_wrapped"),
+        ) { Text("Open Habitat Wrapped") }
     }
 }
 
@@ -165,10 +198,7 @@ internal fun SummaryChipsCard(state: TodayUiState, onOpenSettings: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Active Setup", style = MaterialTheme.typography.titleMedium)
-            IconButton(
-                onClick = onOpenSettings,
-                modifier = Modifier.testTag("today_open_settings_button"),
-            ) {
+            IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("today_open_settings_button")) {
                 Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.nav_settings))
             }
         }
@@ -222,22 +252,15 @@ internal fun ModuleInfoBottomSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(spec.title, style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_close_sheet))
@@ -247,10 +270,7 @@ internal fun ModuleInfoBottomSheet(
             Text(spec.summary, style = MaterialTheme.typography.bodyLarge)
             Text(spec.requiresPermissionNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
-            Button(
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth().testTag("module_sheet_open_settings"),
-            ) {
+            Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().testTag("module_sheet_open_settings")) {
                 Text("Manage Toggle in Settings")
             }
         }

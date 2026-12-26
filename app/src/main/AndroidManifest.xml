@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <queries>
@@ -9,6 +10,10 @@
         </intent>
         <intent>
             <action android:name="neth.iecal.curbox.api.REQUEST_PERMISSION" />
+        </intent>
+        <package android:name="org.tasks" />
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 
@@ -44,6 +49,17 @@
                 <action android:name="neth.iecal.curbox.api.COMPANION" />
             </intent-filter>
         </service>
+
+        <!-- Zero-permission camera capture provider scoped strictly to filesDir/proofs/ -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.proofprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>

@@ -12,6 +12,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 
@@ -33,6 +34,13 @@ class SettingsRepositoryImpl(
         dataStore.updateCelebrationStyle(style)
     override suspend fun setHapticsEnabled(enabled: Boolean) = dataStore.updateHapticsEnabled(enabled)
     override suspend fun setEconomyMode(mode: EconomyMode) = dataStore.updateEconomyMode(mode)
+    override suspend fun setGeminiModelId(modelId: String) = dataStore.updateGeminiModelId(modelId)
+    override suspend fun setProofQuickMinutes(minutes: Int) = dataStore.updateProofQuickMinutes(minutes)
+    override suspend fun setProofDeepMinutes(minutes: Int) = dataStore.updateProofDeepMinutes(minutes)
+    override suspend fun setProofHeavyMinutes(minutes: Int) = dataStore.updateProofHeavyMinutes(minutes)
+    override suspend fun setProofFailMinutes(minutes: Int) = dataStore.updateProofFailMinutes(minutes)
+    override suspend fun setProofStrictness(strictness: ProofStrictness) = dataStore.updateProofStrictness(strictness)
+    override suspend fun setProofVerificationEnabled(enabled: Boolean) = dataStore.updateProofVerificationEnabled(enabled)
     override suspend fun setModuleEnabled(moduleId: ModuleId, enabled: Boolean) =
         dataStore.updateModuleEnabled(moduleId, enabled)
     override suspend fun setSelectedCurboxPackage(packageName: String?) =
@@ -47,5 +55,13 @@ class SettingsRepositoryImpl(
         dataStore.updateAutoDndOnHardLock(enabled)
     override suspend fun setTamperNotificationsEnabled(enabled: Boolean) =
         dataStore.updateTamperNotificationsEnabled(enabled)
+    override suspend fun setTasksOrgSyncEnabled(enabled: Boolean) =
+        dataStore.updateTasksOrgSyncEnabled(enabled)
+    override suspend fun setVoiceAiRefineEnabled(enabled: Boolean) =
+        dataStore.updateVoiceAiRefineEnabled(enabled)
+    override suspend fun setSubtaskMicroPayoutEnabled(enabled: Boolean) =
+        dataStore.updateSubtaskMicroPayoutEnabled(enabled)
+    override suspend fun setSubtaskMicroPayoutMinutes(minutes: Int) =
+        dataStore.updateSubtaskMicroPayoutMinutes(minutes)
     override suspend fun replaceAll(settings: AppSettings) = dataStore.replaceAll(settings)
 }

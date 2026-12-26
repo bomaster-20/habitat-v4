@@ -11,12 +11,18 @@ import com.habitat.companion.v4.core.data.db.curbox.CurboxBaselineDao
 import com.habitat.companion.v4.core.data.db.curbox.CurboxBaselineEntity
 import com.habitat.companion.v4.core.data.db.curbox.CurboxTamperDao
 import com.habitat.companion.v4.core.data.db.curbox.CurboxTamperEventEntity
+import com.habitat.companion.v4.core.data.db.proofs.ProofDao
+import com.habitat.companion.v4.core.data.db.proofs.ProofRecordEntity
+import com.habitat.companion.v4.core.data.db.tasks.SubtaskDao
+import com.habitat.companion.v4.core.data.db.tasks.SubtaskEntity
+import com.habitat.companion.v4.core.data.db.tasks.TaskDao
+import com.habitat.companion.v4.core.data.db.tasks.TaskEntity
 import com.habitat.companion.v4.core.data.db.timebank.TimeBankDao
 import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
 
 /**
  * Single Room database ("habitat.db") for Habitat V4.
- * Explicit MIGRATION_1_2 adds Slice 1 daughter tables without touching app_meta.
+ * Explicit migrations 1->2, 2->3, and 3->4 preserve all existing rows.
  * Destructive fallback is strictly forbidden.
  */
 @Database(
@@ -25,8 +31,11 @@ import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
         TimeBankLedgerEntity::class,
         CurboxBaselineEntity::class,
         CurboxTamperEventEntity::class,
+        ProofRecordEntity::class,
+        TaskEntity::class,
+        SubtaskEntity::class,
     ],
-    version = 2,
+    version = 4,
     exportSchema = true,
 )
 abstract class HabitatDatabase : RoomDatabase() {
@@ -34,6 +43,9 @@ abstract class HabitatDatabase : RoomDatabase() {
     abstract fun timeBankDao(): TimeBankDao
     abstract fun curboxBaselineDao(): CurboxBaselineDao
     abstract fun curboxTamperDao(): CurboxTamperDao
+    abstract fun proofDao(): ProofDao
+    abstract fun taskDao(): TaskDao
+    abstract fun subtaskDao(): SubtaskDao
 
     suspend fun <T> runInHabitatTransaction(block: suspend () -> T): T = withTransaction(block)
 
@@ -84,13 +96,82 @@ abstract class HabitatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `proof_records` (
+                        `id` TEXT NOT NULL,
+                        `taskTitle` TEXT NOT NULL,
+                        `tier` TEXT NOT NULL,
+                        `status` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `tagsCsv` TEXT NOT NULL,
+                        `verdictNote` TEXT NOT NULL,
+                        `awardedMinutes` INTEGER NOT NULL,
+                        `photoPath` TEXT NOT NULL,
+                        `errorMessage` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `gradedAtEpochMs` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `tasks` (
+                        `id` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `notes` TEXT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `tagsCsv` TEXT NOT NULL,
+                        `priority` TEXT NOT NULL,
+                        `dueEpochMs` INTEGER,
+                        `hasDueTime` INTEGER NOT NULL,
+                        `recurrenceRule` TEXT,
+                        `suggestedTier` TEXT NOT NULL,
+                        `isBumFiller` INTEGER NOT NULL,
+                        `bumRoast` TEXT,
+                        `status` TEXT NOT NULL,
+                        `tasksOrgRemoteId` TEXT,
+                        `linkedProofId` TEXT,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `updatedAtEpochMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `subtasks` (
+                        `id` TEXT NOT NULL,
+                        `parentTaskId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `isDone` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`parentTaskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_subtasks_parentTaskId` ON `subtasks` (`parentTaskId`)",
+                )
+            }
+        }
+
         fun create(context: Context): HabitatDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 HabitatDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

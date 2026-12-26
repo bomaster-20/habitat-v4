@@ -7,9 +7,11 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.habitat.companion.v4.core.domain.ai.GeminiModelPresets
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
 import com.habitat.companion.v4.core.domain.model.EconomyMode
@@ -25,6 +27,8 @@ import com.habitat.companion.v4.core.domain.model.HabitatWeekday
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.ModuleRegistry
 import com.habitat.companion.v4.core.domain.model.safeEnumValueOf
+import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -51,17 +55,26 @@ class AppSettingsDataStore(context: Context) {
     suspend fun updateDensity(density: HabitatDensity) = putString(KEY_DENSITY, density.name)
     suspend fun updateFontPairing(pairing: HabitatFontPairing) = putString(KEY_FONT_PAIRING, pairing.name)
     suspend fun updateNavBarStyle(style: HabitatNavBarStyle) = putString(KEY_NAV_BAR_STYLE, style.name)
-    suspend fun updateCelebrationStyle(style: CelebrationStyle) =
-        putString(KEY_CELEBRATION_STYLE, style.name)
+    suspend fun updateCelebrationStyle(style: CelebrationStyle) = putString(KEY_CELEBRATION_STYLE, style.name)
     suspend fun updateEconomyMode(mode: EconomyMode) = putString(KEY_ECONOMY_MODE, mode.name)
+    suspend fun updateGeminiModelId(modelId: String) =
+        putString(KEY_GEMINI_MODEL_ID, GeminiModelPresets.sanitizeModelId(modelId))
+    suspend fun updateProofQuickMinutes(minutes: Int) = putInt(KEY_PROOF_QUICK_MIN, minutes.coerceIn(0, 180))
+    suspend fun updateProofDeepMinutes(minutes: Int) = putInt(KEY_PROOF_DEEP_MIN, minutes.coerceIn(0, 240))
+    suspend fun updateProofHeavyMinutes(minutes: Int) = putInt(KEY_PROOF_HEAVY_MIN, minutes.coerceIn(0, 360))
+    suspend fun updateProofFailMinutes(minutes: Int) = putInt(KEY_PROOF_FAIL_MIN, minutes.coerceIn(0, 60))
+    suspend fun updateProofStrictness(strictness: ProofStrictness) = putString(KEY_PROOF_STRICTNESS, strictness.name)
+    suspend fun updateProofVerificationEnabled(enabled: Boolean) = putBool(KEY_PROOF_VERIFY_ENABLED, enabled)
     suspend fun updateSimpleMode(enabled: Boolean) = putBool(KEY_SIMPLE_MODE, enabled)
     suspend fun updateHapticsEnabled(enabled: Boolean) = putBool(KEY_HAPTICS_ENABLED, enabled)
-    suspend fun updateEarlyRelockSnapFocusEnabled(enabled: Boolean) =
-        putBool(KEY_EARLY_RELOCK_SNAP, enabled)
+    suspend fun updateEarlyRelockSnapFocusEnabled(enabled: Boolean) = putBool(KEY_EARLY_RELOCK_SNAP, enabled)
     suspend fun updateCompanionHostEnabled(enabled: Boolean) = putBool(KEY_COMPANION_HOST, enabled)
     suspend fun updateAutoDndOnHardLock(enabled: Boolean) = putBool(KEY_AUTO_DND_HARD_LOCK, enabled)
-    suspend fun updateTamperNotificationsEnabled(enabled: Boolean) =
-        putBool(KEY_TAMPER_NOTIFICATIONS, enabled)
+    suspend fun updateTamperNotificationsEnabled(enabled: Boolean) = putBool(KEY_TAMPER_NOTIFICATIONS, enabled)
+    suspend fun updateTasksOrgSyncEnabled(enabled: Boolean) = putBool(KEY_TASKS_ORG_SYNC, enabled)
+    suspend fun updateVoiceAiRefineEnabled(enabled: Boolean) = putBool(KEY_VOICE_AI_REFINE, enabled)
+    suspend fun updateSubtaskMicroPayoutEnabled(enabled: Boolean) = putBool(KEY_SUBTASK_PAYOUT_ENABLED, enabled)
+    suspend fun updateSubtaskMicroPayoutMinutes(minutes: Int) = putInt(KEY_SUBTASK_PAYOUT_MIN, minutes.coerceIn(0, 15))
 
     suspend fun updateMotionScale(scale: Float) {
         val safe = HabitatThemeConfig.SUPPORTED_MOTION_SCALES
@@ -70,19 +83,11 @@ class AppSettingsDataStore(context: Context) {
     }
 
     suspend fun updateSelectedCurboxPackage(pkg: String?) {
-        dataStore.edit { prefs ->
-            val clean = pkg?.trim()?.takeIf { it.isNotEmpty() }
-            if (clean == null) prefs.remove(KEY_SELECTED_CURBOX_PACKAGE)
-            else prefs[KEY_SELECTED_CURBOX_PACKAGE] = clean
-        }
+        dataStore.edit { setOrRemove(it, KEY_SELECTED_CURBOX_PACKAGE, pkg) }
     }
 
     suspend fun updateEarlyRelockFocusGroupId(groupId: String?) {
-        dataStore.edit { prefs ->
-            val clean = groupId?.trim()?.takeIf { it.isNotEmpty() }
-            if (clean == null) prefs.remove(KEY_EARLY_RELOCK_GROUP_ID)
-            else prefs[KEY_EARLY_RELOCK_GROUP_ID] = clean
-        }
+        dataStore.edit { setOrRemove(it, KEY_EARLY_RELOCK_GROUP_ID, groupId) }
     }
 
     suspend fun updateModuleEnabled(moduleId: ModuleId, enabled: Boolean) {
@@ -110,26 +115,31 @@ class AppSettingsDataStore(context: Context) {
             prefs[KEY_ECONOMY_MODE] = settings.economyMode.name
             prefs[KEY_WEEKEND_DAYS] = settings.weekendDays.map { it.name }.toSet()
             prefs[KEY_ONBOARDING_COMPLETE] = settings.onboardingComplete
-            prefs[KEY_GEMINI_MODEL_ID] = settings.geminiModelId.ifBlank { AppSettings.DEFAULT_GEMINI_MODEL }
-            prefs[KEY_CURBOX_CONDITION_ID] = settings.curboxUnlockConditionId
-                .ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID }
+            prefs[KEY_GEMINI_MODEL_ID] = GeminiModelPresets.sanitizeModelId(settings.geminiModelId)
+            prefs[KEY_PROOF_QUICK_MIN] = settings.proofQuickMinutes.coerceIn(0, 180)
+            prefs[KEY_PROOF_DEEP_MIN] = settings.proofDeepMinutes.coerceIn(0, 240)
+            prefs[KEY_PROOF_HEAVY_MIN] = settings.proofHeavyMinutes.coerceIn(0, 360)
+            prefs[KEY_PROOF_FAIL_MIN] = settings.proofFailMinutes.coerceIn(0, 60)
+            prefs[KEY_PROOF_STRICTNESS] = settings.proofStrictness.name
+            prefs[KEY_PROOF_VERIFY_ENABLED] = settings.proofVerificationEnabled
+            prefs[KEY_CURBOX_CONDITION_ID] = settings.curboxUnlockConditionId.ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID }
             prefs[KEY_EARLY_RELOCK_SNAP] = settings.earlyRelockSnapFocusEnabled
             prefs[KEY_COMPANION_HOST] = settings.companionHostEnabled
             prefs[KEY_AUTO_DND_HARD_LOCK] = settings.autoDndOnHardLock
             prefs[KEY_TAMPER_NOTIFICATIONS] = settings.tamperNotificationsEnabled
+            prefs[KEY_TASKS_ORG_SYNC] = settings.tasksOrgSyncEnabled
+            prefs[KEY_VOICE_AI_REFINE] = settings.voiceAiRefineEnabled
+            prefs[KEY_SUBTASK_PAYOUT_ENABLED] = settings.subtaskMicroPayoutEnabled
+            prefs[KEY_SUBTASK_PAYOUT_MIN] = settings.subtaskMicroPayoutMinutes.coerceIn(0, 15)
             setOrRemove(prefs, KEY_SELECTED_CURBOX_PACKAGE, settings.selectedCurboxPackage)
             setOrRemove(prefs, KEY_EARLY_RELOCK_GROUP_ID, settings.earlyRelockFocusGroupId)
             prefs[KEY_ENABLED_MODULES] = settings.enabledModules.map { it.name }.toSet()
         }
     }
 
-    private suspend fun putString(key: Preferences.Key<String>, value: String) {
-        dataStore.edit { it[key] = value }
-    }
-
-    private suspend fun putBool(key: Preferences.Key<Boolean>, value: Boolean) {
-        dataStore.edit { it[key] = value }
-    }
+    private suspend fun putString(key: Preferences.Key<String>, value: String) { dataStore.edit { it[key] = value } }
+    private suspend fun putBool(key: Preferences.Key<Boolean>, value: Boolean) { dataStore.edit { it[key] = value } }
+    private suspend fun putInt(key: Preferences.Key<Int>, value: Int) { dataStore.edit { it[key] = value } }
 
     companion object {
         private val KEY_BASE_MODE = stringPreferencesKey("theme_base_mode")
@@ -147,6 +157,12 @@ class AppSettingsDataStore(context: Context) {
         private val KEY_WEEKEND_DAYS = stringSetPreferencesKey("weekend_days")
         private val KEY_ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
         private val KEY_GEMINI_MODEL_ID = stringPreferencesKey("gemini_model_id")
+        private val KEY_PROOF_QUICK_MIN = intPreferencesKey("proof_quick_minutes")
+        private val KEY_PROOF_DEEP_MIN = intPreferencesKey("proof_deep_minutes")
+        private val KEY_PROOF_HEAVY_MIN = intPreferencesKey("proof_heavy_minutes")
+        private val KEY_PROOF_FAIL_MIN = intPreferencesKey("proof_fail_minutes")
+        private val KEY_PROOF_STRICTNESS = stringPreferencesKey("proof_strictness")
+        private val KEY_PROOF_VERIFY_ENABLED = booleanPreferencesKey("proof_verification_enabled")
         private val KEY_SELECTED_CURBOX_PACKAGE = stringPreferencesKey("selected_curbox_package")
         private val KEY_CURBOX_CONDITION_ID = stringPreferencesKey("curbox_unlock_condition_id")
         private val KEY_EARLY_RELOCK_SNAP = booleanPreferencesKey("early_relock_snap_focus")
@@ -154,6 +170,10 @@ class AppSettingsDataStore(context: Context) {
         private val KEY_COMPANION_HOST = booleanPreferencesKey("companion_host_enabled")
         private val KEY_AUTO_DND_HARD_LOCK = booleanPreferencesKey("auto_dnd_on_hard_lock")
         private val KEY_TAMPER_NOTIFICATIONS = booleanPreferencesKey("tamper_notifications_enabled")
+        private val KEY_TASKS_ORG_SYNC = booleanPreferencesKey("tasks_org_sync_enabled")
+        private val KEY_VOICE_AI_REFINE = booleanPreferencesKey("voice_ai_refine_enabled")
+        private val KEY_SUBTASK_PAYOUT_ENABLED = booleanPreferencesKey("subtask_micro_payout_enabled")
+        private val KEY_SUBTASK_PAYOUT_MIN = intPreferencesKey("subtask_micro_payout_minutes")
         private val KEY_ENABLED_MODULES = stringSetPreferencesKey("enabled_modules")
 
         fun parseModules(raw: Set<String>?): Set<ModuleId> {
@@ -190,26 +210,31 @@ class AppSettingsDataStore(context: Context) {
                     motionScale = safeMotion,
                     simpleMode = this[KEY_SIMPLE_MODE] ?: false,
                     navBarStyle = safeEnumValueOf(this[KEY_NAV_BAR_STYLE], HabitatNavBarStyle.FLOATING_PILL),
-                    celebrationStyle = safeEnumValueOf(
-                        this[KEY_CELEBRATION_STYLE],
-                        CelebrationStyle.EXPRESSIVE_MASCOT,
-                    ),
+                    celebrationStyle = safeEnumValueOf(this[KEY_CELEBRATION_STYLE], CelebrationStyle.EXPRESSIVE_MASCOT),
                     hapticsEnabled = this[KEY_HAPTICS_ENABLED] ?: true,
                 ),
                 economyMode = safeEnumValueOf(this[KEY_ECONOMY_MODE], EconomyMode.NORMAL),
                 weekendDays = weekend,
                 onboardingComplete = this[KEY_ONBOARDING_COMPLETE] ?: false,
-                geminiModelId = this[KEY_GEMINI_MODEL_ID]?.ifBlank { AppSettings.DEFAULT_GEMINI_MODEL }
-                    ?: AppSettings.DEFAULT_GEMINI_MODEL,
+                geminiModelId = GeminiModelPresets.sanitizeModelId(this[KEY_GEMINI_MODEL_ID] ?: AppSettings.DEFAULT_GEMINI_MODEL),
+                proofQuickMinutes = (this[KEY_PROOF_QUICK_MIN] ?: ProofPayoutConfig.DEFAULT_QUICK_MINUTES).coerceIn(0, 180),
+                proofDeepMinutes = (this[KEY_PROOF_DEEP_MIN] ?: ProofPayoutConfig.DEFAULT_DEEP_MINUTES).coerceIn(0, 240),
+                proofHeavyMinutes = (this[KEY_PROOF_HEAVY_MIN] ?: ProofPayoutConfig.DEFAULT_HEAVY_MINUTES).coerceIn(0, 360),
+                proofFailMinutes = (this[KEY_PROOF_FAIL_MIN] ?: ProofPayoutConfig.DEFAULT_FAIL_MINUTES).coerceIn(0, 60),
+                proofStrictness = safeEnumValueOf(this[KEY_PROOF_STRICTNESS], ProofStrictness.STRICT),
+                proofVerificationEnabled = this[KEY_PROOF_VERIFY_ENABLED] ?: true,
                 selectedCurboxPackage = this[KEY_SELECTED_CURBOX_PACKAGE]?.takeIf { it.isNotBlank() },
-                curboxUnlockConditionId = this[KEY_CURBOX_CONDITION_ID]
-                    ?.ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID }
+                curboxUnlockConditionId = this[KEY_CURBOX_CONDITION_ID]?.ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID }
                     ?: AppSettings.DEFAULT_UNLOCK_CONDITION_ID,
                 earlyRelockSnapFocusEnabled = this[KEY_EARLY_RELOCK_SNAP] ?: false,
                 earlyRelockFocusGroupId = this[KEY_EARLY_RELOCK_GROUP_ID]?.takeIf { it.isNotBlank() },
                 companionHostEnabled = this[KEY_COMPANION_HOST] ?: false,
                 autoDndOnHardLock = this[KEY_AUTO_DND_HARD_LOCK] ?: false,
                 tamperNotificationsEnabled = this[KEY_TAMPER_NOTIFICATIONS] ?: false,
+                tasksOrgSyncEnabled = this[KEY_TASKS_ORG_SYNC] ?: false,
+                voiceAiRefineEnabled = this[KEY_VOICE_AI_REFINE] ?: true,
+                subtaskMicroPayoutEnabled = this[KEY_SUBTASK_PAYOUT_ENABLED] ?: false,
+                subtaskMicroPayoutMinutes = (this[KEY_SUBTASK_PAYOUT_MIN] ?: AppSettings.DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES).coerceIn(0, 15),
                 enabledModules = parseModules(this[KEY_ENABLED_MODULES]),
             )
         }

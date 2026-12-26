@@ -12,6 +12,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,13 @@ class FakeSettingsRepository(
         updateTheme { it.copy(celebrationStyle = style) }
     override suspend fun setHapticsEnabled(enabled: Boolean) = updateTheme { it.copy(hapticsEnabled = enabled) }
     override suspend fun setEconomyMode(mode: EconomyMode) = state.update { it.copy(economyMode = mode) }
+    override suspend fun setGeminiModelId(modelId: String) = state.update { it.copy(geminiModelId = modelId) }
+    override suspend fun setProofQuickMinutes(minutes: Int) = state.update { it.copy(proofQuickMinutes = minutes) }
+    override suspend fun setProofDeepMinutes(minutes: Int) = state.update { it.copy(proofDeepMinutes = minutes) }
+    override suspend fun setProofHeavyMinutes(minutes: Int) = state.update { it.copy(proofHeavyMinutes = minutes) }
+    override suspend fun setProofFailMinutes(minutes: Int) = state.update { it.copy(proofFailMinutes = minutes) }
+    override suspend fun setProofStrictness(strictness: ProofStrictness) = state.update { it.copy(proofStrictness = strictness) }
+    override suspend fun setProofVerificationEnabled(enabled: Boolean) = state.update { it.copy(proofVerificationEnabled = enabled) }
     override suspend fun setModuleEnabled(moduleId: ModuleId, enabled: Boolean) = state.update { current ->
         val next = if (enabled) current.enabledModules + moduleId else current.enabledModules - moduleId
         current.copy(enabledModules = next)
@@ -53,6 +61,14 @@ class FakeSettingsRepository(
         state.update { it.copy(autoDndOnHardLock = enabled) }
     override suspend fun setTamperNotificationsEnabled(enabled: Boolean) =
         state.update { it.copy(tamperNotificationsEnabled = enabled) }
+    override suspend fun setTasksOrgSyncEnabled(enabled: Boolean) =
+        state.update { it.copy(tasksOrgSyncEnabled = enabled) }
+    override suspend fun setVoiceAiRefineEnabled(enabled: Boolean) =
+        state.update { it.copy(voiceAiRefineEnabled = enabled) }
+    override suspend fun setSubtaskMicroPayoutEnabled(enabled: Boolean) =
+        state.update { it.copy(subtaskMicroPayoutEnabled = enabled) }
+    override suspend fun setSubtaskMicroPayoutMinutes(minutes: Int) =
+        state.update { it.copy(subtaskMicroPayoutMinutes = minutes.coerceIn(0, 15)) }
     override suspend fun replaceAll(settings: AppSettings) { state.value = settings }
 
     private fun updateTheme(block: (HabitatThemeConfig) -> HabitatThemeConfig) {
