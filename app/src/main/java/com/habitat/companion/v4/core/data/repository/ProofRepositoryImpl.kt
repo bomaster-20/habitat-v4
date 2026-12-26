@@ -51,6 +51,7 @@ class ProofRepositoryImpl(
         tier: ProofTier,
         sourceUriString: String,
         isPreSavedLocalPath: Boolean,
+        antiCheatChallenge: String,
     ): ProofSubmissionResult = withContext(Dispatchers.IO) {
         val cleanTitle = taskTitle.trim().take(180)
         if (cleanTitle.isEmpty()) {
@@ -77,7 +78,7 @@ class ProofRepositoryImpl(
             createdAtEpochMs = now,
         )
         proofDao.upsert(ProofRecordEntity.fromDomain(draft))
-        gradeExisting(draft)
+        gradeExisting(draft, antiCheatChallenge = antiCheatChallenge)
     }
 
     override suspend fun retryProof(proofId: String): ProofSubmissionResult = withContext(Dispatchers.IO) {
@@ -119,7 +120,10 @@ class ProofRepositoryImpl(
         return geminiClient.ping(apiKey = apiKey, modelId = modelId)
     }
 
-    private suspend fun gradeExisting(draft: ProofRecord): ProofSubmissionResult {
+    private suspend fun gradeExisting(
+        draft: ProofRecord,
+        antiCheatChallenge: String = "",
+    ): ProofSubmissionResult {
         val settings = settingsRepository.settings.first()
         val now = System.currentTimeMillis()
         val bumRoast = BumTaskRoast.roastOrNull(draft.taskTitle)
@@ -136,7 +140,12 @@ class ProofRepositoryImpl(
                 gradedAtEpochMs = now,
             )
             proofDao.upsert(ProofRecordEntity.fromDomain(failed))
-            return ProofSubmissionResult.VerifiedFail(failed)
+            return ProofSubmissionResult.VerifiedFail(
+                record = failed,
+                whatISaw = "Filler task detected before upload.",
+                taskEvidencePresent = false,
+                antiCheatChallengeMet = false,
+            )
         }
 
         // Honest manual pass path ONLY when the user explicitly disabled verification (after FrictionWarningDialog).
@@ -175,12 +184,15 @@ class ProofRepositoryImpl(
                 tier = draft.tier,
                 strictness = settings.proofStrictness,
                 jpegBase64 = base64,
+                antiCheatChallenge = antiCheatChallenge,
             )
         ) {
             is GeminiParseResult.Failure -> savePending(draft, result.error.userMessage)
             is GeminiParseResult.Success -> {
                 val verdict = result.verdict
-                val passed = verdict.verdict == VerdictDecision.PASS
+                val passed = verdict.verdict == VerdictDecision.PASS &&
+                    verdict.taskEvidencePresent &&
+                    verdict.antiCheatChallengeMet
                 val payout = ProofPayoutCalculator.calculatePayout(
                     taskTitle = draft.taskTitle,
                     tier = draft.tier,
@@ -188,11 +200,21 @@ class ProofRepositoryImpl(
                     economyMode = settings.economyMode,
                     config = settings.proofPayoutConfig,
                 )
+                val formattedNote = buildString {
+                    if (verdict.whatISaw.isNotBlank()) {
+                        append("Saw: ")
+                        append(verdict.whatISaw.trim())
+                        if (verdict.roastOrNote.isNotBlank()) append('\n')
+                    }
+                    append(verdict.roastOrNote.trim())
+                }.ifBlank {
+                    if (passed) "Verified by Gemini." else "Rejected by anti-cheat check."
+                }
                 val updated = draft.copy(
                     status = if (passed) ProofStatus.SAVED_PASS else ProofStatus.FAILED,
                     category = verdict.category,
                     tags = verdict.tags,
-                    verdictNote = verdict.roastOrNote,
+                    verdictNote = formattedNote,
                     awardedMinutes = payout,
                     errorMessage = null,
                     gradedAtEpochMs = now,
@@ -202,8 +224,21 @@ class ProofRepositoryImpl(
                 } else {
                     proofDao.upsert(ProofRecordEntity.fromDomain(updated))
                 }
-                if (passed) ProofSubmissionResult.VerifiedPass(updated)
-                else ProofSubmissionResult.VerifiedFail(updated)
+                if (passed) {
+                    ProofSubmissionResult.VerifiedPass(
+                        record = updated,
+                        whatISaw = verdict.whatISaw,
+                        taskEvidencePresent = verdict.taskEvidencePresent,
+                        antiCheatChallengeMet = verdict.antiCheatChallengeMet,
+                    )
+                } else {
+                    ProofSubmissionResult.VerifiedFail(
+                        record = updated,
+                        whatISaw = verdict.whatISaw,
+                        taskEvidencePresent = verdict.taskEvidencePresent,
+                        antiCheatChallengeMet = verdict.antiCheatChallengeMet,
+                    )
+                }
             }
         }
     }

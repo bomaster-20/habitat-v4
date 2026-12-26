@@ -14,12 +14,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -29,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +40,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.R
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,7 @@ fun SettingsBackupSheet(
 ) {
     val clipboard = LocalClipboardManager.current
     var draft by remember(exportedJson) { mutableStateOf(exportedJson) }
+    var copyConfirmCount by remember { mutableIntStateOf(0) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -78,9 +82,12 @@ fun SettingsBackupSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("JSON Backup (Non-Secret)", style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_close_sheet))
-                }
+                HabitatIconButton(
+                    onClick = onDismiss,
+                    idleIcon = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.cd_close_sheet),
+                    motionKind = IconMotionKind.SPRING_POP,
+                )
             }
             Text(
                 text = "Allow-listed schema v1 preferences only. API keys and secrets are excluded by design. Malformed JSON or mismatched schemaVersion will never overwrite current settings.",
@@ -121,7 +128,12 @@ fun SettingsBackupSheet(
                         .weight(1f)
                         .testTag("backup_saf_export"),
                 ) {
-                    Icon(Icons.Outlined.Save, contentDescription = null)
+                    HabitatMorphIcon(
+                        idleIcon = Icons.Outlined.Save,
+                        contentDescription = null,
+                        motionKind = IconMotionKind.DROP_PRESS,
+                        iconSize = 18.dp,
+                    )
                     Spacer(Modifier.height(0.dp).padding(start = 6.dp))
                     Text("Save File")
                 }
@@ -131,7 +143,12 @@ fun SettingsBackupSheet(
                         .weight(1f)
                         .testTag("backup_saf_import"),
                 ) {
-                    Icon(Icons.Outlined.FileOpen, contentDescription = null)
+                    HabitatMorphIcon(
+                        idleIcon = Icons.Outlined.FileOpen,
+                        contentDescription = null,
+                        motionKind = IconMotionKind.DROP_PRESS,
+                        iconSize = 18.dp,
+                    )
                     Spacer(Modifier.height(0.dp).padding(start = 6.dp))
                     Text("Open File")
                 }
@@ -153,13 +170,21 @@ fun SettingsBackupSheet(
                 OutlinedButton(
                     onClick = {
                         clipboard.setText(AnnotatedString(draft))
+                        copyConfirmCount++
                         onCopiedNotice("Backup JSON copied to clipboard.")
                     },
                     modifier = Modifier
                         .weight(1f)
                         .testTag("backup_copy_json"),
                 ) {
-                    Icon(Icons.Outlined.ContentCopy, contentDescription = null)
+                    HabitatMorphIcon(
+                        idleIcon = Icons.Outlined.ContentCopy,
+                        confirmIcon = Icons.Outlined.DoneAll,
+                        confirmTrigger = copyConfirmCount,
+                        contentDescription = null,
+                        motionKind = IconMotionKind.SPRING_POP,
+                        iconSize = 18.dp,
+                    )
                     Spacer(Modifier.padding(start = 6.dp))
                     Text("Copy")
                 }

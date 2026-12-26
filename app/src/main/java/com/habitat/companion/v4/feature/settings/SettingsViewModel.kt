@@ -17,8 +17,10 @@ import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.CurboxRepository
+import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,7 @@ data class SettingsUiState(
     val pingMessage: String? = null,
     val pingIsError: Boolean = false,
     val pendingFrictionChange: PendingFrictionChange? = null,
+    val curbox: CurboxSnapshot = CurboxSnapshot(),
 )
 
 class SettingsViewModel(
@@ -61,8 +64,9 @@ class SettingsViewModel(
 
     val uiState: StateFlow<SettingsUiState> = combine(
         settingsRepository.settings,
+        curboxRepository.snapshot,
         localState,
-    ) { settings, local ->
+    ) { settings, curbox, local ->
         SettingsUiState(
             settings = settings,
             celebrationTrigger = local.celebrationTrigger,
@@ -75,6 +79,7 @@ class SettingsViewModel(
             pingMessage = local.pingMessage,
             pingIsError = local.pingIsError,
             pendingFrictionChange = local.pendingFrictionChange,
+            curbox = curbox,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -92,6 +97,9 @@ class SettingsViewModel(
     fun setSimpleMode(enabled: Boolean) { viewModelScope.launch { settingsRepository.setSimpleMode(enabled) } }
     fun setNavBarStyle(style: HabitatNavBarStyle) { viewModelScope.launch { settingsRepository.setNavBarStyle(style) } }
     fun setCelebrationStyle(style: CelebrationStyle) { viewModelScope.launch { settingsRepository.setCelebrationStyle(style) } }
+    fun setPageTransitionStyle(style: PageTransitionStyle) { viewModelScope.launch { settingsRepository.setPageTransitionStyle(style) } }
+    fun setIconAnimationsEnabled(enabled: Boolean) { viewModelScope.launch { settingsRepository.setIconAnimationsEnabled(enabled) } }
+    fun setPassiveStatusMorphEnabled(enabled: Boolean) { viewModelScope.launch { settingsRepository.setPassiveStatusMorphEnabled(enabled) } }
     fun setHapticsEnabled(enabled: Boolean) { viewModelScope.launch { settingsRepository.setHapticsEnabled(enabled) } }
     fun setEconomyMode(mode: EconomyMode) { viewModelScope.launch { settingsRepository.setEconomyMode(mode) } }
     fun setModuleEnabled(id: ModuleId, enabled: Boolean) { viewModelScope.launch { settingsRepository.setModuleEnabled(id, enabled) } }
@@ -101,6 +109,23 @@ class SettingsViewModel(
     fun setTasksOrgSync(enabled: Boolean) { viewModelScope.launch { settingsRepository.setTasksOrgSyncEnabled(enabled) } }
     fun setVoiceAiRefine(enabled: Boolean) { viewModelScope.launch { settingsRepository.setVoiceAiRefineEnabled(enabled) } }
     fun setCompanionHost(enabled: Boolean) { viewModelScope.launch { settingsRepository.setCompanionHostEnabled(enabled); curboxRepository.setCompanionHosting(enabled) } }
+    fun discoverCurbox() { viewModelScope.launch { curboxRepository.discoverAndConnect(settingsRepository.settings.first().selectedCurboxPackage) } }
+    fun selectCurboxInstallation(pkg: String) = curboxRepository.selectInstallation(pkg)
+    fun refreshCurbox() { viewModelScope.launch { curboxRepository.refreshAll() } }
+    fun registerUnlockCondition() {
+        viewModelScope.launch {
+            val id = settingsRepository.settings.first().curboxUnlockConditionId
+            val res = curboxRepository.registerUnlockCondition(id, "Habitat Time Bank")
+            reportExportResult("Unlock condition '$id': $res", isError = res != "OK")
+        }
+    }
+    fun removeUnlockCondition() {
+        viewModelScope.launch {
+            val id = settingsRepository.settings.first().curboxUnlockConditionId
+            val res = curboxRepository.removeUnlockCondition(id)
+            reportExportResult("Removed '$id': $res", isError = res != "OK")
+        }
+    }
     fun saveApiKey(rawKey: String) {
         proofRepository.saveApiKey(rawKey)
         localState.update { it.copy(hasApiKey = proofRepository.hasApiKey(), pingMessage = "Key encrypted in vault.", pingIsError = false) }

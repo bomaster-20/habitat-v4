@@ -11,6 +11,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.habitat.companion.v4.core.design.components.NavChromeItem
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.HabitatAccentSlot
 
 enum class HabitatDestination(
@@ -20,6 +21,7 @@ enum class HabitatDestination(
     val unselectedIcon: ImageVector,
     val accentSlot: HabitatAccentSlot,
     val testTag: String,
+    val motionKind: IconMotionKind,
 ) {
     TODAY(
         route = "today",
@@ -28,6 +30,7 @@ enum class HabitatDestination(
         unselectedIcon = Icons.Outlined.Home,
         accentSlot = HabitatAccentSlot.TODAY,
         testTag = "nav_tab_today",
+        motionKind = IconMotionKind.TILT_BOUNCE,
     ),
     FOCUS(
         route = "focus",
@@ -36,6 +39,7 @@ enum class HabitatDestination(
         unselectedIcon = Icons.Outlined.Lock,
         accentSlot = HabitatAccentSlot.FOCUS,
         testTag = "nav_tab_focus",
+        motionKind = IconMotionKind.PULSE_LOCK,
     ),
     TASKS(
         route = "tasks",
@@ -44,6 +48,7 @@ enum class HabitatDestination(
         unselectedIcon = Icons.Outlined.CheckCircle,
         accentSlot = HabitatAccentSlot.TASKS,
         testTag = "nav_tab_tasks",
+        motionKind = IconMotionKind.HINGE_FLIP,
     ),
     SETTINGS(
         route = "settings",
@@ -52,6 +57,7 @@ enum class HabitatDestination(
         unselectedIcon = Icons.Outlined.Settings,
         accentSlot = HabitatAccentSlot.SETTINGS,
         testTag = "nav_tab_settings",
+        motionKind = IconMotionKind.SPIN_SETTLE,
     ),
     ;
 
@@ -61,6 +67,7 @@ enum class HabitatDestination(
         selectedIcon = selectedIcon,
         unselectedIcon = unselectedIcon,
         testTag = testTag,
+        motionKind = motionKind,
     )
 
     companion object {

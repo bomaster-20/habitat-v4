@@ -62,8 +62,20 @@ data class ProofRecord(
 )
 
 sealed interface ProofSubmissionResult {
-    data class VerifiedPass(val record: ProofRecord) : ProofSubmissionResult
-    data class VerifiedFail(val record: ProofRecord) : ProofSubmissionResult
+    data class VerifiedPass(
+        val record: ProofRecord,
+        val whatISaw: String = "",
+        val taskEvidencePresent: Boolean = true,
+        val antiCheatChallengeMet: Boolean = true,
+    ) : ProofSubmissionResult
+
+    data class VerifiedFail(
+        val record: ProofRecord,
+        val whatISaw: String = "",
+        val taskEvidencePresent: Boolean = false,
+        val antiCheatChallengeMet: Boolean = false,
+    ) : ProofSubmissionResult
+
     data class SavedPendingRetry(val record: ProofRecord, val reason: String) : ProofSubmissionResult
     data class Error(val message: String) : ProofSubmissionResult
 }

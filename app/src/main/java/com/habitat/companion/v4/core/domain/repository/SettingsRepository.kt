@@ -11,6 +11,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.coroutines.flow.Flow
 
@@ -28,6 +29,9 @@ interface SettingsRepository {
     suspend fun setNavBarStyle(style: HabitatNavBarStyle)
     suspend fun setCelebrationStyle(style: CelebrationStyle)
     suspend fun setHapticsEnabled(enabled: Boolean)
+    suspend fun setPageTransitionStyle(style: PageTransitionStyle)
+    suspend fun setIconAnimationsEnabled(enabled: Boolean)
+    suspend fun setPassiveStatusMorphEnabled(enabled: Boolean)
     suspend fun setEconomyMode(mode: EconomyMode)
     suspend fun setGeminiModelId(modelId: String)
     suspend fun setProofQuickMinutes(minutes: Int)

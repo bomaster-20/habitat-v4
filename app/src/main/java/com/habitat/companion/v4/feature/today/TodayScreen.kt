@@ -57,38 +57,39 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(tokens.sectionGap),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
-                        ) {
-                            GreetingHeroCard(state, onBadgeTap = {
+                        TodayHeroCard(
+                            state = state,
+                            onBadgeTap = {
                                 hapticSnap()
                                 viewModel.onBadgeTapped()
-                            })
-                            TodayUpNextCard(state, onOpenTasks)
-                            ProofVaultQuickCard(state, onOpenSubmitProof, onOpenProofGallery, onOpenWrapped)
-                            StorageSpineCard(state, onOpenFocus)
-                        }
-                        Column(
+                            },
+                            onOpenFocus = onOpenFocus,
+                            onOpenSubmitProof = onOpenSubmitProof,
+                            onOpenProofGallery = onOpenProofGallery,
+                            onOpenWrapped = onOpenWrapped,
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
-                        ) {
-                            SummaryChipsCard(state, onOpenSettings)
-                            ModuleRegistryCard(state, viewModel::onModuleSelected)
-                        }
+                        )
+                        TodayUpNextCard(
+                            state = state,
+                            onOpenTasks = onOpenTasks,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 } else {
-                    GreetingHeroCard(state, onBadgeTap = {
-                        hapticSnap()
-                        viewModel.onBadgeTapped()
-                    })
-                    TodayUpNextCard(state, onOpenTasks)
-                    ProofVaultQuickCard(state, onOpenSubmitProof, onOpenProofGallery, onOpenWrapped)
-                    StorageSpineCard(state, onOpenFocus)
-                    SummaryChipsCard(state, onOpenSettings)
-                    ModuleRegistryCard(state, viewModel::onModuleSelected)
+                    TodayHeroCard(
+                        state = state,
+                        onBadgeTap = {
+                            hapticSnap()
+                            viewModel.onBadgeTapped()
+                        },
+                        onOpenFocus = onOpenFocus,
+                        onOpenSubmitProof = onOpenSubmitProof,
+                        onOpenProofGallery = onOpenProofGallery,
+                        onOpenWrapped = onOpenWrapped,
+                    )
+                    TodayUpNextCard(state = state, onOpenTasks = onOpenTasks)
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(104.dp))
             }
         }
 
@@ -97,17 +98,5 @@ fun TodayScreen(
             style = state.settings.themeConfig.celebrationStyle,
             onFinished = viewModel::onCelebrationFinished,
         )
-
-        state.selectedModule?.let { spec ->
-            ModuleInfoBottomSheet(
-                spec = spec,
-                enabled = spec.id in state.settings.enabledModules,
-                onOpenSettings = {
-                    viewModel.onDismissModuleSheet()
-                    onOpenSettings()
-                },
-                onDismiss = viewModel::onDismissModuleSheet,
-            )
-        }
     }
 }

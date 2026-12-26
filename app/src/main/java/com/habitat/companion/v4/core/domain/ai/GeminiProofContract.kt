@@ -17,6 +17,9 @@ data class ProofVerdict(
     val tags: List<String>,
     val roastOrNote: String,
     val suggestedTier: ProofTier = ProofTier.QUICK,
+    val whatISaw: String = "",
+    val taskEvidencePresent: Boolean = true,
+    val antiCheatChallengeMet: Boolean = true,
 )
 
 sealed interface GeminiParseResult {

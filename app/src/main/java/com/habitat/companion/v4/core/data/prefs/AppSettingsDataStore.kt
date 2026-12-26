@@ -26,6 +26,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
 import com.habitat.companion.v4.core.domain.model.HabitatWeekday
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.ModuleRegistry
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 import com.habitat.companion.v4.core.domain.model.safeEnumValueOf
 import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
@@ -67,6 +68,9 @@ class AppSettingsDataStore(context: Context) {
     suspend fun updateProofVerificationEnabled(enabled: Boolean) = putBool(KEY_PROOF_VERIFY_ENABLED, enabled)
     suspend fun updateSimpleMode(enabled: Boolean) = putBool(KEY_SIMPLE_MODE, enabled)
     suspend fun updateHapticsEnabled(enabled: Boolean) = putBool(KEY_HAPTICS_ENABLED, enabled)
+    suspend fun updatePageTransitionStyle(style: PageTransitionStyle) = putString(KEY_PAGE_TRANSITION_STYLE, style.name)
+    suspend fun updateIconAnimationsEnabled(enabled: Boolean) = putBool(KEY_ICON_ANIMATIONS_ENABLED, enabled)
+    suspend fun updatePassiveStatusMorphEnabled(enabled: Boolean) = putBool(KEY_PASSIVE_STATUS_MORPH, enabled)
     suspend fun updateEarlyRelockSnapFocusEnabled(enabled: Boolean) = putBool(KEY_EARLY_RELOCK_SNAP, enabled)
     suspend fun updateCompanionHostEnabled(enabled: Boolean) = putBool(KEY_COMPANION_HOST, enabled)
     suspend fun updateAutoDndOnHardLock(enabled: Boolean) = putBool(KEY_AUTO_DND_HARD_LOCK, enabled)
@@ -112,6 +116,9 @@ class AppSettingsDataStore(context: Context) {
             prefs[KEY_NAV_BAR_STYLE] = t.navBarStyle.name
             prefs[KEY_CELEBRATION_STYLE] = t.celebrationStyle.name
             prefs[KEY_HAPTICS_ENABLED] = t.hapticsEnabled
+            prefs[KEY_PAGE_TRANSITION_STYLE] = t.pageTransitionStyle.name
+            prefs[KEY_ICON_ANIMATIONS_ENABLED] = t.iconAnimationsEnabled
+            prefs[KEY_PASSIVE_STATUS_MORPH] = t.passiveStatusMorphEnabled
             prefs[KEY_ECONOMY_MODE] = settings.economyMode.name
             prefs[KEY_WEEKEND_DAYS] = settings.weekendDays.map { it.name }.toSet()
             prefs[KEY_ONBOARDING_COMPLETE] = settings.onboardingComplete
@@ -153,6 +160,9 @@ class AppSettingsDataStore(context: Context) {
         private val KEY_NAV_BAR_STYLE = stringPreferencesKey("theme_nav_bar_style")
         private val KEY_CELEBRATION_STYLE = stringPreferencesKey("theme_celebration_style")
         private val KEY_HAPTICS_ENABLED = booleanPreferencesKey("theme_haptics_enabled")
+        private val KEY_PAGE_TRANSITION_STYLE = stringPreferencesKey("theme_page_transition_style")
+        private val KEY_ICON_ANIMATIONS_ENABLED = booleanPreferencesKey("theme_icon_animations_enabled")
+        private val KEY_PASSIVE_STATUS_MORPH = booleanPreferencesKey("theme_passive_status_morph_enabled")
         private val KEY_ECONOMY_MODE = stringPreferencesKey("economy_mode")
         private val KEY_WEEKEND_DAYS = stringSetPreferencesKey("weekend_days")
         private val KEY_ONBOARDING_COMPLETE = booleanPreferencesKey("onboarding_complete")
@@ -212,6 +222,9 @@ class AppSettingsDataStore(context: Context) {
                     navBarStyle = safeEnumValueOf(this[KEY_NAV_BAR_STYLE], HabitatNavBarStyle.FLOATING_PILL),
                     celebrationStyle = safeEnumValueOf(this[KEY_CELEBRATION_STYLE], CelebrationStyle.EXPRESSIVE_MASCOT),
                     hapticsEnabled = this[KEY_HAPTICS_ENABLED] ?: true,
+                    pageTransitionStyle = PageTransitionStyle.fromStored(this[KEY_PAGE_TRANSITION_STYLE]),
+                    iconAnimationsEnabled = this[KEY_ICON_ANIMATIONS_ENABLED] ?: true,
+                    passiveStatusMorphEnabled = this[KEY_PASSIVE_STATUS_MORPH] ?: true,
                 ),
                 economyMode = safeEnumValueOf(this[KEY_ECONOMY_MODE], EconomyMode.NORMAL),
                 weekendDays = weekend,

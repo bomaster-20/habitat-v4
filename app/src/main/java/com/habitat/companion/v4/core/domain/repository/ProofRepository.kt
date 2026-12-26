@@ -21,6 +21,7 @@ interface ProofRepository {
         tier: ProofTier,
         sourceUriString: String,
         isPreSavedLocalPath: Boolean = false,
+        antiCheatChallenge: String = "",
     ): ProofSubmissionResult
 
     suspend fun retryProof(proofId: String): ProofSubmissionResult

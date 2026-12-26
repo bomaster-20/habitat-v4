@@ -1,28 +1,8 @@
-# Habitat V4 — Release Notes
+# Habitat Companion V4 — Release Notes
 
-## Milestone 1 (`0.1.0`) — Slices 0–3 Complete
-Includes full local-first core loop: theme/motion root, Curbox Option C gatekeeper & hard focus lock, BYOK Gemini proof verification + vault + Wrapped recaps, and offline-first Tasks + Voice Dump + Tasks.org bridge.
-
-### Slice 3 (`0.1.0`) — Local-First Tasks, Tasks.org Bridge, Voice Dump & Milestone 1 Gate
-- **Local-First Room v4 (`habitat.db`):** Added `tasks` and `subtasks` tables (FK `parentTaskId` `ON DELETE CASCADE` + index) via explicit `MIGRATION_3_4` with exported `4.json` alongside `1.json`, `2.json`, and `3.json`. Atomic `runInHabitatTransaction` wraps parent+subtask writes, restore/undo, and idempotent subtask micro-payouts (`subtask_done_{id}`).
-- **Offline-First Voice & Text Dump:** Added zero-permission system `RecognizerIntent.ACTION_RECOGNIZE_SPEECH` mic capture (graceful fallback when unavailable; NO `RECORD_AUDIO`), `LocalTaskDumpParser` extracting dates/times, priority, module categories (`NEU205`–`PAT210`, `Anatomy`, `Anki`, `German`, `Gym`, `Climb`, `PC`), `#hashtags`, inline subtasks, and `BumTaskRoast` `0m` checks with 40ms-staggered chip cascade.
-- **Optional Gemini Dump Refiner:** Reuses `GeminiProofClient` (`x-goog-api-key` header from `LocalSecretVault`, `thinkingLevel = "MINIMAL"`, no forbidden sampling params) to refine title, category, tags, priority, tier, and subtasks while gracefully falling back to local parsing offline.
-- **Tasks UI & Today Preview:** Replaced `TasksPlaceholderScreen` with `TasksScreen` (filters `All` / `Today` / `High Priority` / `Done`, search bar, Tasks.org status pill, Undo delete Snackbar, tablet 2-col grid, `TaskCard` with `HabitatWigglyProgressIndicator`, haptic ticks, expandable subtasks, and `"Verify with Proof (+Xm)"` morph into `SubmitProofSheet` pre-fill). Added compact `Up Next Tasks` card on `TodayScreen`.
-- **Optional Tasks.org Bridge & Friction Settings:** Added `TasksOrgBridgeImpl` with explicit `Array<String>` column projections and `Cursor.use{}` closing (graceful `NOT_INSTALLED` / `PERMISSION_REQUIRED` fallback, zero unconfirmed manifest permissions). Added `SettingsTasksCard` (`tasksOrgSyncEnabled`, `voiceAiRefineEnabled`, and `subtaskMicroPayoutEnabled` + minutes guarded by `FrictionWarningDialog`).
-
-## Slice 2 (`0.0.1-dev`) — BYOK Gemini Proof Verification, Proof Gallery Vault, Habitat Wrapped & Friction Settings
-- **BYOK Vault & REST Client:** `LocalSecretVault` (`AndroidKeyStore` AES-256-GCM inside `noBackupFilesDir/gemini_key.enc`) + built-in `HttpURLConnection` HTTPS client sending keys ONLY via `x-goog-api-key` header (zero `?key=`, zero logging, zero backup exposure). Omits `temperature`/`topK`/`topP`/penalty params, uses `thinkingLevel = "MINIMAL"`, `responseMimeType = "application/json"`, and explicit `responseSchema`.
-- **Durable Proof Storage & Atomic Credits:** Zero-permission `TakePicture` (`FileProvider` scoped to `filesDir/proofs/`) and `PickVisualMedia`; JPEGs downscaled to `<= 1280px` (~80% quality) survive cache clears. Room `habitat.db` migrated `2 -> 3` via explicit `MIGRATION_2_3` (`3.json` exported) with atomic single-transaction `proof_pass_{id}` Time Bank credits.
-- **Quick Proof Sheet & Proof Vault:** Live `BumTaskRoast` `0m` pill with wobble, 40ms-staggered `PASS` reveal, durable `PENDING_RETRY` handling, expandable 3-tab vault (`Saved` / `Pending` / `Failed`), downscaled `inSampleSize <= 320px` thumbnails, per-item & bulk `Retry All Pending`, and full-preview detail dialog.
-- **Habitat Wrapped:** Weekly / Monthly / Yearly segmented switcher respecting `Fri–Sat` weekends, swipeable `HorizontalPager` story cards (up to 9-photo collage, `tnum` Time Bank stats, top categories/tags, personality verdict + `Intent.ACTION_SEND` share text).
-- **Gemini & Proof Economy Settings:** Masked BYOK key entry/clear/ping, model presets (`gemini-3.5-flash-lite` default, `gemini-3.8-flash`) + free-text custom model ID, adjustable `Quick`/`Deep`/`Heavy`/`Fail` payouts, `ProofStrictness`, and verification toggle—every loosening change is intercepted by `FrictionWarningDialog`.
-
-## Slice 1 (`0.0.1-dev`) — Curbox Option C, Time Bank Ledger, Friction Gate & Tamper Watch
-- **Curbox AIDL v7 integration:** Exact `ICurboxApi.aidl` / `ICurboxListener.aidl` contracts, `<queries>` visibility, dual-install package picker, async `ServiceConnection`, `Dispatchers.IO` Binder calls, `apiVersion()` gates (v3–v7), and `CurboxCommandGuard` throwing `SecurityException` on all 9 forbidden mutating commands.
-- **Lane 1 (Time Bank Gatekeeper):** Permissionless exported `CheckRequirementActivity` verifying `action`, `callingPackage == selectedCurboxPackage`, `condition_id`, `request_id`, and 10m elapsed window before atomically debiting Room `time_bank_ledger` (`habitat.db` v2, explicit `MIGRATION_1_2`, exported `2.json`). Includes Early Re-Lock & Refund and blunt Friction Gate sheet.
-- **Lane 2 (Hard Focus Lock):** `FocusScreen` with `FOCUS_GROUPS` picker, duration chips, Pomodoro v7+ rounds + `FOCUS`/`BREAK` phase awareness, unbreakable `exitable = false` warning, and `STOP_FOCUS` gated strictly on `exitable == true`.
-- **Stats & Tamper Watch:** Live `SCREENTIME_TODAY` / `REELS_TODAY`, expandable 28-day `USAGE_HISTORY` (v5+), SHA-256 `FOCUS_GROUP_DETAILS` baselines (v7+) vs honest count-only standalone group monitoring, blunt callout banner, and runtime-guarded `POST_NOTIFICATIONS` tamper alerts.
-- **Optional Hosting & Settings:** Exported `HabitatCompanionService` (declines bind when disabled), opt-in early re-lock snap-back focus, and opt-in DND on hard lock.
-
-## Slice 0 (`0.0.1-dev`) — Walking Skeleton, Theme/Motion Root & Storage Spine
-- Single-module `:app` shell (`com.habitat.companion.v4`), adaptive phone/tablet chrome, 4 WCAG presets + `AMOLED_DARK` + `PER_TAB_ACCENT`, GPU-only motion, `app_settings` DataStore, Room v1 (`1.json`), and non-secret JSON backup export/import.
+## Slice 3.6 (`v0.1.0-dev`)
+- **Customizable Page Transitions:** 5 GPU-only transition presets (`Shared Axis Depth`, `Spring Carousel`, `Iris Focus`, `Tactile Lift`, `Blocky Shutter`) synced 1:1 across the new 4-tab `HorizontalPager`, drill-down Settings, and live Preview mini-deck.
+- **3-Layer Global Icon Morph Engine:** Tonal backing squircle morph + semantic icon swap (with ~1.2s confirmation revert) + 10 GPU-only physics families controlled by `Icon Morph Engine`, `Passive Status Morph`, `motionScale`, and `simpleMode`, plus an interactive Morph Playground in Settings.
+- **IME & CameraX Hardening:** Floating pill smoothly hides when the keyboard opens or on CameraX/modal routes. CameraX adds Torch/Flash toggle, Front/Rear lens flip with fallback, clean lifecycle unbind, and pure-Kotlin EXIF orientation helper.
+- **Automated Direct APK CI:** `.github/workflows/debug-apk.yml` builds and publishes `habitat-v4-latest.apk` directly on pushes to `main`.
+- **No new permissions:** Keeps `INTERNET`, `POST_NOTIFICATIONS`, and `CAMERA` only. Zero gallery uploads or external camera intents.

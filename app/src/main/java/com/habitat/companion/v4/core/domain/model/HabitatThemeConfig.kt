@@ -70,6 +70,9 @@ data class HabitatThemeConfig(
     val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.FLOATING_PILL,
     val celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
     val hapticsEnabled: Boolean = true,
+    val pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
+    val iconAnimationsEnabled: Boolean = true,
+    val passiveStatusMorphEnabled: Boolean = true,
 ) {
     companion object {
         val SUPPORTED_MOTION_SCALES: List<Float> = listOf(0f, 0.75f, 1.0f, 1.5f)

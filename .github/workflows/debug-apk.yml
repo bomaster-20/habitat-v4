@@ -1,13 +1,20 @@
-name: Build Debug APK (No Keystore)
+name: Auto Direct APK Build
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
-jobs:
-  build-debug:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+permissions:
+  contents: write
 
+concurrency:
+  group: habitat-auto-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -21,14 +28,23 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build Debug APK
-        run: |
-          chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace --no-daemon
+      - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
-      - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+      - name: Stage direct APK asset
+        run: cp app/build/outputs/apk/debug/app-debug.apk habitat-v4-latest.apk
+
+      - name: Publish rolling latest-build release
+        uses: softprops/action-gh-release@v3
         with:
-          name: habitat-v4-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+          tag_name: latest-build
+          name: Habitat V4 Latest Debug APK
+          target_commitish: ${{ github.sha }}
+          files: habitat-v4-latest.apk
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          make_latest: true
+          body: |
+            Automated debug APK built directly from `${{ github.sha }}`.
+            Download `habitat-v4-latest.apk` directly (no ZIP extraction required).
+            Note: Debug build only; R8 release optimization stays in `.github/workflows/release.yml`.

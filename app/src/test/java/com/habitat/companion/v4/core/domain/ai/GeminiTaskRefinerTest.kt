@@ -23,6 +23,16 @@ class GeminiTaskRefinerTest {
     }
 
     @Test
+    fun requestJsonForbidsInventingSubtasksForSingleStraightforwardTasks() {
+        val body = GeminiTaskRefinerContract.buildRequestJson(
+            "I'm going to solve 30 MCQ questions about anatomy",
+        )
+        assertTrue(body.contains("CRITICAL RULE"))
+        assertTrue(body.contains("MUST return 1 task with subtasks = []"))
+        assertTrue(body.contains("30 MCQ"))
+    }
+
+    @Test
     fun parsesValidRefinedTaskEnvelope() {
         val envelope = """
             {

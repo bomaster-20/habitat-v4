@@ -43,6 +43,22 @@ class GeminiRequestBuilderTest {
     }
 
     @Test
+    fun proofPayloadIncludesAntiCheatChallengeAndVisualObservationSchema() {
+        val challenge = "Hold up 2 fingers next to your work"
+        val raw = GeminiRequestBuilder.buildProofVerificationJson(
+            taskTitle = "Solved 30 anatomy MCQs",
+            selectedTier = ProofTier.QUICK,
+            strictness = ProofStrictness.STRICT,
+            jpegBase64 = "AAAA",
+            antiCheatChallenge = challenge,
+        )
+        assertTrue(raw.contains(challenge))
+        assertTrue(raw.contains("whatISaw"))
+        assertTrue(raw.contains("taskEvidencePresent"))
+        assertTrue(raw.contains("antiCheatChallengeMet"))
+    }
+
+    @Test
     fun pingPayloadUsesUserRoleAndMinimalThinking() {
         val raw = GeminiRequestBuilder.buildPingJson()
         val root = Json.parseToJsonElement(raw).jsonObject

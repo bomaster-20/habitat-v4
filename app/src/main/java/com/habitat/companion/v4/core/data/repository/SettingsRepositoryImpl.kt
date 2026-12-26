@@ -12,6 +12,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +34,12 @@ class SettingsRepositoryImpl(
     override suspend fun setCelebrationStyle(style: CelebrationStyle) =
         dataStore.updateCelebrationStyle(style)
     override suspend fun setHapticsEnabled(enabled: Boolean) = dataStore.updateHapticsEnabled(enabled)
+    override suspend fun setPageTransitionStyle(style: PageTransitionStyle) =
+        dataStore.updatePageTransitionStyle(style)
+    override suspend fun setIconAnimationsEnabled(enabled: Boolean) =
+        dataStore.updateIconAnimationsEnabled(enabled)
+    override suspend fun setPassiveStatusMorphEnabled(enabled: Boolean) =
+        dataStore.updatePassiveStatusMorphEnabled(enabled)
     override suspend fun setEconomyMode(mode: EconomyMode) = dataStore.updateEconomyMode(mode)
     override suspend fun setGeminiModelId(modelId: String) = dataStore.updateGeminiModelId(modelId)
     override suspend fun setProofQuickMinutes(minutes: Int) = dataStore.updateProofQuickMinutes(minutes)

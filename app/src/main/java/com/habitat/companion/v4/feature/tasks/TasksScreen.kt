@@ -201,13 +201,13 @@ fun TasksScreen(
                         )
                     }
                 }
-                item(key = "bottom_spacer") { Spacer(Modifier.height(20.dp)) }
+                item(key = "bottom_spacer") { Spacer(Modifier.height(104.dp)) }
             }
         }
 
         SnackbarHost(
             hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp),
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
         ) { data ->
             Snackbar(
                 snackbarData = data,

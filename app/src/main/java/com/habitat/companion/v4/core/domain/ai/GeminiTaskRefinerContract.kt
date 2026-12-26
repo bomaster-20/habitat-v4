@@ -43,6 +43,7 @@ object GeminiTaskRefinerContract {
         val prompt = """
             You are Habitat's concise task parser.
             Turn this rough voice/text dump into ONE clean task with optional subtasks.
+            CRITICAL RULE: Do NOT invent or hallucinate subtasks for a single straightforward task (e.g., 'I'm going to solve 30 MCQ questions about anatomy' MUST return 1 task with subtasks = []). ONLY return subtasks when the user explicitly lists multiple steps or asks to break the task down.
             Raw dump: "${rawDump.trim().take(400)}"
             Return JSON only:
             - cleanTitle: short imperative title
@@ -50,7 +51,7 @@ object GeminiTaskRefinerContract {
             - tags: 1 to 4 concise lowercase tags
             - priority: NONE | LOW | MEDIUM | HIGH
             - suggestedTier: QUICK | DEEP | HEAVY
-            - subtasks: 0 to 6 concise actionable steps
+            - subtasks: [] unless the user explicitly listed multiple steps or asked to break it down
             - note: one crisp sentence
         """.trimIndent()
 

@@ -1,11 +1,9 @@
 package com.habitat.companion.v4.feature.tasks
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,17 +20,14 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +41,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
-import com.habitat.companion.v4.core.design.motion.HabitatExpressiveMotion
+import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.HabitatWigglyProgressIndicator
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.habitatHitImpact
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.proof.ProofPayoutCalculator
@@ -75,6 +75,7 @@ internal fun TaskCard(
 ) {
     val haptic = LocalHapticFeedback.current
     val tokens = LocalHabitatDesignTokens.current
+    val reduced = LocalReducedMotion.current
     val progress = remember(task.subtasks, task.status) {
         TaskProgressCalculator.calculate(task.subtasks, task.status)
     }
@@ -95,14 +96,24 @@ internal fun TaskCard(
         modifier = modifier.testTag("task_card_${task.id}"),
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(
-                checked = isDone,
-                onCheckedChange = {
-                    if (tokens.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onToggleTaskDone()
-                },
-                modifier = Modifier.testTag("task_done_check_${task.id}"),
-            )
+            Box(
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .size(48.dp)
+                    .clickable {
+                        if (tokens.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onToggleTaskDone()
+                    }
+                    .testTag("task_done_check_${task.id}"),
+                contentAlignment = Alignment.Center,
+            ) {
+                HabitatCheckStrokeGlyph(
+                    checked = isDone,
+                    color = MaterialTheme.colorScheme.primary,
+                    uncheckedColor = MaterialTheme.colorScheme.outline,
+                    size = 24.dp,
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = task.title,
@@ -117,7 +128,14 @@ internal fun TaskCard(
                         Text("• ${task.priority.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                     }
                     if (task.tasksOrgRemoteId != null) {
-                        Icon(Icons.Outlined.CloudDone, contentDescription = "Synced with Tasks.org", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                        HabitatMorphIcon(
+                            idleIcon = Icons.Outlined.CloudDone,
+                            contentDescription = "Synced with Tasks.org",
+                            tint = MaterialTheme.colorScheme.primary,
+                            passiveKey = task.tasksOrgRemoteId,
+                            motionKind = IconMotionKind.SPRING_POP,
+                            iconSize = 14.dp,
+                        )
                     }
                 }
             }
@@ -126,18 +144,25 @@ internal fun TaskCard(
                     text = "${progress.completedCount}/${progress.totalCount}",
                     style = MaterialTheme.typography.labelLarge.tabular(),
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 4.dp),
+                    modifier = Modifier.padding(end = 2.dp),
                 )
             }
-            IconButton(onClick = onEdit, modifier = Modifier.testTag("task_edit_${task.id}")) {
-                Icon(Icons.Outlined.Edit, contentDescription = "Edit task", modifier = Modifier.size(20.dp))
-            }
-            IconButton(onClick = onToggleExpand, modifier = Modifier.testTag("task_expand_${task.id}")) {
-                Icon(
-                    if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "Collapse subtasks" else "Expand subtasks",
-                )
-            }
+            HabitatIconButton(
+                onClick = onEdit,
+                idleIcon = Icons.Outlined.Edit,
+                contentDescription = "Edit task",
+                motionKind = IconMotionKind.HINGE_FLIP,
+                iconSize = 20.dp,
+                modifier = Modifier.testTag("task_edit_${task.id}"),
+            )
+            HabitatIconButton(
+                onClick = onToggleExpand,
+                idleIcon = Icons.Outlined.ExpandMore,
+                contentDescription = if (expanded) "Collapse subtasks" else "Expand subtasks",
+                expanded = expanded,
+                motionKind = IconMotionKind.CHEVRON_TURN,
+                modifier = Modifier.testTag("task_expand_${task.id}"),
+            )
         }
 
         if (task.isBumFiller) {
@@ -163,14 +188,20 @@ internal fun TaskCard(
 
         AnimatedVisibility(
             visible = isDone && !task.isBumFiller && estMinutes > 0,
-            enter = fadeIn(HabitatExpressiveMotion.effectsFast()) + expandVertically(HabitatExpressiveMotion.spatialFast()),
-            exit = fadeOut(HabitatExpressiveMotion.effectsFast()) + shrinkVertically(HabitatExpressiveMotion.spatialFast()),
+            enter = HabitatPageTransitions.taskExpandEnter(reduced, tokens.motionScale),
+            exit = HabitatPageTransitions.taskCollapseExit(reduced, tokens.motionScale),
         ) {
             Button(
                 onClick = { onVerifyWithProof(task.title, task.suggestedTier) },
                 modifier = Modifier.fillMaxWidth().padding(top = 10.dp).testTag("task_verify_proof_${task.id}"),
             ) {
-                Icon(Icons.Outlined.Verified, contentDescription = null, modifier = Modifier.size(18.dp))
+                HabitatMorphIcon(
+                    idleIcon = Icons.Outlined.Verified,
+                    contentDescription = null,
+                    passiveKey = isDone,
+                    motionKind = IconMotionKind.PULSE_LOCK,
+                    iconSize = 18.dp,
+                )
                 Spacer(Modifier.width(8.dp))
                 Text("Verify with Proof (+${estMinutes}m)", style = MaterialTheme.typography.labelLarge.tabular())
             }
@@ -178,8 +209,8 @@ internal fun TaskCard(
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn(HabitatExpressiveMotion.effectsFast()) + expandVertically(HabitatExpressiveMotion.spatialFast()),
-            exit = fadeOut(HabitatExpressiveMotion.effectsFast()) + shrinkVertically(HabitatExpressiveMotion.spatialFast()),
+            enter = HabitatPageTransitions.taskExpandEnter(reduced, tokens.motionScale),
+            exit = HabitatPageTransitions.taskCollapseExit(reduced, tokens.motionScale),
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (task.notes.isNotBlank()) {
@@ -187,14 +218,24 @@ internal fun TaskCard(
                 }
                 task.subtasks.forEach { sub ->
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(
-                            checked = sub.isDone,
-                            onCheckedChange = { checked ->
-                                if (tokens.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onToggleSubtask(sub.id, checked)
-                            },
-                            modifier = Modifier.testTag("subtask_check_${sub.id}"),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(48.dp)
+                                .clickable {
+                                    if (tokens.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onToggleSubtask(sub.id, !sub.isDone)
+                                }
+                                .testTag("subtask_check_${sub.id}"),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            HabitatCheckStrokeGlyph(
+                                checked = sub.isDone,
+                                color = MaterialTheme.colorScheme.primary,
+                                uncheckedColor = MaterialTheme.colorScheme.outline,
+                                size = 20.dp,
+                            )
+                        }
                         Text(
                             text = sub.title,
                             style = MaterialTheme.typography.bodyMedium.copy(
@@ -203,9 +244,13 @@ internal fun TaskCard(
                             color = if (sub.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
-                        IconButton(onClick = { onDeleteSubtask(sub.id) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove subtask", modifier = Modifier.size(18.dp))
-                        }
+                        HabitatIconButton(
+                            onClick = { onDeleteSubtask(sub.id) },
+                            idleIcon = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Remove subtask",
+                            motionKind = IconMotionKind.SPRING_POP,
+                            iconSize = 18.dp,
+                        )
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -216,7 +261,7 @@ internal fun TaskCard(
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("subtask_input_${task.id}"),
                     )
-                    IconButton(
+                    HabitatIconButton(
                         onClick = {
                             if (newSubtaskDraft.isNotBlank()) {
                                 onAddSubtask(newSubtaskDraft)
@@ -224,10 +269,11 @@ internal fun TaskCard(
                             }
                         },
                         enabled = newSubtaskDraft.isNotBlank(),
+                        idleIcon = Icons.Outlined.Add,
+                        contentDescription = "Add subtask",
+                        motionKind = IconMotionKind.SPRING_POP,
                         modifier = Modifier.testTag("subtask_add_${task.id}"),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add subtask")
-                    }
+                    )
                 }
             }
         }

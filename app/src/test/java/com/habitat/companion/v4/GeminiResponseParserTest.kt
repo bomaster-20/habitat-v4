@@ -40,6 +40,32 @@ class GeminiResponseParserTest {
     }
 
     @Test
+    fun forcesFailWhenEvidenceOrAntiCheatIsFalseAndParsesWhatISaw() {
+        val challengeFailEnv = """
+            {
+              "candidates": [{
+                "content": {
+                  "parts": [{
+                    "text": "{\"verdict\":\"PASS\",\"confidence\":88,\"category\":\"Study\",\"tags\":[\"mcq\"],\"whatISaw\":\"Laptop screen showing quiz results, no fingers visible.\",\"taskEvidencePresent\":true,\"antiCheatChallengeMet\":false,\"roastOrNote\":\"Looks good otherwise.\",\"suggestedTier\":\"QUICK\"}"
+                  }]
+                }
+              }]
+            }
+        """.trimIndent()
+        val res1 = GeminiResponseParser.parseProofResponse(200, challengeFailEnv) as GeminiParseResult.Success
+        assertEquals(VerdictDecision.FAIL, res1.verdict.verdict)
+        assertEquals("Laptop screen showing quiz results, no fingers visible.", res1.verdict.whatISaw)
+        assertEquals(false, res1.verdict.antiCheatChallengeMet)
+
+        val evidenceFailEnv = challengeFailEnv
+            .replace("\\\"taskEvidencePresent\\\":true", "\\\"taskEvidencePresent\\\":false")
+            .replace("\\\"antiCheatChallengeMet\\\":false", "\\\"antiCheatChallengeMet\\\":true")
+        val res2 = GeminiResponseParser.parseProofResponse(200, evidenceFailEnv) as GeminiParseResult.Success
+        assertEquals(VerdictDecision.FAIL, res2.verdict.verdict)
+        assertEquals(false, res2.verdict.taskEvidencePresent)
+    }
+
+    @Test
     fun mapsHttpAndMalformedResponsesCleanly() {
         val err401 = GeminiResponseParser.parseProofResponse(401, """{"error":{"message":"API key invalid"}}""")
         assertTrue((err401 as GeminiParseResult.Failure).error is GeminiError.InvalidKey)

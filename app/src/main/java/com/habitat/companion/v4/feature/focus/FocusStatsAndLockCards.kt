@@ -10,9 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -31,67 +32,44 @@ import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.curbox.CurboxCommandGuard
-import com.habitat.companion.v4.core.domain.curbox.CurboxFocusPhase
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HardFocusLockCard(
+internal fun FocusLauncherCard(
     state: FocusUiState,
     onSelectGroup: (String) -> Unit,
     onSelectDuration: (Int) -> Unit,
     onTogglePomodoro: (Boolean) -> Unit,
     onSelectRounds: (Int) -> Unit,
     onStartFocus: () -> Unit,
-    onStopFocus: () -> Unit,
+    onOpenIntegrations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val focus = state.curbox.focusState
     val selectedGroup = state.curbox.focusGroups.firstOrNull { it.id == state.selectedFocusGroupId }
-    val activeGroup = state.curbox.focusGroups.firstOrNull { it.id == focus.groupId }
     val isPomodoroCapable = CurboxCommandGuard.supportsPomodoroAndDetails(state.curbox.connection.apiVersion)
 
     HabitatSurfaceCard(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Text("Lane 2 — Hard Focus Lock", style = MaterialTheme.typography.titleMedium)
-        }
-
-        if (focus.active) {
-            Spacer(Modifier.height(10.dp))
-            val phaseLabel = when (focus.focusPhase) {
-                CurboxFocusPhase.BREAK -> "POMODORO BREAK (not blocking)"
-                CurboxFocusPhase.FOCUS -> "POMODORO FOCUS (blocking)"
-                CurboxFocusPhase.NONE -> "ACTIVE FOCUS"
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Quick Focus Launcher", style = MaterialTheme.typography.titleMedium)
             }
-            Text(phaseLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-            Text(
-                text = "${focus.remainingMinutes}m left • ${focus.groupName.ifBlank { focus.groupId }}",
-                style = MaterialTheme.typography.headlineMedium.tabular(),
-            )
-            if (activeGroup?.exitable == true) {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onStopFocus,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("focus_stop_button"),
-                ) {
-                    Text("Stop Exitable Session")
+            if (!state.curbox.connection.isGranted) {
+                TextButton(onClick = onOpenIntegrations) {
+                    Text("Setup")
                 }
-            } else {
-                Text(
-                    "Unbreakable until timer ends (exitable = false). STOP_FOCUS hidden.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
 
-        Spacer(Modifier.height(10.dp))
-        Text("Focus Group (FOCUS_GROUPS only)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Text("Focus group", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (state.curbox.focusGroups.isEmpty()) {
             Text(
-                "No Focus Groups found yet. Create one inside Curbox.",
+                "Connect Curbox in Settings and create at least one Focus Group inside Curbox.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -109,7 +87,7 @@ internal fun HardFocusLockCard(
             }
             if (selectedGroup != null && !selectedGroup.exitable) {
                 Text(
-                    "Warning: Unbreakable until timer ends (exitable = false).",
+                    "Unbreakable until timer ends (exitable = false).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -117,6 +95,7 @@ internal fun HardFocusLockCard(
         }
 
         Spacer(Modifier.height(8.dp))
+        Text("Duration", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(15, 25, 45, 60, 90).forEach { mins ->
                 FilterChip(
@@ -128,13 +107,14 @@ internal fun HardFocusLockCard(
         }
 
         if (isPomodoroCapable) {
+            Spacer(Modifier.height(4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Pomodoro Cycle (v7+)", style = MaterialTheme.typography.bodyMedium)
+                    Text("Pomodoro Cycle", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${state.pomodoroRounds} rounds • ${state.pomodoroBreakMinutes}m breaks",
                         style = MaterialTheme.typography.bodySmall.tabular(),
@@ -160,11 +140,13 @@ internal fun HardFocusLockCard(
         Button(
             enabled = state.curbox.connection.isGranted && state.curbox.focusGroups.isNotEmpty(),
             onClick = onStartFocus,
+            shape = CircleShape,
             modifier = Modifier
                 .fillMaxWidth()
+                .height(48.dp)
                 .testTag("focus_start_button"),
         ) {
-            Text("START_FOCUS (${state.selectedDurationMinutes}m)")
+            Text("Start ${state.selectedDurationMinutes}m Focus")
         }
     }
 }
@@ -185,7 +167,7 @@ internal fun StatsAndTamperWatchCard(
         Spacer(Modifier.height(8.dp))
         val screenText = state.curbox.screenTimeTodayMinutes?.let { "${it}m" } ?: "—"
         val reelsText = state.curbox.reelsToday?.toString() ?: "—"
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             Column {
                 Text("Screen time today", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(screenText, style = MaterialTheme.typography.headlineMedium.tabular())
@@ -217,19 +199,19 @@ internal fun StatsAndTamperWatchCard(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                enabled = state.curbox.connection.isGranted,
-                onClick = onSnapshotBaselines,
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("focus_snapshot_baselines"),
-            ) {
-                Text("Snapshot Baselines (${state.curbox.baselineCount})")
-            }
+        OutlinedButton(
+            enabled = state.curbox.connection.isGranted,
+            onClick = onSnapshotBaselines,
+            shape = CircleShape,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("focus_snapshot_baselines"),
+        ) {
+            Text("Snapshot Baselines (${state.curbox.baselineCount})")
         }
+        Spacer(Modifier.height(4.dp))
         Text(
-            "Focus groups use exact SHA-256 package/website hashing (v7+). Standalone blocker/keyword/grayscale groups track counts and active state only.",
+            "Focus groups use exact SHA-256 hashing. Standalone groups track counts and active state only.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

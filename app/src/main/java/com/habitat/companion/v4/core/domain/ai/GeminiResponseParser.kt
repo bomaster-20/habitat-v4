@@ -52,13 +52,18 @@ object GeminiResponseParser {
 
     private fun parseVerdictObject(obj: JsonObject): GeminiParseResult {
         val decisionRaw = obj["verdict"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase()
-        val decision = when (decisionRaw) {
+        val rawDecision = when (decisionRaw) {
             "PASS" -> VerdictDecision.PASS
             "FAIL" -> VerdictDecision.FAIL
             else -> return GeminiParseResult.Failure(
                 GeminiError.MalformedResponse("unknown verdict '${decisionRaw ?: "null"}'"),
             )
         }
+        val evidencePresent = obj["taskEvidencePresent"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
+        val challengeMet = obj["antiCheatChallengeMet"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() ?: true
+        val decision = if (!evidencePresent || !challengeMet) VerdictDecision.FAIL else rawDecision
+        val whatISaw = obj["whatISaw"]?.jsonPrimitive?.contentOrNull?.trim()?.take(240).orEmpty()
+
         val confidence = (obj["confidence"]?.jsonPrimitive?.intOrNull ?: 50).coerceIn(0, 100)
         val category = obj["category"]?.jsonPrimitive?.contentOrNull?.trim()
             ?.takeIf { it.isNotEmpty() }?.take(32) ?: "General"
@@ -69,9 +74,15 @@ object GeminiResponseParser {
             ?.distinct()
             ?.take(6)
             .orEmpty()
-        val note = obj["roastOrNote"]?.jsonPrimitive?.contentOrNull?.trim()
+        val rawNote = obj["roastOrNote"]?.jsonPrimitive?.contentOrNull?.trim()
             ?.takeIf { it.isNotEmpty() }?.take(240)
             ?: if (decision == VerdictDecision.PASS) "Evidence checks out." else "Not convincing enough."
+        val enforcedNote = when {
+            !evidencePresent && !challengeMet -> "Missing task evidence and anti-cheat challenge. $rawNote"
+            !evidencePresent -> "Task evidence missing in frame. $rawNote"
+            !challengeMet -> "Anti-cheat challenge not visible in frame. $rawNote"
+            else -> rawNote
+        }.take(240)
         val tierRaw = obj["suggestedTier"]?.jsonPrimitive?.contentOrNull?.trim()?.uppercase()
         val suggestedTier = ProofTier.entries.firstOrNull { it.name == tierRaw } ?: ProofTier.QUICK
 
@@ -81,8 +92,11 @@ object GeminiResponseParser {
                 confidence = confidence,
                 category = category,
                 tags = tags,
-                roastOrNote = note,
+                roastOrNote = enforcedNote,
                 suggestedTier = suggestedTier,
+                whatISaw = whatISaw,
+                taskEvidencePresent = evidencePresent,
+                antiCheatChallengeMet = challengeMet,
             ),
         )
     }

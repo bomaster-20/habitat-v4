@@ -1,9 +1,5 @@
 package com.habitat.companion.v4.feature.focus
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,9 +15,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -32,20 +26,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
 import com.habitat.companion.v4.core.design.motion.rememberHabitatHapticSnap
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
-import com.habitat.companion.v4.integration.curbox.CurboxBinderClient
 
 @Composable
 fun FocusScreen(
     viewModel: FocusViewModel,
     onOpenSubmitProof: () -> Unit,
     onOpenProofGallery: () -> Unit,
+    onOpenIntegrations: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -53,26 +46,10 @@ fun FocusScreen(
     val hapticSnap = rememberHabitatHapticSnap()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-    ) {
-        viewModel.refreshAll()
-    }
-
     LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
         snackbarHostState.showSnackbar(msg)
         viewModel.clearFeedback()
-    }
-
-    val requestAccess: (String) -> Unit = { pkg ->
-        try {
-            permissionLauncher.launch(
-                Intent(CurboxBinderClient.ACTION_REQUEST_PERMISSION).setPackage(pkg),
-            )
-        } catch (_: ActivityNotFoundException) {
-            viewModel.reconnectCurbox()
-        }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -91,53 +68,36 @@ fun FocusScreen(
                 verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
             ) {
                 Text("Focus", style = MaterialTheme.typography.headlineMedium)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = onOpenSubmitProof,
-                        modifier = Modifier.weight(1f).testTag("focus_open_submit_proof"),
-                    ) { Text("Verify Proof") }
-                    OutlinedButton(
-                        onClick = onOpenProofGallery,
-                        modifier = Modifier.weight(1f).testTag("focus_open_proof_gallery"),
-                    ) { Text("Proof Vault") }
-                }
+
                 if (isTablet) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(tokens.sectionGap),
                         verticalAlignment = Alignment.Top,
                     ) {
+                        FocusHeroCard(
+                            state = state,
+                            onRefresh = viewModel::refreshAll,
+                            onStartFocus = viewModel::startFocus,
+                            onStopFocus = viewModel::stopFocusIfExitable,
+                            onOpenFrictionSheet = viewModel::openFrictionSheet,
+                            onOpenSubmitProof = onOpenSubmitProof,
+                            onOpenProofGallery = onOpenProofGallery,
+                            onOpenIntegrations = onOpenIntegrations,
+                            modifier = Modifier.weight(1f),
+                        )
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
                         ) {
-                            CurboxConnectionCard(
-                                state = state,
-                                onSelectPackage = viewModel::selectInstallation,
-                                onRequestAccess = requestAccess,
-                                onReconnect = viewModel::reconnectCurbox,
-                                onRefresh = viewModel::refreshAll,
-                            )
-                            TimeBankGatekeeperCard(
-                                state = state,
-                                onRegister = viewModel::registerUnlockCondition,
-                                onRemove = viewModel::removeUnlockCondition,
-                                onOpenFrictionSheet = viewModel::openFrictionSheet,
-                                onDevCredit = viewModel::addDevEarnedMinutes,
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
-                        ) {
-                            HardFocusLockCard(
+                            FocusLauncherCard(
                                 state = state,
                                 onSelectGroup = viewModel::selectFocusGroup,
                                 onSelectDuration = viewModel::selectDuration,
                                 onTogglePomodoro = viewModel::setPomodoroEnabled,
                                 onSelectRounds = viewModel::setPomodoroRounds,
                                 onStartFocus = viewModel::startFocus,
-                                onStopFocus = viewModel::stopFocusIfExitable,
+                                onOpenIntegrations = onOpenIntegrations,
                             )
                             StatsAndTamperWatchCard(
                                 state = state,
@@ -148,28 +108,24 @@ fun FocusScreen(
                         }
                     }
                 } else {
-                    CurboxConnectionCard(
+                    FocusHeroCard(
                         state = state,
-                        onSelectPackage = viewModel::selectInstallation,
-                        onRequestAccess = requestAccess,
-                        onReconnect = viewModel::reconnectCurbox,
                         onRefresh = viewModel::refreshAll,
-                    )
-                    TimeBankGatekeeperCard(
-                        state = state,
-                        onRegister = viewModel::registerUnlockCondition,
-                        onRemove = viewModel::removeUnlockCondition,
+                        onStartFocus = viewModel::startFocus,
+                        onStopFocus = viewModel::stopFocusIfExitable,
                         onOpenFrictionSheet = viewModel::openFrictionSheet,
-                        onDevCredit = viewModel::addDevEarnedMinutes,
+                        onOpenSubmitProof = onOpenSubmitProof,
+                        onOpenProofGallery = onOpenProofGallery,
+                        onOpenIntegrations = onOpenIntegrations,
                     )
-                    HardFocusLockCard(
+                    FocusLauncherCard(
                         state = state,
                         onSelectGroup = viewModel::selectFocusGroup,
                         onSelectDuration = viewModel::selectDuration,
                         onTogglePomodoro = viewModel::setPomodoroEnabled,
                         onSelectRounds = viewModel::setPomodoroRounds,
                         onStartFocus = viewModel::startFocus,
-                        onStopFocus = viewModel::stopFocusIfExitable,
+                        onOpenIntegrations = onOpenIntegrations,
                     )
                     StatsAndTamperWatchCard(
                         state = state,
@@ -178,7 +134,7 @@ fun FocusScreen(
                         onDismissAlert = viewModel::dismissTamperAlert,
                     )
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(104.dp))
             }
         }
 
@@ -186,7 +142,7 @@ fun FocusScreen(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
+                .padding(bottom = 96.dp),
         ) { data ->
             Snackbar(
                 snackbarData = data,

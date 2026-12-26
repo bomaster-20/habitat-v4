@@ -10,6 +10,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatCornerStyle
 import com.habitat.companion.v4.core.domain.model.HabitatDensity
 import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 
 @Immutable
 data class HabitatDesignTokens(
@@ -26,6 +27,9 @@ data class HabitatDesignTokens(
     val fontPairing: HabitatFontPairing = HabitatFontPairing.STANDARD,
     val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.FLOATING_PILL,
     val celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
+    val pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
+    val iconAnimationsEnabled: Boolean = true,
+    val passiveStatusMorphEnabled: Boolean = true,
     val motionScale: Float = 1.0f,
     val simpleMode: Boolean = false,
     val hapticsEnabled: Boolean = true,
@@ -39,6 +43,9 @@ fun buildDesignTokens(
     fontPairing: HabitatFontPairing,
     navBarStyle: HabitatNavBarStyle,
     celebrationStyle: CelebrationStyle,
+    pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
+    iconAnimationsEnabled: Boolean = true,
+    passiveStatusMorphEnabled: Boolean = true,
     motionScale: Float,
     simpleMode: Boolean,
     hapticsEnabled: Boolean,
@@ -74,6 +81,9 @@ fun buildDesignTokens(
         fontPairing = fontPairing,
         navBarStyle = navBarStyle,
         celebrationStyle = celebrationStyle,
+        pageTransitionStyle = pageTransitionStyle,
+        iconAnimationsEnabled = iconAnimationsEnabled,
+        passiveStatusMorphEnabled = passiveStatusMorphEnabled,
         motionScale = motionScale,
         simpleMode = simpleMode,
         hapticsEnabled = hapticsEnabled,

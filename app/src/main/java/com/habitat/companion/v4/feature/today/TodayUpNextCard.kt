@@ -20,7 +20,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.motion.HabitatLeadingIconBadge
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.HabitatWigglyProgressIndicator
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.tasks.TaskProgressCalculator
 
@@ -28,15 +31,24 @@ import com.habitat.companion.v4.core.domain.tasks.TaskProgressCalculator
 internal fun TodayUpNextCard(
     state: TodayUiState,
     onOpenTasks: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    HabitatSurfaceCard(onClick = onOpenTasks, modifier = Modifier.testTag("today_up_next_card")) {
+    HabitatSurfaceCard(onClick = onOpenTasks, modifier = modifier.testTag("today_up_next_card")) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Outlined.CheckBox, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HabitatLeadingIconBadge(
+                    icon = Icons.Outlined.CheckBox,
+                    tint = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    passiveKey = state.activeTaskCount,
+                    motionKind = IconMotionKind.HINGE_FLIP,
+                    badgeSize = 36.dp,
+                    iconSize = 18.dp,
+                )
                 Text("Up Next Tasks", style = MaterialTheme.typography.titleMedium)
             }
             Text(
@@ -89,7 +101,12 @@ internal fun TodayUpNextCard(
         ) {
             Text("Open Tasks")
             Spacer(Modifier.size(6.dp))
-            Icon(Icons.AutoMirrored.Outlined.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+            HabitatMorphIcon(
+                idleIcon = Icons.AutoMirrored.Outlined.ArrowForward,
+                contentDescription = null,
+                motionKind = IconMotionKind.ARROW_NUDGE,
+                iconSize = 16.dp,
+            )
         }
     }
 }

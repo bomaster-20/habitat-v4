@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.proof.AntiCheatChallengePool
 import com.habitat.companion.v4.core.domain.proof.ProofRecord
 import com.habitat.companion.v4.core.domain.proof.ProofStatus
 import com.habitat.companion.v4.core.domain.proof.ProofSubmissionResult
@@ -34,6 +35,7 @@ data class ProofUiState(
     val feedbackMessage: String? = null,
     val celebrationTrigger: Int = 0,
     val hasApiKey: Boolean = false,
+    val antiCheatChallenge: String = AntiCheatChallengePool.challenges.first(),
 ) {
     val savedCount: Int get() = proofs.count { it.status == ProofStatus.SAVED_PASS }
     val pendingCount: Int get() = proofs.count { it.status == ProofStatus.PENDING_RETRY }
@@ -68,6 +70,7 @@ class ProofViewModel(
             feedbackMessage = ui.feedbackMessage,
             celebrationTrigger = ui.celebrationTrigger,
             hasApiKey = proofRepository.hasApiKey(),
+            antiCheatChallenge = ui.antiCheatChallenge,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -96,14 +99,26 @@ class ProofViewModel(
         it.copy(taskTitle = "", selectedPhotoSource = null, selectedIsLocalFile = false, lastResult = null)
     }
 
+    fun swapChallenge() = local.update {
+        val nextSeed = it.challengeSeed + 1
+        it.copy(
+            challengeSeed = nextSeed,
+            antiCheatChallenge = AntiCheatChallengePool.pickNext(it.antiCheatChallenge, nextSeed),
+        )
+    }
+
     fun onPhotoSelected(source: String, isLocalFile: Boolean) {
         local.update { it.copy(selectedPhotoSource = source, selectedIsLocalFile = isLocalFile, lastResult = null) }
+    }
+
+    fun clearSelectedPhoto() {
+        local.update { it.copy(selectedPhotoSource = null, selectedIsLocalFile = false) }
     }
 
     fun submitProof() {
         val current = local.value
         val photo = current.selectedPhotoSource ?: run {
-            local.update { it.copy(feedbackMessage = "Pick or capture a proof photo first.") }
+            local.update { it.copy(feedbackMessage = "Snap a live proof photo first.") }
             return
         }
         if (current.taskTitle.isBlank()) {
@@ -117,6 +132,7 @@ class ProofViewModel(
                 tier = current.selectedTier,
                 sourceUriString = photo,
                 isPreSavedLocalPath = current.selectedIsLocalFile,
+                antiCheatChallenge = current.antiCheatChallenge,
             )
             applyResult(result)
         }
@@ -198,6 +214,11 @@ class ProofViewModel(
         val feedbackMessage: String? = null,
         val celebrationTrigger: Int = 0,
         val hasApiKey: Boolean = false,
+        val challengeSeed: Int = (System.currentTimeMillis() and 0x7FFF).toInt(),
+        val antiCheatChallenge: String = AntiCheatChallengePool.pickNext(
+            current = null,
+            seed = (System.currentTimeMillis() and 0x7FFF).toInt(),
+        ),
     )
 
     companion object {

@@ -12,6 +12,7 @@ import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
 import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -37,6 +38,12 @@ class FakeSettingsRepository(
     override suspend fun setCelebrationStyle(style: CelebrationStyle) =
         updateTheme { it.copy(celebrationStyle = style) }
     override suspend fun setHapticsEnabled(enabled: Boolean) = updateTheme { it.copy(hapticsEnabled = enabled) }
+    override suspend fun setPageTransitionStyle(style: PageTransitionStyle) =
+        updateTheme { it.copy(pageTransitionStyle = style) }
+    override suspend fun setIconAnimationsEnabled(enabled: Boolean) =
+        updateTheme { it.copy(iconAnimationsEnabled = enabled) }
+    override suspend fun setPassiveStatusMorphEnabled(enabled: Boolean) =
+        updateTheme { it.copy(passiveStatusMorphEnabled = enabled) }
     override suspend fun setEconomyMode(mode: EconomyMode) = state.update { it.copy(economyMode = mode) }
     override suspend fun setGeminiModelId(modelId: String) = state.update { it.copy(geminiModelId = modelId) }
     override suspend fun setProofQuickMinutes(minutes: Int) = state.update { it.copy(proofQuickMinutes = minutes) }

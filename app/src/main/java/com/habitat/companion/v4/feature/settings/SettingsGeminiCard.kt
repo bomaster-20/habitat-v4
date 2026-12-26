@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -31,8 +33,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatLeadingIconBadge
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.ai.GeminiModelPresets
 import com.habitat.companion.v4.core.domain.model.AppSettings
@@ -59,11 +66,21 @@ fun SettingsGeminiCard(
     modifier: Modifier = Modifier,
 ) {
     var apiKeyDraft by remember { mutableStateOf("") }
+    var keyVisible by remember { mutableStateOf(false) }
     var customModelDraft by remember(settings.geminiModelId) { mutableStateOf(settings.geminiModelId) }
 
     HabitatSurfaceCard(modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Outlined.Key, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HabitatLeadingIconBadge(
+                icon = if (hasApiKey) Icons.Outlined.VerifiedUser else Icons.Outlined.Key,
+                tint = MaterialTheme.colorScheme.primary,
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                active = hasApiKey,
+                passiveKey = hasApiKey to pingIsError,
+                motionKind = IconMotionKind.PULSE_LOCK,
+                badgeSize = 36.dp,
+                iconSize = 18.dp,
+            )
             Text("Gemini & Proof Economy", style = MaterialTheme.typography.titleMedium)
         }
         Text(
@@ -76,7 +93,17 @@ fun SettingsGeminiCard(
             value = apiKeyDraft,
             onValueChange = { apiKeyDraft = it },
             label = { Text(if (hasApiKey) "Replace Gemini API key" else "Paste Gemini API key") },
-            visualTransformation = PasswordVisualTransformation(),
+            visualTransformation = if (keyVisible) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                HabitatIconButton(
+                    onClick = { keyVisible = !keyVisible },
+                    idleIcon = Icons.Outlined.Visibility,
+                    activeIcon = Icons.Outlined.VisibilityOff,
+                    active = keyVisible,
+                    contentDescription = if (keyVisible) "Hide API key" else "Show API key",
+                    motionKind = IconMotionKind.LENS_CLICK,
+                )
+            },
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("setting_gemini_key_input"),
         )
@@ -100,6 +127,16 @@ fun SettingsGeminiCard(
                 if (pinging) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
+                    HabitatMorphIcon(
+                        idleIcon = Icons.Outlined.Key,
+                        activeIcon = Icons.Outlined.VerifiedUser,
+                        active = pingMessage != null && !pingIsError,
+                        passiveKey = pingMessage,
+                        motionKind = IconMotionKind.PULSE_LOCK,
+                        contentDescription = null,
+                        iconSize = 16.dp,
+                    )
+                    Spacer(Modifier.size(6.dp))
                     Text("Test Ping")
                 }
             }

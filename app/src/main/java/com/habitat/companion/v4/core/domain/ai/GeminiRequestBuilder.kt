@@ -21,8 +21,9 @@ object GeminiRequestBuilder {
         selectedTier: ProofTier,
         strictness: ProofStrictness,
         jpegBase64: String,
+        antiCheatChallenge: String = "",
     ): String {
-        val prompt = buildPrompt(taskTitle, selectedTier, strictness)
+        val prompt = buildPrompt(taskTitle, selectedTier, strictness, antiCheatChallenge)
         val body: JsonObject = buildJsonObject {
             put(
                 "contents",
@@ -112,6 +113,9 @@ object GeminiRequestBuilder {
                             },
                         )
                         put("roastOrNote", buildJsonObject { put("type", "STRING") })
+                        put("whatISaw", buildJsonObject { put("type", "STRING") })
+                        put("taskEvidencePresent", buildJsonObject { put("type", "BOOLEAN") })
+                        put("antiCheatChallengeMet", buildJsonObject { put("type", "BOOLEAN") })
                         put(
                             "suggestedTier",
                             buildJsonObject {
@@ -129,6 +133,9 @@ object GeminiRequestBuilder {
                     JsonArray(
                         listOf(
                             JsonPrimitive("verdict"),
+                            JsonPrimitive("taskEvidencePresent"),
+                            JsonPrimitive("antiCheatChallengeMet"),
+                            JsonPrimitive("whatISaw"),
                             JsonPrimitive("confidence"),
                             JsonPrimitive("category"),
                             JsonPrimitive("tags"),
@@ -145,21 +152,32 @@ object GeminiRequestBuilder {
         taskTitle: String,
         tier: ProofTier,
         strictness: ProofStrictness,
+        antiCheatChallenge: String,
     ): String {
         val bar = when (strictness) {
             ProofStrictness.STRICT ->
-                "Grade STRICTLY. Reject blurry, unrelated, blank, meme, or social-media screenshots. Require clear tangible evidence of completing the task."
+                "Grade STRICTLY. Reject blurry, unrelated, blank, meme, old-screenshot, or social-media images. Require clear tangible evidence of completing the task."
             ProofStrictness.BALANCED ->
                 "Grade fairly. Pass genuine visible effort matching the task; fail unrelated, empty, or clearly filler photos."
             ProofStrictness.LENIENT ->
                 "Grade leniently, but still fail obviously unrelated photos, memes, or blank frames."
         }
+        val challengeBlock = if (antiCheatChallenge.isNotBlank()) {
+            "Anti-cheat liveness challenge REQUIRED in frame: \"${antiCheatChallenge.trim().take(160)}\"."
+        } else {
+            "Anti-cheat liveness check: verify this looks like a real live desk/task photo, not a stock image or blank frame."
+        }
         return """
-            You are Habitat's blunt, fair task-proof verifier.
+            You are Habitat's blunt, strict visual task-proof verifier.
             Task claimed: "${taskTitle.trim().take(200)}"
             Tier claimed: ${tier.name}
+            $challengeBlock
             $bar
+            Inspect the actual image pixels carefully. Set verdict = "FAIL" if taskEvidencePresent is false OR antiCheatChallengeMet is false.
             Return JSON only matching the schema:
+            - whatISaw: 1 concrete factual sentence describing what is literally visible inside the photo
+            - taskEvidencePresent: true only if clear visual evidence of the claimed task appears
+            - antiCheatChallengeMet: true only if the requested liveness challenge is literally visible in the photo
             - verdict: "PASS" or "FAIL"
             - confidence: integer 0..100
             - category: 1-2 word category (e.g., "Study", "Coding", "Notes", "Chores", "Fitness")

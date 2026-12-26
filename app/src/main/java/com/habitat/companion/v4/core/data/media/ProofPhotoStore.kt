@@ -23,9 +23,13 @@ class ProofPhotoStore(context: Context) {
     private val proofsDir: File = File(appContext.filesDir, PROOFS_DIR_NAME).apply { mkdirs() }
     private val authority: String = "${appContext.packageName}.proofprovider"
 
-    fun createCaptureTarget(): Pair<File, Uri> {
+    fun createProofFile(): File {
         ensureDir()
-        val file = File(proofsDir, "${UUID.randomUUID()}.jpg")
+        return File(proofsDir, "${UUID.randomUUID()}.jpg")
+    }
+
+    fun createCaptureTarget(): Pair<File, Uri> {
+        val file = createProofFile()
         val uri = FileProvider.getUriForFile(appContext, authority, file)
         return file to uri
     }
@@ -147,23 +151,22 @@ class ProofPhotoStore(context: Context) {
     }
 
     private fun scaleDownIfNeeded(bitmap: Bitmap, maxEdgePx: Int): Bitmap {
-        val largest = max(bitmap.width, bitmap.height)
-        if (largest <= maxEdgePx || largest <= 0) return bitmap
-        val ratio = maxEdgePx.toFloat() / largest.toFloat()
-        val w = (bitmap.width * ratio).roundToInt().coerceAtLeast(1)
-        val h = (bitmap.height * ratio).roundToInt().coerceAtLeast(1)
+        val (w, h) = com.habitat.companion.v4.core.domain.proof.ProofRotationHelper.targetScaledDimensions(
+            rawWidth = bitmap.width,
+            rawHeight = bitmap.height,
+            rotationDegrees = 0, // Bitmap is already rotated upright before downscaling.
+            maxEdgePx = maxEdgePx,
+        )
+        if (w == bitmap.width && h == bitmap.height) return bitmap
         return Bitmap.createScaledBitmap(bitmap, w, h, true)
     }
 
-    private fun readExifRotation(exif: ExifInterface): Int = when (
-        exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-    ) {
-        ExifInterface.ORIENTATION_ROTATE_90 -> 90
-        ExifInterface.ORIENTATION_ROTATE_180 -> 180
-        ExifInterface.ORIENTATION_ROTATE_270 -> 270
-        else -> 0
-    }
+    private fun readExifRotation(exif: ExifInterface): Int =
+        com.habitat.companion.v4.core.domain.proof.ProofRotationHelper.exifOrientationToDegrees(
+            exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL),
+        )
 
+    // JPEG re-compression strips stale EXIF orientation tags once pixels are physically upright.
     private fun rotateIfNeeded(bitmap: Bitmap, degrees: Int): Bitmap {
         if (degrees == 0) return bitmap
         val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
