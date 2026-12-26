@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <intent>
+            <action android:name="neth.iecal.curbox.api.BIND" />
+        </intent>
+        <intent>
+            <action android:name="neth.iecal.curbox.api.REQUEST_PERMISSION" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".app.HabitatApplication"
+        android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.HabitatV4">
+        <activity
+            android:name=".app.MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Lane 1 Curbox unlock requirement check activity: exported, enabled, default launch mode, NO permission -->
+        <activity
+            android:name=".integration.curbox.CheckRequirementActivity"
+            android:exported="true" />
+
+        <!-- Optional Curbox v6+ companion host service -->
+        <service
+            android:name=".integration.curbox.HabitatCompanionService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="neth.iecal.curbox.api.COMPANION" />
+            </intent-filter>
+        </service>
+    </application>
+
+</manifest>

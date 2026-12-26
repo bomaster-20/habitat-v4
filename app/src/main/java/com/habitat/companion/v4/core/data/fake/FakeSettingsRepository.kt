@@ -1,0 +1,61 @@
+package com.habitat.companion.v4.core.data.fake
+
+import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.model.CelebrationStyle
+import com.habitat.companion.v4.core.domain.model.EconomyMode
+import com.habitat.companion.v4.core.domain.model.HabitatBaseMode
+import com.habitat.companion.v4.core.domain.model.HabitatColorScope
+import com.habitat.companion.v4.core.domain.model.HabitatCornerStyle
+import com.habitat.companion.v4.core.domain.model.HabitatDensity
+import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
+import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
+import com.habitat.companion.v4.core.domain.model.HabitatPresetId
+import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
+import com.habitat.companion.v4.core.domain.model.ModuleId
+import com.habitat.companion.v4.core.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Strictly for Compose @Preview and unit tests — NEVER wired in AppContainer. */
+class FakeSettingsRepository(
+    initial: AppSettings = AppSettings(),
+) : SettingsRepository {
+    private val state = MutableStateFlow(initial)
+    override val settings: Flow<AppSettings> = state
+
+    override suspend fun setBaseMode(mode: HabitatBaseMode) = updateTheme { it.copy(baseMode = mode) }
+    override suspend fun setColorScope(scope: HabitatColorScope) = updateTheme { it.copy(colorScope = scope) }
+    override suspend fun setPresetId(preset: HabitatPresetId) = updateTheme { it.copy(presetId = preset) }
+    override suspend fun setCornerStyle(style: HabitatCornerStyle) = updateTheme { it.copy(cornerStyle = style) }
+    override suspend fun setDensity(density: HabitatDensity) = updateTheme { it.copy(density = density) }
+    override suspend fun setFontPairing(pairing: HabitatFontPairing) = updateTheme { it.copy(fontPairing = pairing) }
+    override suspend fun setMotionScale(scale: Float) = updateTheme { it.copy(motionScale = scale) }
+    override suspend fun setSimpleMode(enabled: Boolean) = updateTheme { it.copy(simpleMode = enabled) }
+    override suspend fun setNavBarStyle(style: HabitatNavBarStyle) = updateTheme { it.copy(navBarStyle = style) }
+    override suspend fun setCelebrationStyle(style: CelebrationStyle) =
+        updateTheme { it.copy(celebrationStyle = style) }
+    override suspend fun setHapticsEnabled(enabled: Boolean) = updateTheme { it.copy(hapticsEnabled = enabled) }
+    override suspend fun setEconomyMode(mode: EconomyMode) = state.update { it.copy(economyMode = mode) }
+    override suspend fun setModuleEnabled(moduleId: ModuleId, enabled: Boolean) = state.update { current ->
+        val next = if (enabled) current.enabledModules + moduleId else current.enabledModules - moduleId
+        current.copy(enabledModules = next)
+    }
+    override suspend fun setSelectedCurboxPackage(packageName: String?) =
+        state.update { it.copy(selectedCurboxPackage = packageName) }
+    override suspend fun setEarlyRelockSnapFocusEnabled(enabled: Boolean) =
+        state.update { it.copy(earlyRelockSnapFocusEnabled = enabled) }
+    override suspend fun setEarlyRelockFocusGroupId(groupId: String?) =
+        state.update { it.copy(earlyRelockFocusGroupId = groupId) }
+    override suspend fun setCompanionHostEnabled(enabled: Boolean) =
+        state.update { it.copy(companionHostEnabled = enabled) }
+    override suspend fun setAutoDndOnHardLock(enabled: Boolean) =
+        state.update { it.copy(autoDndOnHardLock = enabled) }
+    override suspend fun setTamperNotificationsEnabled(enabled: Boolean) =
+        state.update { it.copy(tamperNotificationsEnabled = enabled) }
+    override suspend fun replaceAll(settings: AppSettings) { state.value = settings }
+
+    private fun updateTheme(block: (HabitatThemeConfig) -> HabitatThemeConfig) {
+        state.update { it.copy(themeConfig = block(it.themeConfig)) }
+    }
+}
