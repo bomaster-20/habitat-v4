@@ -23,8 +23,14 @@ interface TimeBankDao {
     @Query("SELECT COALESCE(SUM(deltaMinutes), 0) FROM time_bank_ledger WHERE deltaMinutes > 0 AND createdAtEpochMs >= :sinceEpochMs")
     fun observeEarnedSince(sinceEpochMs: Long): Flow<Int>
 
-    @Query("SELECT COALESCE(ABS(SUM(deltaMinutes)), 0) FROM time_bank_ledger WHERE deltaMinutes < 0 AND createdAtEpochMs >= :sinceEpochMs")
+    @Query("SELECT COALESCE(ABS(SUM(deltaMinutes)), 0) FROM time_bank_ledger WHERE deltaMinutes < 0 AND createdAtEpochMs >= :sinceEpochMs AND type != 'EXPIRED'")
     fun observeSpentSince(sinceEpochMs: Long): Flow<Int>
+
+    @Query("SELECT COALESCE(ABS(SUM(deltaMinutes)), 0) FROM time_bank_ledger WHERE type = 'EXPIRED' AND createdAtEpochMs >= :sinceEpochMs")
+    fun observeExpiredSince(sinceEpochMs: Long): Flow<Int>
+
+    @Query("SELECT COALESCE(SUM(deltaMinutes), 0) FROM time_bank_ledger WHERE type = 'EARN' AND label LIKE :prefix AND createdAtEpochMs >= :sinceEpochMs")
+    suspend fun sumEarnedByPrefixSince(prefix: String, sinceEpochMs: Long): Int
 
     @Query("SELECT * FROM time_bank_ledger WHERE idempotencyKey = :key LIMIT 1")
     suspend fun findByIdempotencyKey(key: String): TimeBankLedgerEntity?

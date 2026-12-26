@@ -45,6 +45,10 @@ data class AppSettings(
     val voiceAiRefineEnabled: Boolean = true,
     val subtaskMicroPayoutEnabled: Boolean = false,
     val subtaskMicroPayoutMinutes: Int = DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES,
+    val capLabsMinutes: Int = DEFAULT_CAP_LABS_MINUTES,
+    val capLecturesMinutes: Int = DEFAULT_CAP_LECTURES_MINUTES,
+    val capTasksMinutes: Int = DEFAULT_CAP_TASKS_MINUTES,
+    val capAnkiMinutes: Int = DEFAULT_CAP_ANKI_MINUTES,
     val enabledModules: Set<ModuleId> = ModuleRegistry.defaultEnabledIds(),
 ) {
     val proofPayoutConfig: ProofPayoutConfig
@@ -59,6 +63,10 @@ data class AppSettings(
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_UNLOCK_CONDITION_ID = "habitat_timebank_v1"
         const val DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES = 1
+        const val DEFAULT_CAP_LABS_MINUTES = 60
+        const val DEFAULT_CAP_LECTURES_MINUTES = 60
+        const val DEFAULT_CAP_TASKS_MINUTES = 45
+        const val DEFAULT_CAP_ANKI_MINUTES = 45
         val DEFAULT_WEEKEND_DAYS: Set<HabitatWeekday> =
             setOf(HabitatWeekday.FRIDAY, HabitatWeekday.SATURDAY)
     }

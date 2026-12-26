@@ -1,13 +1,15 @@
 package com.habitat.companion.v4.app
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.habitat.companion.v4.core.design.components.NavChromeItem
@@ -23,23 +25,14 @@ enum class HabitatDestination(
     val testTag: String,
     val motionKind: IconMotionKind,
 ) {
-    TODAY(
-        route = "today",
-        label = "Today",
+    HOME(
+        route = "home",
+        label = "Home",
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
-        accentSlot = HabitatAccentSlot.TODAY,
-        testTag = "nav_tab_today",
+        accentSlot = HabitatAccentSlot.HOME,
+        testTag = "nav_tab_home",
         motionKind = IconMotionKind.TILT_BOUNCE,
-    ),
-    FOCUS(
-        route = "focus",
-        label = "Focus",
-        selectedIcon = Icons.Filled.Lock,
-        unselectedIcon = Icons.Outlined.Lock,
-        accentSlot = HabitatAccentSlot.FOCUS,
-        testTag = "nav_tab_focus",
-        motionKind = IconMotionKind.PULSE_LOCK,
     ),
     TASKS(
         route = "tasks",
@@ -49,6 +42,24 @@ enum class HabitatDestination(
         accentSlot = HabitatAccentSlot.TASKS,
         testTag = "nav_tab_tasks",
         motionKind = IconMotionKind.HINGE_FLIP,
+    ),
+    PROOFS(
+        route = "proofs",
+        label = "Proofs",
+        selectedIcon = Icons.Filled.PhotoLibrary,
+        unselectedIcon = Icons.Outlined.PhotoLibrary,
+        accentSlot = HabitatAccentSlot.PROOFS,
+        testTag = "nav_tab_proofs",
+        motionKind = IconMotionKind.DROP_PRESS,
+    ),
+    LEDGER(
+        route = "ledger",
+        label = "Ledger",
+        selectedIcon = Icons.Filled.AccountBalanceWallet,
+        unselectedIcon = Icons.Outlined.AccountBalanceWallet,
+        accentSlot = HabitatAccentSlot.LEDGER,
+        testTag = "nav_tab_ledger",
+        motionKind = IconMotionKind.SPRING_POP,
     ),
     SETTINGS(
         route = "settings",
@@ -71,7 +82,9 @@ enum class HabitatDestination(
     )
 
     companion object {
+        val pillTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS, LEDGER)
+
         fun fromRoute(route: String?): HabitatDestination =
-            entries.firstOrNull { it.route == route } ?: TODAY
+            entries.firstOrNull { it.route == route } ?: HOME
     }
 }

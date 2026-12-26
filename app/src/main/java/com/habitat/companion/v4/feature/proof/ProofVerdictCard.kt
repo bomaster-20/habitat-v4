@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -123,8 +122,17 @@ private fun StaggeredPassVerdictCard(
             )
         }
         AnimatedVisibility(visible = step >= 2, enter = fadeIn(HabitatExpressiveMotion.effectsFast())) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                record.tags.forEach { tag -> AssistChip(onClick = {}, label = { Text("#$tag") }) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                record.tags.forEach { tag ->
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        Text(
+                            "#$tag",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
         }
         AnimatedVisibility(

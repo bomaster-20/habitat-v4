@@ -70,6 +70,16 @@ android {
             )
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
+        create("minifiedDebug") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.findByName("release")
+                ?: signingConfigs.findByName("debugConfig")
+                ?: signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {

@@ -169,7 +169,7 @@ fun SettingsGeminiCard(
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().paddingTopSafe(),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -263,5 +263,3 @@ private fun PayoutStepperRow(
         }
     }
 }
-
-private fun Modifier.paddingTopSafe(): Modifier = this

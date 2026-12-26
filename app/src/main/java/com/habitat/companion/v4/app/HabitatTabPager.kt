@@ -5,17 +5,24 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.habitatPagerPageTransition
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.core.domain.proof.ProofTier
-import com.habitat.companion.v4.feature.focus.FocusScreen
-import com.habitat.companion.v4.feature.focus.FocusViewModel
-import com.habitat.companion.v4.feature.settings.SettingsScreen
-import com.habitat.companion.v4.feature.settings.SettingsViewModel
+import com.habitat.companion.v4.feature.ledger.BumTimeBankSheet
+import com.habitat.companion.v4.feature.ledger.LedgerScreen
+import com.habitat.companion.v4.feature.ledger.LedgerViewModel
+import com.habitat.companion.v4.feature.proof.ProofGallerySheet
+import com.habitat.companion.v4.feature.proof.ProofViewModel
 import com.habitat.companion.v4.feature.tasks.TasksScreen
 import com.habitat.companion.v4.feature.tasks.TasksViewModel
 import com.habitat.companion.v4.feature.today.TodayScreen
@@ -23,33 +30,46 @@ import com.habitat.companion.v4.feature.today.TodayViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
- * 4-tab HorizontalPager synced 1:1 with HabitatFloatingPill and NavigationRail.
- * Applies the user-selected PageTransitionStyle on the GPU layer while swiping.
+ * 4-tab HorizontalPager (HOME, TASKS, PROOFS, LEDGER).
+ * Fixes stale selectedTab capture with rememberUpdatedState, animates with
+ * HabitatPageTransitions.pagerScrollSpec, and evaluates pageOffset lazily inside graphicsLayer.
  */
 @Composable
 fun HabitatTabPager(
     selectedTab: HabitatDestination,
     onSelectTab: (HabitatDestination) -> Unit,
     container: AppContainer,
+    onOpenFocusDial: () -> Unit,
     onOpenProofSubmit: (String?, ProofTier?) -> Unit,
-    onOpenProofGallery: () -> Unit,
     onOpenWrapped: () -> Unit,
+    onOpenSetupWizard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
-    val tabs = HabitatDestination.entries
+    val tabs = HabitatDestination.pillTabs
+    val safeTab = if (selectedTab in tabs) selectedTab else HabitatDestination.HOME
+    val currentTab by rememberUpdatedState(safeTab)
     val pagerState = rememberPagerState(
-        initialPage = selectedTab.ordinal,
+        initialPage = tabs.indexOf(safeTab).coerceAtLeast(0),
         pageCount = { tabs.size },
     )
+    var bumTimeBankOpen by remember { mutableStateOf(false) }
 
-    LaunchedEffect(selectedTab) {
-        if (pagerState.currentPage != selectedTab.ordinal) {
+    LaunchedEffect(safeTab, tokens.pageTransitionStyle, reduced, tokens.motionScale) {
+        val target = tabs.indexOf(safeTab).coerceAtLeast(0)
+        if (pagerState.currentPage != target) {
             if (reduced) {
-                pagerState.scrollToPage(selectedTab.ordinal)
+                pagerState.scrollToPage(target)
             } else {
-                pagerState.animateScrollToPage(selectedTab.ordinal)
+                pagerState.animateScrollToPage(
+                    page = target,
+                    animationSpec = HabitatPageTransitions.pagerScrollSpec(
+                        style = tokens.pageTransitionStyle,
+                        reduced = false,
+                        motionScale = tokens.motionScale,
+                    ),
+                )
             }
         }
     }
@@ -59,27 +79,30 @@ fun HabitatTabPager(
             .distinctUntilChanged()
             .collect { page ->
                 tabs.getOrNull(page)?.let { dest ->
-                    if (dest != selectedTab) onSelectTab(dest)
+                    if (dest != currentTab) onSelectTab(dest)
                 }
             }
     }
+
+    val ledgerVm: LedgerViewModel = viewModel(
+        factory = LedgerViewModel.factory(container.timeBankRepository, container.settingsRepository, container.proofRepository),
+    )
 
     HorizontalPager(
         state = pagerState,
         beyondViewportPageCount = 1,
         modifier = modifier.fillMaxSize(),
     ) { page ->
-        val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
         val pageModifier = Modifier
             .fillMaxSize()
             .habitatPagerPageTransition(
                 style = tokens.pageTransitionStyle,
-                pageOffset = pageOffset,
+                pageOffsetProvider = { (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction },
                 reduced = reduced,
             )
 
         when (tabs[page]) {
-            HabitatDestination.TODAY -> {
+            HabitatDestination.HOME -> {
                 val vm: TodayViewModel = viewModel(
                     factory = TodayViewModel.factory(
                         container.settingsRepository, container.metaRepository, container.timeBankRepository,
@@ -88,26 +111,12 @@ fun HabitatTabPager(
                 )
                 TodayScreen(
                     viewModel = vm,
-                    onOpenSettings = { onSelectTab(HabitatDestination.SETTINGS) },
-                    onOpenFocus = { onSelectTab(HabitatDestination.FOCUS) },
-                    onOpenSubmitProof = { onOpenProofSubmit(null, null) },
-                    onOpenProofGallery = onOpenProofGallery,
-                    onOpenWrapped = onOpenWrapped,
-                    onOpenTasks = { onSelectTab(HabitatDestination.TASKS) },
-                    modifier = pageModifier,
-                )
-            }
-            HabitatDestination.FOCUS -> {
-                val vm: FocusViewModel = viewModel(
-                    factory = FocusViewModel.factory(
-                        container.settingsRepository, container.curboxRepository, container.timeBankRepository,
-                    ),
-                )
-                FocusScreen(
-                    viewModel = vm,
-                    onOpenSubmitProof = { onOpenProofSubmit(null, null) },
-                    onOpenProofGallery = onOpenProofGallery,
-                    onOpenIntegrations = { onSelectTab(HabitatDestination.SETTINGS) },
+                    onOpenBumTimeBank = { bumTimeBankOpen = true },
+                    onOpenFocusDial = onOpenFocusDial,
+                    onOpenProofCamera = { task -> onOpenProofSubmit(task?.title, null) },
+                    onOpenTasksTab = { onSelectTab(HabitatDestination.TASKS) },
+                    onOpenProofsTab = { onSelectTab(HabitatDestination.PROOFS) },
+                    onOpenSetupWizard = onOpenSetupWizard,
                     modifier = pageModifier,
                 )
             }
@@ -117,19 +126,39 @@ fun HabitatTabPager(
                 )
                 TasksScreen(
                     viewModel = vm,
-                    onVerifyWithProof = { title, tier -> onOpenProofSubmit(title, tier) },
+                    onOpenProofsTab = { onSelectTab(HabitatDestination.PROOFS) },
+                    onOpenFocusDial = onOpenFocusDial,
+                    onOpenProofCamera = { task -> onOpenProofSubmit(task.title, null) },
                     modifier = pageModifier,
                 )
             }
-            HabitatDestination.SETTINGS -> {
-                val vm: SettingsViewModel = viewModel(
-                    factory = SettingsViewModel.factory(
-                        container.settingsRepository, container.curboxRepository,
-                        container.proofRepository, container.backupManager,
-                    ),
+            HabitatDestination.PROOFS -> {
+                val vm: ProofViewModel = viewModel(
+                    factory = ProofViewModel.factory(container.settingsRepository, container.proofRepository),
                 )
-                SettingsScreen(viewModel = vm, modifier = pageModifier)
+                ProofGallerySheet(
+                    viewModel = vm,
+                    onOpenSubmitProof = { onOpenProofSubmit(null, null) },
+                    onOpenWrapped = onOpenWrapped,
+                    onBack = null,
+                    modifier = pageModifier,
+                )
             }
+            HabitatDestination.LEDGER -> {
+                LedgerScreen(
+                    viewModel = ledgerVm,
+                    onOpenBumTimeBank = { bumTimeBankOpen = true },
+                    modifier = pageModifier,
+                )
+            }
+            HabitatDestination.SETTINGS -> Unit
         }
+    }
+
+    if (bumTimeBankOpen) {
+        BumTimeBankSheet(
+            viewModel = ledgerVm,
+            onDismiss = { bumTimeBankOpen = false },
+        )
     }
 }

@@ -45,6 +45,9 @@ data class TaskItem(
     val subtasks: List<SubtaskItem> = emptyList(),
     val tasksOrgRemoteId: String? = null,
     val linkedProofId: String? = null,
+    val isFrog: Boolean = false,
+    val aiProofRequired: Boolean = true,
+    val sourceList: String = "Local",
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 )
@@ -66,12 +69,37 @@ data class ParsedTaskDump(
 
 @Serializable
 enum class TasksOrgSyncStatus(val label: String) {
-    DISABLED("Local Only"),
+    DISABLED("Sync Off"),
     SYNCED("Synced"),
-    NOT_INSTALLED("Tasks.org Not Installed"),
+    NOT_INSTALLED("Not Installed"),
     PERMISSION_REQUIRED("Permission Needed"),
-    ERROR("Sync Issue"),
+    ERROR("Provider Error"),
 }
+
+@Serializable
+data class TasksOrgProbeReport(
+    val status: TasksOrgSyncStatus,
+    val packageInstalled: Boolean,
+    val resolvedAuthority: String?,
+    val readPermissionGranted: Boolean,
+    val writePermissionGranted: Boolean,
+    val diagnosticMessage: String,
+)
+
+@Serializable
+data class TasksOrgImportedTask(
+    val remoteId: String,
+    val title: String,
+    val notes: String = "",
+    val priority: TaskPriority = TaskPriority.NONE,
+    val dueEpochMs: Long? = null,
+    val hasDueTime: Boolean = false,
+    val completed: Boolean = false,
+    val tags: List<String> = emptyList(),
+    val sourceList: String = "Tasks.org",
+    val category: String = "General",
+    val recurrenceRule: String? = null,
+)
 
 @Serializable
 data class TasksOrgSyncResult(

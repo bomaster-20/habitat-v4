@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
+  build-minified-debug-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,23 +28,47 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+      - name: Decode optional persistent signing keystore
+        id: signing
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ] && [ -n "$SIGNING_STORE_PASSWORD" ] && [ -n "$SIGNING_KEY_ALIAS" ] && [ -n "$SIGNING_KEY_PASSWORD" ]; then
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/habitat.jks"
+            echo "HABITAT_KEYSTORE_PATH=$RUNNER_TEMP/habitat.jks" >> "$GITHUB_ENV"
+            echo "HABITAT_KEYSTORE_PASSWORD=$SIGNING_STORE_PASSWORD" >> "$GITHUB_ENV"
+            echo "HABITAT_KEY_ALIAS=$SIGNING_KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "HABITAT_KEY_PASSWORD=$SIGNING_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "mode=Persistent" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=Ephemeral" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Assemble minifiedDebug R8 APK
+        run: ./gradlew :app:assembleMinifiedDebug -PversionCode=${{ github.run_number }} -PversionName=0.1.${{ github.run_number }} --stacktrace --no-daemon
 
       - name: Stage direct APK asset
-        run: cp app/build/outputs/apk/debug/app-debug.apk habitat-v4-latest.apk
+        run: cp app/build/outputs/apk/minifiedDebug/app-minifiedDebug.apk habitat-v4-latest.apk
 
       - name: Publish rolling latest-build release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest-build
-          name: Habitat V4 Latest Debug APK
+          name: Habitat V4 Latest R8 APK (0.1.${{ github.run_number }})
           target_commitish: ${{ github.sha }}
           files: habitat-v4-latest.apk
           overwrite_files: true
           fail_on_unmatched_files: true
           make_latest: true
           body: |
-            Automated debug APK built directly from `${{ github.sha }}`.
+            Automated R8 `minifiedDebug` APK built from `${{ github.sha }}` (`0.1.${{ github.run_number }}`).
+            Signing mode: **${{ steps.signing.outputs.mode }}**
             Download `habitat-v4-latest.apk` directly (no ZIP extraction required).
-            Note: Debug build only; R8 release optimization stays in `.github/workflows/release.yml`.
+            Note: Production release signing stays in `.github/workflows/release.yml`.
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/habitat.jks"

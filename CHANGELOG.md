@@ -1,8 +1,32 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.0-dev` (Slices `0` – `3.6`)  
+**Build Line:** `v0.1.1-dev` (Slices `0` – `3.7`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 3.7 — Repair-First Cleanup, V2-Perfected Shell & Tasks Powerhouse, Smart Chrome & `minifiedDebug` R8 Auto-APK
+
+### Added
+- Room schema v5 via explicit `MIGRATION_4_5` (`5.json` exported; `1.json`–`4.json` preserved) adding `isFrog`, `aiProofRequired`, and `sourceList` to `tasks`.
+- Manifest permissions `org.tasks.permission.READ_TASKS` and `org.tasks.permission.WRITE_TASKS` for live Tasks.org bridging (`TasksOrgBridgeImpl` probes both `org.tasks.tasksprovider` and `org.tasks.opentasks` with explicit projections and `pullTasks()`).
+- Pure-Kotlin engines: `TasksOrgBackupParser`, `HabitatSeedPaletteGenerator`, `TimeBankCapsAndPiggyBank`, `FocusDialMath`, `SmartChromeScrollState`, `SetupWizardReadiness`.
+- Interactive **Theme Studio** (`SettingsThemeStudioCard.kt` + `SettingsColorWheel.kt`): live preview card, Canvas HSV wheel using `HabitatPalette.HueWheelColors`, `#HEX` input, 12 curated themes, Reroll/Lock/Undo, `HarmonyStyle`, `ThemeRotationMode`, animated gradient + intensity slider, and `smartChromeAutoHide`.
+- **Smart Auto-Hiding Discreet Status Strip** (`HabitatSmartStatusStrip.kt` + `HabitatChromeScrollBehavior.kt`) with Curbox Option C dots (`CB · GM · TK`), scroll-hide, flick-reveal, 2.5s peek, and ticking `MICRO_PILL`.
+- **Full-Screen Focus Dial** (`FocusDialScreen.kt` + `HabitatWigglyDialCanvas.kt`), **Full-Screen CameraX Proof Studio** (`ProofCameraStudioScreen.kt`), **TodayHeroCard** (`TodayHeroCard.kt`), **Settings Daily Caps** (`SettingsDailyCapsCard.kt`), and **5-Node Setup Wizard** (`SetupWizardScreen.kt`).
+- `minifiedDebug` R8 build type in `app/build.gradle.kts` and automated CI publishing in `.github/workflows/debug-apk.yml` (with optional persistent keystore secrets and `if: always()` cleanup).
+- 6 focused JVM unit test suites: `TasksOrgBackupParserTest`, `HabitatSeedPaletteGeneratorTest`, `TimeBankCapsAndPiggyBankTest`, `FocusDialMathTest`, `SmartChromeScrollStateTest`, `SetupWizardReadinessTest`.
+
+### Changed
+- Fixed root causes: `HabitatTabPager` stale `selectedTab` capture + lazy `pageOffsetProvider` + `pagerScrollSpec`; `TasksOrgBridgeImpl` missing manifest permissions / authority probe / `pullTasks()`; `TimeBankRepositoryImpl` midnight rollover via `todayStartFlow.flatMapLatest`; `FocusDialMath.touchOffsetToMinutes` IEEE-754 `-0.0f` edge case; `LedgerScreen` `NonObservableLocale` lint fix via `LocalLocale.current.platformLocale`.
+- Reorganized `SettingsHomeScreen` into the clean 6-row V2 hub (`APPEARANCE`, `MOTION`, `LOCKDOWN`, `STUDY_AI`, `BACKUPS`, `WIZARD`) with live search and readiness dots.
+- Promoted `PROOFS` to a first-class 4-pill tab (`HOME`, `TASKS`, `PROOFS`, `LEDGER`) with detached `SETTINGS` gear.
+- Split `TodayHeroCard.kt`, `SettingsColorWheel.kt`, and `TasksUiModels.kt` to enforce strict `<= 300` line caps across all `.kt` files (`AppNavHost.kt` `<= 120`).
+- Zero raw `Color(` / `Color(0x...)` outside `HabitatPalette.kt`; zero `tween/spring/Spring.` outside `core/design/motion/`.
+
+### Removed
+- Deleted superseded files in place: `feature/focus/FrictionGateSheet.kt`, `feature/today/TodayCards.kt`, `feature/focus/FocusHeroCard.kt`, `feature/focus/FocusHeroControls.kt`, `feature/focus/FocusStatsAndLockCards.kt`, `feature/focus/FocusScreen.kt`, `feature/tasks/TaskDumpBar.kt`, `feature/tasks/TaskEditDialog.kt`, `feature/proof/SubmitProofSheet.kt`.
 
 ---
 
@@ -109,3 +133,9 @@
 | Slice 3.6: 3-Layer Icon Morph Engine & Playground | [x] | [x] | [ ] |
 | Slice 3.6: CameraX Torch, Lens Flip & EXIF Helper | [x] | [x] | [ ] |
 | Slice 3.6: Auto Direct-APK Workflow (`debug-apk.yml`) | [x] | [x] | [ ] |
+| Slice 3.7: Repair-First Cleanup & Dead File Deletion | [x] | [x] | [ ] |
+| Slice 3.7: Room v4->v5 (`MIGRATION_4_5`) & Tasks.org Bridge | [x] | [x] | [ ] |
+| Slice 3.7: V2 Shell, 6-Row Settings Hub & Theme Studio | [x] | [x] | [ ] |
+| Slice 3.7: Smart Auto-Hiding Status Strip & Focus Dial | [x] | [x] | [ ] |
+| Slice 3.7: Full-Screen CameraX Studio & 5-Node Setup Wizard | [x] | [x] | [ ] |
+| Slice 3.7: `minifiedDebug` R8 BuildType & Auto-APK CI | [x] | [x] | [ ] |

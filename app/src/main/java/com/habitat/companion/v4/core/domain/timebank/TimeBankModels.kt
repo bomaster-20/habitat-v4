@@ -8,7 +8,16 @@ enum class TimeBankEntryType(val label: String) {
     SPEND_UNLOCK("Unlock spend"),
     REFUND_EARLY_RELOCK("Early re-lock refund"),
     MICRO_BREAK_DRIP("Micro-break drip"),
+    EXPIRED("Expired"),
     MANUAL_ADJUSTMENT_DEV("Dev adjustment"),
+}
+
+@Serializable
+enum class BumTimeCategory(val label: String) {
+    LABS("Labs"),
+    LECTURES("Lectures"),
+    TASKS("Tasks / Misc"),
+    ANKI("Anki"),
 }
 
 @Serializable
@@ -34,5 +43,7 @@ data class TimeBankSummary(
     val balanceMinutes: Int = 0,
     val earnedTodayMinutes: Int = 0,
     val spentTodayMinutes: Int = 0,
+    val expiredTodayMinutes: Int = 0,
+    val piggyBankMinutes: Int = 0,
     val activeSession: ActiveUnlockSession? = null,
 )

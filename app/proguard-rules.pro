@@ -66,6 +66,34 @@
     public static ** valueOf(java.lang.String);
 }
 
+-keepclassmembers class com.habitat.companion.v4.core.domain.theme.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.theme.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.theme.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.theme.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.theme.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.focus.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.focus.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.focus.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.focus.** { *; }
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.chrome.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.chrome.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.chrome.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.chrome.** { *; }
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.onboarding.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.onboarding.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.onboarding.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.onboarding.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.onboarding.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Preserve source file/line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

@@ -40,6 +40,7 @@ class AppContainer(context: Context) {
         database = database,
         timeBankDao = database.timeBankDao(),
         appMetaDao = database.appMetaDao(),
+        settingsRepository = settingsRepository,
     )
     val secretVault: SecretVault = LocalSecretVault(appContext)
     val proofPhotoStore: ProofPhotoStore = ProofPhotoStore(appContext)

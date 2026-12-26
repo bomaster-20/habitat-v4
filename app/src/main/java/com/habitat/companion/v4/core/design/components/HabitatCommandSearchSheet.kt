@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +33,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.R
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.ModuleRegistry
 
@@ -45,10 +46,6 @@ data class CommandEntry(
     val action: () -> Unit,
 )
 
-/**
- * In-memory Command Search Sheet launched by double-tapping the floating nav pill
- * or tapping the search icon on the tablet rail. Zero fake commands.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HabitatCommandSearchSheet(
@@ -61,25 +58,17 @@ fun HabitatCommandSearchSheet(
 
     val entries = remember(enabledModules) {
         buildList {
-            add(CommandEntry("tab_today", "Today", "Cockpit, greeting & module status", "Tab") { onNavigateTab("today") })
-            add(CommandEntry("tab_focus", "Focus", "Slice 1 Curbox Option C preview", "Tab") { onNavigateTab("focus") })
-            add(CommandEntry("tab_tasks", "Tasks", "Slice 2 Gemini & Slice 3 Tasks.org preview", "Tab") { onNavigateTab("tasks") })
-            add(CommandEntry("tab_settings", "Settings", "Theme, motion, economy, modules & backup", "Tab") { onNavigateTab("settings") })
-            add(CommandEntry("set_theme", "Base Mode & Presets", "SYSTEM / LIGHT / DARK / AMOLED_DARK", "Setting") { onNavigateTab("settings") })
-            add(CommandEntry("set_scope", "Color Scope", "Switch between UNIFIED and PER_TAB_ACCENT", "Setting") { onNavigateTab("settings") })
-            add(CommandEntry("set_motion", "Motion Scale & Simple Mode", "0x / 0.75x / 1.0x / 1.5x", "Setting") { onNavigateTab("settings") })
-            add(CommandEntry("set_backup", "JSON Backup Export / Import", "Allow-listed non-secret settings JSON", "Setting") { onNavigateTab("settings") })
+            add(CommandEntry("tab_home", "Home", "Bum Time Bank, focus status & frog task", "Tab") { onNavigateTab("home") })
+            add(CommandEntry("tab_tasks", "Tasks", "Today, upcoming, subtasks & Tasks.org import", "Tab") { onNavigateTab("tasks") })
+            add(CommandEntry("tab_proofs", "Proofs", "CameraX Vault, verdicts & Wrapped recap", "Tab") { onNavigateTab("proofs") })
+            add(CommandEntry("tab_ledger", "Ledger", "Earned, spent, expired & verified history", "Tab") { onNavigateTab("ledger") })
+            add(CommandEntry("act_focus", "Start Focus Dial", "180° dial lock-in with Curbox Option C", "Action") { onNavigateTab("focus_dial") })
+            add(CommandEntry("act_proof", "Snap Proof", "Full-screen CameraX AI verification", "Action") { onNavigateTab("proof_camera") })
+            add(CommandEntry("act_wizard", "Setup Wizard", "5-step guided permissions & link flow", "Action") { onNavigateTab("setup_wizard") })
+            add(CommandEntry("tab_settings", "Settings", "6-row hub: Theme Studio, Motion, Curbox, AI", "Tab") { onNavigateTab("settings") })
             ModuleRegistry.all.forEach { spec ->
                 val stateLabel = if (spec.id in enabledModules) "Enabled" else "Off"
-                add(
-                    CommandEntry(
-                        id = "mod_${spec.id.name}",
-                        title = spec.title,
-                        subtitle = "${spec.sliceLabel} • $stateLabel",
-                        category = "Module",
-                        action = { onNavigateTab("settings") },
-                    ),
-                )
+                add(CommandEntry("mod_${spec.id.name}", spec.title, "${spec.sliceLabel} · $stateLabel", "Module") { onNavigateTab("settings") })
             }
         }
     }
@@ -113,18 +102,19 @@ fun HabitatCommandSearchSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Quick Jump", style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_close_sheet))
-                }
+                HabitatIconButton(
+                    onClick = onDismiss,
+                    idleIcon = Icons.Outlined.Close,
+                    contentDescription = stringResource(R.string.cd_close_sheet),
+                    motionKind = IconMotionKind.SPRING_POP,
+                )
             }
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("command_search_input"),
-                placeholder = { Text("Filter tabs, settings, modules...") },
+                modifier = Modifier.fillMaxWidth().testTag("command_search_input"),
+                placeholder = { Text("Jump to tabs, focus, proofs, settings...") },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 singleLine = true,
             )
@@ -133,14 +123,11 @@ fun HabitatCommandSearchSheet(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                items(filtered, key = { it.id }) { entry ->
+                items(filtered, key = { it.id }, contentType = { it.category }) { entry ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable {
-                                entry.action()
-                                onDismiss()
-                            }
+                            .clickable { entry.action(); onDismiss() }
                             .padding(vertical = 12.dp, horizontal = 4.dp)
                             .testTag("cmd_${entry.id}"),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -148,22 +135,14 @@ fun HabitatCommandSearchSheet(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(entry.title, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                entry.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Text(entry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(
-                            entry.category,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
+                        Text(entry.category, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 if (filtered.isEmpty()) {
-                    item {
+                    item(key = "empty", contentType = "empty") {
                         Text(
                             "No matches for \"$query\".",
                             style = MaterialTheme.typography.bodyMedium,

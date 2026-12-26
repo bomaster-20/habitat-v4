@@ -10,7 +10,9 @@ import com.habitat.companion.v4.core.domain.model.HabitatCornerStyle
 import com.habitat.companion.v4.core.domain.model.HabitatDensity
 import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
+import com.habitat.companion.v4.core.domain.model.HarmonyStyle
 import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
+import com.habitat.companion.v4.core.domain.theme.HabitatSeedPaletteGenerator
 
 @Immutable
 data class HabitatDesignTokens(
@@ -25,16 +27,21 @@ data class HabitatDesignTokens(
     val cornerStyle: HabitatCornerStyle = HabitatCornerStyle.BALANCED,
     val density: HabitatDensity = HabitatDensity.COZY,
     val fontPairing: HabitatFontPairing = HabitatFontPairing.STANDARD,
-    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.FLOATING_PILL,
+    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.DETACHED_FLOATING_PILL,
     val celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
     val pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
     val iconAnimationsEnabled: Boolean = true,
     val passiveStatusMorphEnabled: Boolean = true,
+    val activeSeedHex: String = HabitatSeedPaletteGenerator.DEFAULT_SAGE_V2_HEX,
+    val harmonyStyle: HarmonyStyle = HarmonyStyle.SAGE_V2,
+    val animatedGradientEnabled: Boolean = true,
+    val gradientIntensity: Float = 0.55f,
+    val smartChromeAutoHide: Boolean = true,
     val motionScale: Float = 1.0f,
     val simpleMode: Boolean = false,
     val hapticsEnabled: Boolean = true,
-    val isDark: Boolean = false,
-    val isAmoled: Boolean = false,
+    val isDark: Boolean = true,
+    val isAmoled: Boolean = true,
 )
 
 fun buildDesignTokens(
@@ -46,6 +53,11 @@ fun buildDesignTokens(
     pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
     iconAnimationsEnabled: Boolean = true,
     passiveStatusMorphEnabled: Boolean = true,
+    activeSeedHex: String = HabitatSeedPaletteGenerator.DEFAULT_SAGE_V2_HEX,
+    harmonyStyle: HarmonyStyle = HarmonyStyle.SAGE_V2,
+    animatedGradientEnabled: Boolean = true,
+    gradientIntensity: Float = 0.55f,
+    smartChromeAutoHide: Boolean = true,
     motionScale: Float,
     simpleMode: Boolean,
     hapticsEnabled: Boolean,
@@ -84,6 +96,11 @@ fun buildDesignTokens(
         pageTransitionStyle = pageTransitionStyle,
         iconAnimationsEnabled = iconAnimationsEnabled,
         passiveStatusMorphEnabled = passiveStatusMorphEnabled,
+        activeSeedHex = activeSeedHex,
+        harmonyStyle = harmonyStyle,
+        animatedGradientEnabled = animatedGradientEnabled,
+        gradientIntensity = gradientIntensity.coerceIn(0f, 1f),
+        smartChromeAutoHide = smartChromeAutoHide,
         motionScale = motionScale,
         simpleMode = simpleMode,
         hapticsEnabled = hapticsEnabled,
@@ -94,10 +111,6 @@ fun buildDesignTokens(
 
 val LocalHabitatDesignTokens = staticCompositionLocalOf { HabitatDesignTokens() }
 
-/**
- * Debug check incremented by HabitatSurfaceCard so nested cards (depth >= 2)
- * display a subtle outline strictly in debug builds.
- */
 val LocalHabitatCardNestingDepth = compositionLocalOf { 0 }
 
 val LocalReducedMotion = staticCompositionLocalOf { false }

@@ -47,10 +47,6 @@ import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.core.domain.model.EconomyMode
 
-/**
- * Drill-down Settings navigation host using centralized HabitatPageTransitions
- * (zero raw tween/spring calls here) and tablet (>= 840dp) 2-pane Master-Detail layout.
- */
 @Composable
 internal fun SettingsNavHost(
     state: SettingsUiState,
@@ -58,23 +54,17 @@ internal fun SettingsNavHost(
     initialSection: String?,
     onExportFile: () -> Unit,
     onImportFile: () -> Unit,
+    onOpenSetupWizard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var activeRouteName by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedCategoryName by rememberSaveable { mutableStateOf(SettingsCategory.ALL.name) }
 
     LaunchedEffect(initialSection) {
-        if (initialSection == "integrations") {
-            activeRouteName = SettingsRoute.INTEGRATIONS.name
-        }
+        if (initialSection == "integrations") activeRouteName = SettingsRoute.LOCKDOWN.name
     }
 
-    val activeRoute = activeRouteName?.let { name ->
-        SettingsRoute.entries.firstOrNull { it.name == name }
-    }
-    val selectedCategory = SettingsCategory.entries.firstOrNull { it.name == selectedCategoryName }
-        ?: SettingsCategory.ALL
+    val activeRoute = activeRouteName?.let { name -> SettingsRoute.entries.firstOrNull { it.name == name } }
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
 
@@ -86,10 +76,8 @@ internal fun SettingsNavHost(
                 SettingsHomeScreen(
                     state = state,
                     searchQuery = searchQuery,
-                    selectedCategory = selectedCategory,
                     selectedRouteForTablet = detailRoute,
                     onSearchChange = { searchQuery = it },
-                    onCategorySelect = { selectedCategoryName = it.name },
                     onOpenRoute = { activeRouteName = it.name },
                     modifier = Modifier.weight(0.42f).fillMaxHeight(),
                 )
@@ -102,13 +90,12 @@ internal fun SettingsNavHost(
                     onBack = {},
                     onExportFile = onExportFile,
                     onImportFile = onImportFile,
+                    onOpenSetupWizard = onOpenSetupWizard,
                     modifier = Modifier.weight(0.58f).fillMaxHeight(),
                 )
             }
         } else {
-            BackHandler(enabled = activeRoute != null) {
-                activeRouteName = null
-            }
+            BackHandler(enabled = activeRoute != null) { activeRouteName = null }
             AnimatedContent(
                 targetState = activeRoute,
                 transitionSpec = {
@@ -125,10 +112,8 @@ internal fun SettingsNavHost(
                     SettingsHomeScreen(
                         state = state,
                         searchQuery = searchQuery,
-                        selectedCategory = selectedCategory,
                         selectedRouteForTablet = null,
                         onSearchChange = { searchQuery = it },
-                        onCategorySelect = { selectedCategoryName = it.name },
                         onOpenRoute = { activeRouteName = it.name },
                     )
                 } else {
@@ -140,6 +125,7 @@ internal fun SettingsNavHost(
                         onBack = { activeRouteName = null },
                         onExportFile = onExportFile,
                         onImportFile = onImportFile,
+                        onOpenSetupWizard = onOpenSetupWizard,
                     )
                 }
             }
@@ -157,6 +143,7 @@ private fun SettingsDetailPane(
     onBack: () -> Unit,
     onExportFile: () -> Unit,
     onImportFile: () -> Unit,
+    onOpenSetupWizard: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
@@ -168,10 +155,7 @@ private fun SettingsDetailPane(
             .padding(horizontal = tokens.screenHorizontalPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (showBackArrow) {
                 HabitatIconButton(
                     onClick = onBack,
@@ -191,8 +175,24 @@ private fun SettingsDetailPane(
 
         when (route) {
             SettingsRoute.APPEARANCE -> {
-                ThemePolarityCard(state.settings.themeConfig, viewModel::setBaseMode, viewModel::setColorScope, viewModel::setPresetId)
+                SettingsThemeStudioCard(
+                    config = state.settings.themeConfig,
+                    canUndo = state.canUndoTheme,
+                    onBaseMode = viewModel::setBaseMode,
+                    onColorScope = viewModel::setColorScope,
+                    onSeedHex = viewModel::setCustomSeedHex,
+                    onHarmony = viewModel::setHarmonyStyle,
+                    onReroll = viewModel::rerollTheme,
+                    onToggleLock = viewModel::toggleThemeLocked,
+                    onUndo = viewModel::undoTheme,
+                    onRotationMode = viewModel::setThemeRotationMode,
+                    onAnimatedGradient = viewModel::setAnimatedGradientEnabled,
+                    onGradientIntensity = viewModel::setGradientIntensity,
+                    onSmartChromeAutoHide = viewModel::setSmartChromeAutoHide,
+                )
                 ShapeTypographyCard(state.settings.themeConfig, viewModel::setCornerStyle, viewModel::setDensity, viewModel::setFontPairing)
+            }
+            SettingsRoute.MOTION -> {
                 MotionAndChromeCard(
                     state.settings.themeConfig,
                     viewModel::setMotionScale,
@@ -209,8 +209,8 @@ private fun SettingsDetailPane(
                     onTogglePassiveMorph = viewModel::setPassiveStatusMorphEnabled,
                 )
             }
-            SettingsRoute.INTEGRATIONS -> SettingsIntegrationsScreen(state, viewModel)
-            SettingsRoute.GEMINI -> {
+            SettingsRoute.LOCKDOWN -> SettingsIntegrationsScreen(state, viewModel)
+            SettingsRoute.STUDY_AI -> {
                 HabitatSurfaceCard {
                     Text("Economy Mode", style = MaterialTheme.typography.titleMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -225,6 +225,7 @@ private fun SettingsDetailPane(
                     }
                     Text(state.settings.economyMode.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                SettingsDailyCapsCard(state.settings, viewModel::requestDailyCap)
                 SettingsGeminiCard(
                     settings = state.settings,
                     hasApiKey = state.hasApiKey,
@@ -242,15 +243,15 @@ private fun SettingsDetailPane(
                     onRequestStrictness = viewModel::requestProofStrictness,
                     onRequestVerificationEnabled = viewModel::requestProofVerificationEnabled,
                 )
+                SettingsTasksCard(
+                    state.settings,
+                    viewModel::setTasksOrgSync,
+                    viewModel::setVoiceAiRefine,
+                    viewModel::requestSubtaskPayoutEnabled,
+                    viewModel::requestSubtaskPayoutMinutes,
+                )
             }
-            SettingsRoute.TASKS -> SettingsTasksCard(
-                state.settings,
-                viewModel::setTasksOrgSync,
-                viewModel::setVoiceAiRefine,
-                viewModel::requestSubtaskPayoutEnabled,
-                viewModel::requestSubtaskPayoutMinutes,
-            )
-            SettingsRoute.BACKUP -> HabitatSurfaceCard(useContainerHigh = true) {
+            SettingsRoute.BACKUPS -> HabitatSurfaceCard(useContainerHigh = true) {
                 Text("Non-Secret JSON Backup", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "Export or import allow-listed schema v1 preferences. API keys and vault secrets are excluded by design.",
@@ -259,12 +260,8 @@ private fun SettingsDetailPane(
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onExportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_export")) {
-                        Text("Save JSON File")
-                    }
-                    OutlinedButton(onClick = onImportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_import")) {
-                        Text("Open JSON File")
-                    }
+                    Button(onClick = onExportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_export")) { Text("Save JSON File") }
+                    OutlinedButton(onClick = onImportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_import")) { Text("Open JSON File") }
                 }
                 Spacer(Modifier.height(6.dp))
                 OutlinedButton(
@@ -273,9 +270,22 @@ private fun SettingsDetailPane(
                     modifier = Modifier.fillMaxWidth().testTag("setting_open_backup"),
                 ) { Text("Copy / Paste JSON Editor") }
             }
-            SettingsRoute.DEVELOPER -> SettingsDeveloperScreen(state.settings, viewModel::setModuleEnabled)
+            SettingsRoute.WIZARD -> {
+                HabitatSurfaceCard(useContainerHigh = true) {
+                    Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Inspect all 5 system nodes (Tasks.org, CameraX, Gemini, Bum Time, Curbox) and run step-by-step checks.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onOpenSetupWizard, shape = CircleShape, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
+                        Text("Open 5-Step Setup Wizard")
+                    }
+                }
+                SettingsDeveloperScreen(state.settings, viewModel::setModuleEnabled)
+            }
         }
-
         Spacer(Modifier.height(104.dp))
     }
 }

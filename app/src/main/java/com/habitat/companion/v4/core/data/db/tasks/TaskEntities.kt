@@ -28,6 +28,9 @@ data class TaskEntity(
     val status: String,
     val tasksOrgRemoteId: String?,
     val linkedProofId: String?,
+    val isFrog: Boolean = false,
+    val aiProofRequired: Boolean = true,
+    val sourceList: String = "Local",
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
 ) {
@@ -48,6 +51,9 @@ data class TaskEntity(
         subtasks = subtasks.sortedBy(SubtaskItem::sortOrder),
         tasksOrgRemoteId = tasksOrgRemoteId,
         linkedProofId = linkedProofId,
+        isFrog = isFrog,
+        aiProofRequired = aiProofRequired,
+        sourceList = sourceList.ifBlank { "Local" },
         createdAtEpochMs = createdAtEpochMs,
         updatedAtEpochMs = updatedAtEpochMs,
     )
@@ -69,6 +75,9 @@ data class TaskEntity(
             status = item.status.name,
             tasksOrgRemoteId = item.tasksOrgRemoteId,
             linkedProofId = item.linkedProofId,
+            isFrog = item.isFrog,
+            aiProofRequired = item.aiProofRequired,
+            sourceList = item.sourceList.ifBlank { "Local" },
             createdAtEpochMs = item.createdAtEpochMs,
             updatedAtEpochMs = item.updatedAtEpochMs,
         )

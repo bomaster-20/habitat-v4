@@ -44,14 +44,14 @@ class AppSettingsEnumFallbackTest {
 
         val settings = payload.toAppSettings()
 
-        assertEquals(HabitatBaseMode.SYSTEM, settings.themeConfig.baseMode)
+        assertEquals(HabitatBaseMode.AMOLED_DARK, settings.themeConfig.baseMode)
         assertEquals(HabitatColorScope.UNIFIED, settings.themeConfig.colorScope)
-        assertEquals(HabitatPresetId.SLATE_TEAL, settings.themeConfig.presetId)
+        assertEquals(HabitatPresetId.FOREST_SAGE, settings.themeConfig.presetId)
         assertEquals(HabitatCornerStyle.BALANCED, settings.themeConfig.cornerStyle)
         assertEquals(HabitatDensity.COZY, settings.themeConfig.density)
         assertEquals(HabitatFontPairing.STANDARD, settings.themeConfig.fontPairing)
         assertEquals(1.5f, settings.themeConfig.motionScale)
-        assertEquals(HabitatNavBarStyle.FLOATING_PILL, settings.themeConfig.navBarStyle)
+        assertEquals(HabitatNavBarStyle.DETACHED_FLOATING_PILL, settings.themeConfig.navBarStyle)
         assertEquals(CelebrationStyle.EXPRESSIVE_MASCOT, settings.themeConfig.celebrationStyle)
         assertEquals(EconomyMode.NORMAL, settings.economyMode)
         assertEquals(AppSettings.DEFAULT_WEEKEND_DAYS, settings.weekendDays)

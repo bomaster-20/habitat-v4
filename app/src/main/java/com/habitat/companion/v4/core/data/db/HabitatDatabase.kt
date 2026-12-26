@@ -22,7 +22,7 @@ import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
 
 /**
  * Single Room database ("habitat.db") for Habitat V4.
- * Explicit migrations 1->2, 2->3, and 3->4 preserve all existing rows.
+ * Explicit migrations 1->2, 2->3, 3->4, and 4->5 preserve all existing rows.
  * Destructive fallback is strictly forbidden.
  */
 @Database(
@@ -35,7 +35,7 @@ import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
         TaskEntity::class,
         SubtaskEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class HabitatDatabase : RoomDatabase() {
@@ -165,13 +165,21 @@ abstract class HabitatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `isFrog` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `aiProofRequired` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `sourceList` TEXT NOT NULL DEFAULT 'Local'")
+            }
+        }
+
         fun create(context: Context): HabitatDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 HabitatDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

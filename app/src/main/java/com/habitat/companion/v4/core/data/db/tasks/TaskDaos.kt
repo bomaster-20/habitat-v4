@@ -11,11 +11,20 @@ interface TaskDao {
     @Query("SELECT * FROM tasks ORDER BY updatedAtEpochMs DESC, createdAtEpochMs DESC")
     fun observeAll(): Flow<List<TaskEntity>>
 
+    @Query("SELECT * FROM tasks")
+    suspend fun getAllSnapshot(): List<TaskEntity>
+
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE tasksOrgRemoteId = :remoteId LIMIT 1")
+    suspend fun findByRemoteId(remoteId: String): TaskEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entity: TaskEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<TaskEntity>)
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteById(id: String)
@@ -25,6 +34,18 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET tasksOrgRemoteId = :remoteId, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
     suspend fun updateRemoteId(id: String, remoteId: String, updatedAtEpochMs: Long)
+
+    @Query("UPDATE tasks SET isFrog = 0 WHERE isFrog = 1 AND id != :keepId")
+    suspend fun clearOtherFrogs(keepId: String)
+
+    @Query("UPDATE tasks SET isFrog = :isFrog, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
+    suspend fun setFrog(id: String, isFrog: Boolean, updatedAtEpochMs: Long)
+
+    @Query("UPDATE tasks SET aiProofRequired = :required, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
+    suspend fun setAiProofRequired(id: String, required: Boolean, updatedAtEpochMs: Long)
+
+    @Query("UPDATE tasks SET dueEpochMs = :dueEpochMs, hasDueTime = :hasDueTime, updatedAtEpochMs = :updatedAtEpochMs WHERE id = :id")
+    suspend fun updateDue(id: String, dueEpochMs: Long?, hasDueTime: Boolean, updatedAtEpochMs: Long)
 }
 
 @Dao

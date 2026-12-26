@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,35 +42,50 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.habitat.companion.v4.core.design.motion.HabitatExpressiveMotion
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.rememberHabitatHapticSnap
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 
 /**
- * True transparent floating navigation pill overlaid directly over scrolling content.
- * Uses a single spring-sliding capsule on the GPU layer (graphicsLayer translationX)
- * with steady equal-width icon/label slots so labels never jump horizontally.
+ * Floating navigation pill overlaid directly over scrolling content.
+ * Supports DETACHED mode (4-tab pill + separate detached circular Settings gear button).
+ * Uses GPU-only translationX capsule and honors smart auto-hide via translationY/alpha.
  */
 @Composable
 internal fun HabitatFloatingPillBar(
     items: List<NavChromeItem>,
     selectedId: String,
+    detachedSettingsItem: NavChromeItem?,
     onSelect: (String) -> Unit,
     onOpenSearch: () -> Unit,
+    visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
     val hapticSnap = rememberHabitatHapticSnap()
     val density = LocalDensity.current
-    val selectedIndex = items.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
+    val selectedIndex = items.indexOfFirst { it.id == selectedId }
+    val showIndicator = selectedIndex >= 0
 
     val animatedIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
+        targetValue = selectedIndex.coerceAtLeast(0).toFloat(),
         animationSpec = HabitatExpressiveMotion.spatialStandard(),
         label = "floating_pill_indicator_index",
+    )
+    val chromeAlpha by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = HabitatExpressiveMotion.effectsFast(),
+        label = "floating_pill_alpha",
+    )
+    val chromeSlide by animateFloatAsState(
+        targetValue = if (visible) 0f else 1f,
+        animationSpec = HabitatExpressiveMotion.spatialFast(),
+        label = "floating_pill_slide",
     )
 
     val borderColor = if (tokens.isAmoled) {
@@ -81,111 +98,149 @@ internal fun HabitatFloatingPillBar(
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .graphicsLayer {
+                alpha = chromeAlpha
+                translationY = chromeSlide * (size.height + 40f)
+            },
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            modifier = Modifier
-                .widthIn(max = 420.dp)
-                .fillMaxWidth()
-                .height(64.dp)
-                .pointerInput(onOpenSearch) {
-                    detectTapGestures(onDoubleTap = { onOpenSearch() })
-                }
-                .testTag("nav_floating_pill"),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
-                alpha = if (tokens.isAmoled) 0.96f else 0.94f,
-            ),
-            border = BorderStroke(tokens.hairlineWidth, borderColor),
-            tonalElevation = 6.dp,
-            shadowElevation = 10.dp,
+        Row(
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         ) {
-            BoxWithConstraints(
+            Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(6.dp),
+                    .weight(1f)
+                    .height(62.dp)
+                    .pointerInput(onOpenSearch) {
+                        detectTapGestures(onDoubleTap = { onOpenSearch() })
+                    }
+                    .testTag("nav_floating_pill"),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                    alpha = if (tokens.isAmoled) 0.96f else 0.94f,
+                ),
+                border = BorderStroke(tokens.hairlineWidth, borderColor),
+                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
             ) {
-                val count = items.size.coerceAtLeast(1)
-                val slotWidthDp = maxWidth / count
-                val slotWidthPx = with(density) { slotWidthDp.toPx() }
-                val effectiveIndex = if (reduced) selectedIndex.toFloat() else animatedIndex
-
-                Box(
-                    modifier = Modifier
-                        .width(slotWidthDp)
-                        .fillMaxHeight()
-                        .graphicsLayer {
-                            translationX = effectiveIndex * slotWidthPx
-                        }
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically,
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(5.dp),
                 ) {
-                    items.forEach { item ->
-                        val selected = item.id == selectedId
-                        val tint by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = HabitatExpressiveMotion.effectsFast(),
-                            label = "floating_pill_item_tint",
-                        )
-                        val iconScale by animateFloatAsState(
-                            targetValue = if (selected && !reduced) 1.08f else 1f,
-                            animationSpec = HabitatExpressiveMotion.spatialFast(),
-                            label = "floating_pill_item_scale",
-                        )
-                        Column(
+                    val count = items.size.coerceAtLeast(1)
+                    val slotWidthDp = maxWidth / count
+                    val slotWidthPx = with(density) { slotWidthDp.toPx() }
+                    val effectiveIndex = if (reduced) selectedIndex.coerceAtLeast(0).toFloat() else animatedIndex
+
+                    if (showIndicator) {
+                        Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .width(slotWidthDp)
                                 .fillMaxHeight()
+                                .graphicsLayer { translationX = effectiveIndex * slotWidthPx }
                                 .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                ) {
-                                    hapticSnap()
-                                    onSelect(item.id)
-                                }
-                                .testTag(item.testTag),
-                            verticalArrangement = Arrangement.Center,
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            HabitatMorphIcon(
-                                idleIcon = item.unselectedIcon,
-                                activeIcon = item.selectedIcon,
-                                contentDescription = item.label,
-                                active = selected,
-                                trigger = if (selected) 1 else 0,
-                                passiveKey = selected,
-                                motionKind = item.motionKind,
-                                tint = tint,
-                                iconSize = 22.dp,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = iconScale
-                                    scaleY = iconScale
-                                },
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth().fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        items.forEach { item ->
+                            val selected = item.id == selectedId
+                            val tint by animateColorAsState(
+                                targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = HabitatExpressiveMotion.effectsFast(),
+                                label = "floating_pill_item_tint",
                             )
-                            Text(
-                                text = item.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = tint,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            val iconScale by animateFloatAsState(
+                                targetValue = if (selected && !reduced) 1.08f else 1f,
+                                animationSpec = HabitatExpressiveMotion.spatialFast(),
+                                label = "floating_pill_item_scale",
                             )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .clickable(
+                                        enabled = visible,
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null,
+                                    ) {
+                                        hapticSnap()
+                                        onSelect(item.id)
+                                    }
+                                    .testTag(item.testTag),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                HabitatMorphIcon(
+                                    idleIcon = item.unselectedIcon,
+                                    activeIcon = item.selectedIcon,
+                                    contentDescription = item.label,
+                                    active = selected,
+                                    trigger = if (selected) 1 else 0,
+                                    passiveKey = selected,
+                                    motionKind = item.motionKind,
+                                    tint = tint,
+                                    iconSize = 21.dp,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = iconScale
+                                        scaleY = iconScale
+                                    },
+                                )
+                                Text(
+                                    text = item.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 10.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = tint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
+                    }
+                }
+            }
+
+            if (detachedSettingsItem != null) {
+                val gearSelected = selectedId == detachedSettingsItem.id
+                Surface(
+                    modifier = Modifier
+                        .size(62.dp)
+                        .clip(CircleShape)
+                        .clickable(enabled = visible) {
+                            hapticSnap()
+                            onSelect(detachedSettingsItem.id)
+                        }
+                        .testTag(detachedSettingsItem.testTag),
+                    shape = CircleShape,
+                    color = if (gearSelected) MaterialTheme.colorScheme.primaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (tokens.isAmoled) 0.96f else 0.94f),
+                    border = BorderStroke(tokens.hairlineWidth, borderColor),
+                    tonalElevation = 6.dp,
+                    shadowElevation = 10.dp,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        HabitatMorphIcon(
+                            idleIcon = Icons.Outlined.Settings,
+                            activeIcon = Icons.Filled.Settings,
+                            active = gearSelected,
+                            trigger = if (gearSelected) 1 else 0,
+                            passiveKey = gearSelected,
+                            motionKind = IconMotionKind.SPIN_SETTLE,
+                            tint = if (gearSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentDescription = detachedSettingsItem.label,
+                            iconSize = 24.dp,
+                        )
                     }
                 }
             }

@@ -5,14 +5,25 @@ import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportedTask
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncResult
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
 import kotlinx.coroutines.flow.Flow
 
 interface TasksOrgBridge {
     fun probeStatus(syncEnabled: Boolean): TasksOrgSyncStatus
+    suspend fun probeReport(syncEnabled: Boolean): TasksOrgProbeReport
+    suspend fun pullTasks(): Result<List<TasksOrgImportedTask>>
     suspend fun pushTask(task: TaskItem, syncEnabled: Boolean): TasksOrgSyncResult
 }
+
+data class TaskImportOutcome(
+    val insertedCount: Int,
+    val updatedCount: Int,
+    val skippedCount: Int,
+    val message: String,
+)
 
 interface TaskRepository {
     val tasks: Flow<List<TaskItem>>
@@ -27,12 +38,18 @@ interface TaskRepository {
         priority: TaskPriority,
     )
     suspend fun setTaskStatus(taskId: String, status: TaskStatus)
+    suspend fun setFrog(taskId: String, isFrog: Boolean)
+    suspend fun setAiProofRequired(taskId: String, required: Boolean)
+    suspend fun snoozeToTomorrow(taskId: String)
     suspend fun addSubtask(parentTaskId: String, title: String)
     suspend fun toggleSubtask(subtaskId: String, isDone: Boolean): Boolean
     suspend fun deleteSubtask(subtaskId: String)
     suspend fun deleteTask(taskId: String): TaskItem?
 
     suspend fun syncTaskToTasksOrg(taskId: String): TasksOrgSyncResult
+    suspend fun importTasksBatch(items: List<TasksOrgImportedTask>, skipDuplicates: Boolean = true): TaskImportOutcome
+    suspend fun pullFromTasksOrg(skipDuplicates: Boolean = true): Result<TaskImportOutcome>
+    suspend fun probeTasksOrgReport(syncEnabled: Boolean): TasksOrgProbeReport
     fun probeTasksOrgStatus(syncEnabled: Boolean): TasksOrgSyncStatus
 
     suspend fun refineWithGemini(rawDump: String): GeminiTaskRefineResult

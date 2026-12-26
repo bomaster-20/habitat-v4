@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,13 +21,9 @@ import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.motion.rememberHabitatHapticSnap
 import com.habitat.companion.v4.core.design.theme.tabular
-import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
-import com.habitat.companion.v4.core.domain.model.EconomyMode
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
-import com.habitat.companion.v4.core.domain.model.ModuleId
-import com.habitat.companion.v4.core.domain.model.ModuleRegistry
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -74,7 +68,7 @@ fun MotionAndChromeCard(
             testTag = "setting_haptics",
         )
         Spacer(Modifier.height(4.dp))
-        Text("Phone Nav Bar Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Navigation Chrome Style", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HabitatNavBarStyle.entries.forEach { style ->
                 FilterChip(
@@ -108,65 +102,6 @@ fun MotionAndChromeCard(
                 .testTag("setting_preview_celebration"),
         ) {
             Text("Preview Celebration")
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun EconomyModulesAndBackupCard(
-    settings: AppSettings,
-    onEconomyMode: (EconomyMode) -> Unit,
-    onToggleModule: (ModuleId, Boolean) -> Unit,
-    onOpenBackupSheet: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    HabitatSurfaceCard(modifier = modifier) {
-        Text("Economy & Backup", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EconomyMode.entries.forEach { mode ->
-                FilterChip(
-                    selected = settings.economyMode == mode,
-                    onClick = { onEconomyMode(mode) },
-                    modifier = Modifier.testTag("setting_economy_${mode.name.lowercase()}"),
-                    label = { Text(mode.label) },
-                )
-            }
-        }
-        Text(
-            text = settings.economyMode.summary,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-        OutlinedButton(
-            onClick = onOpenBackupSheet,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("setting_open_backup"),
-        ) {
-            Text("Export / Import Settings JSON")
-        }
-        Spacer(Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(12.dp))
-        Text("Module Registry Toggles", style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = "Single source of truth. Upcoming slices remain inactive until implemented.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
-        ModuleRegistry.all.forEachIndexed { idx, spec ->
-            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SettingSwitchRow(
-                title = "${spec.title} (${spec.sliceLabel})",
-                subtitle = spec.summary,
-                checked = spec.id in settings.enabledModules,
-                onCheckedChange = { onToggleModule(spec.id, it) },
-                testTag = "setting_module_${spec.id.name.lowercase()}",
-            )
         }
     }
 }

@@ -74,7 +74,7 @@ private fun buildTypography(pairing: HabitatFontPairing): Typography {
 @Composable
 fun HabitatTheme(
     config: HabitatThemeConfig,
-    accentSlot: HabitatAccentSlot = HabitatAccentSlot.TODAY,
+    accentSlot: HabitatAccentSlot = HabitatAccentSlot.HOME,
     content: @Composable () -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -84,18 +84,28 @@ fun HabitatTheme(
         HabitatBaseMode.SYSTEM -> systemDark
     }
     val isAmoled = config.baseMode == HabitatBaseMode.AMOLED_DARK
-    val resolvedAccent = if (config.colorScope == HabitatColorScope.PER_TAB_ACCENT) accentSlot else null
+    val resolvedAccent = if (
+        config.colorScope == HabitatColorScope.PER_TAB_ACCENT ||
+        config.themeRotationMode == com.habitat.companion.v4.core.domain.model.ThemeRotationMode.PER_TAB
+    ) accentSlot else null
+    val activeSeedHex = remember(config.customSeedHex, config.presetId) {
+        config.customSeedHex?.takeIf {
+            com.habitat.companion.v4.core.domain.theme.HabitatSeedPaletteGenerator.parseHex(it) != null
+        } ?: com.habitat.companion.v4.core.domain.theme.HabitatSeedPaletteGenerator.presetSeedHex(config.presetId)
+    }
 
-    val colorScheme = remember(config.presetId, config.baseMode, systemDark, resolvedAccent) {
+    val colorScheme = remember(config.presetId, config.baseMode, systemDark, activeSeedHex, config.harmonyStyle, resolvedAccent) {
         HabitatPalette.colorSchemeFor(
             presetId = config.presetId,
             baseMode = config.baseMode,
             systemInDarkTheme = systemDark,
+            customSeedHex = activeSeedHex,
+            harmonyStyle = config.harmonyStyle,
             accentSlot = resolvedAccent,
         )
     }
 
-    val tokens = remember(config, isDark, isAmoled) {
+    val tokens = remember(config, isDark, isAmoled, activeSeedHex) {
         buildDesignTokens(
             cornerStyle = config.cornerStyle,
             density = config.density,
@@ -105,6 +115,11 @@ fun HabitatTheme(
             pageTransitionStyle = config.pageTransitionStyle,
             iconAnimationsEnabled = config.iconAnimationsEnabled,
             passiveStatusMorphEnabled = config.passiveStatusMorphEnabled,
+            activeSeedHex = activeSeedHex,
+            harmonyStyle = config.harmonyStyle,
+            animatedGradientEnabled = config.animatedGradientEnabled,
+            gradientIntensity = config.gradientIntensity,
+            smartChromeAutoHide = config.smartChromeAutoHide,
             motionScale = config.motionScale,
             simpleMode = config.simpleMode,
             hapticsEnabled = config.hapticsEnabled,

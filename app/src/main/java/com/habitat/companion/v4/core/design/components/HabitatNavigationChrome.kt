@@ -7,13 +7,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -56,34 +53,47 @@ fun HabitatBottomNavigation(
     style: HabitatNavBarStyle,
     onSelect: (String) -> Unit,
     onOpenSearch: () -> Unit,
+    detachedSettingsItem: NavChromeItem? = null,
+    visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val hapticSnap = rememberHabitatHapticSnap()
     if (style == HabitatNavBarStyle.DOCKED) {
+        val allItems = if (detachedSettingsItem != null) items + detachedSettingsItem else items
+        val dockedAlpha by animateFloatAsState(
+            targetValue = if (visible) 1f else 0f,
+            animationSpec = HabitatExpressiveMotion.effectsFast(),
+            label = "docked_nav_alpha",
+        )
+        val dockedSlide by animateFloatAsState(
+            targetValue = if (visible) 0f else 1f,
+            animationSpec = HabitatExpressiveMotion.spatialFast(),
+            label = "docked_nav_slide",
+        )
         NavigationBar(
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = dockedAlpha
+                    translationY = dockedSlide * size.height
+                },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             tonalElevation = 0.dp,
             windowInsets = WindowInsets.navigationBars,
         ) {
-            items.forEach { item ->
+            allItems.forEach { item ->
                 val selected = item.id == selectedId
                 NavigationBarItem(
                     selected = selected,
                     onClick = {
-                        hapticSnap()
-                        onSelect(item.id)
+                        if (visible) {
+                            hapticSnap()
+                            onSelect(item.id)
+                        }
                     },
                     modifier = Modifier.testTag(item.testTag),
-                    icon = {
-                        MorphingNavIcon(
-                            item = item,
-                            selected = selected,
-                        )
-                    },
-                    label = {
-                        Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
+                    icon = { MorphingNavIcon(item = item, selected = selected) },
+                    label = { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         selectedTextColor = MaterialTheme.colorScheme.primary,
@@ -95,11 +105,17 @@ fun HabitatBottomNavigation(
             }
         }
     } else {
+        val pillItems = if (style == HabitatNavBarStyle.FLOATING_PILL && detachedSettingsItem != null) {
+            items + detachedSettingsItem
+        } else items
+        val gearItem = if (style == HabitatNavBarStyle.DETACHED_FLOATING_PILL) detachedSettingsItem else null
         HabitatFloatingPillBar(
-            items = items,
+            items = pillItems,
             selectedId = selectedId,
+            detachedSettingsItem = gearItem,
             onSelect = onSelect,
             onOpenSearch = onOpenSearch,
+            visible = visible,
             modifier = modifier,
         )
     }
@@ -136,22 +152,10 @@ fun HabitatSideNavigationRail(
             val selected = item.id == selectedId
             NavigationRailItem(
                 selected = selected,
-                onClick = {
-                    hapticSnap()
-                    onSelect(item.id)
-                },
+                onClick = { hapticSnap(); onSelect(item.id) },
                 modifier = Modifier.testTag(item.testTag),
-                icon = {
-                    MorphingNavIcon(
-                        item = item,
-                        selected = selected,
-                    )
-                },
-                label = if (extendedLabels) {
-                    { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                } else {
-                    null
-                },
+                icon = { MorphingNavIcon(item = item, selected = selected) },
+                label = if (extendedLabels) { { Text(item.label, maxLines = 1, overflow = TextOverflow.Ellipsis) } } else null,
                 alwaysShowLabel = extendedLabels,
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -166,10 +170,7 @@ fun HabitatSideNavigationRail(
 }
 
 @Composable
-private fun MorphingNavIcon(
-    item: NavChromeItem,
-    selected: Boolean,
-) {
+private fun MorphingNavIcon(item: NavChromeItem, selected: Boolean) {
     val reduced = LocalReducedMotion.current
     val scale by animateFloatAsState(
         targetValue = if (selected && !reduced) 1.1f else 1f,
@@ -184,9 +185,6 @@ private fun MorphingNavIcon(
         motionKind = item.motionKind,
         contentDescription = item.label,
         iconSize = 22.dp,
-        modifier = Modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
+        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
     )
 }

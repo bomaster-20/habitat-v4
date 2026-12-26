@@ -25,11 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,6 +42,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.data.media.ProofPhotoStore
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LocalDownscaledImage
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.wrapped.WrappedPeriod
@@ -74,9 +74,14 @@ fun WrappedRecapSheet(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("wrapped_back")) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                }
+                HabitatIconButton(
+                    onClick = onBack,
+                    idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                    contentDescription = "Back",
+                    motionKind = IconMotionKind.ARROW_NUDGE,
+                    forwardArrow = false,
+                    modifier = Modifier.testTag("wrapped_back"),
+                )
                 Text("Habitat Wrapped", style = MaterialTheme.typography.headlineSmall)
             }
             Text(state.recap.periodLabel, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.primary)
@@ -203,9 +208,16 @@ private fun CategoriesStoryCard(recap: WrappedRecap) {
             MetricRow(item.label, "${item.count} proofs")
         }
         Spacer(Modifier.height(12.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             recap.topTags.forEach { tag ->
-                AssistChip(onClick = {}, label = { Text("#${tag.label} (${tag.count})", style = MaterialTheme.typography.labelMedium.tabular()) })
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(
+                        "#${tag.label} (${tag.count})",
+                        style = MaterialTheme.typography.labelMedium.tabular(),
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
     }
@@ -221,7 +233,7 @@ private fun VerdictStoryCard(recap: WrappedRecap, onShare: () -> Unit) {
         Text(recap.summaryLine, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
         Button(onClick = onShare, modifier = Modifier.fillMaxWidth().testTag("wrapped_share_button")) {
-            Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            HabitatMorphIcon(idleIcon = Icons.Outlined.Share, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, iconSize = 18.dp)
             Spacer(Modifier.size(8.dp))
             Text("Share Wrapped Text")
         }

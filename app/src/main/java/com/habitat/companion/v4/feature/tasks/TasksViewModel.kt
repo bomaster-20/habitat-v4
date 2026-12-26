@@ -12,120 +12,110 @@ import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgBackupParser
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportPreview
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-
-enum class TaskFilter(val label: String) {
-    ALL("All"),
-    TODAY("Today"),
-    HIGH_PRIORITY("High Priority"),
-    DONE("Done"),
-}
-
-data class TasksUiState(
-    val settings: AppSettings = AppSettings(),
-    val allTasks: List<TaskItem> = emptyList(),
-    val filteredTasks: List<TaskItem> = emptyList(),
-    val activeFilter: TaskFilter = TaskFilter.ALL,
-    val searchQuery: String = "",
-    val dumpDraft: String = "",
-    val parsedPreview: ParsedTaskDump? = null,
-    val refinedNote: String = "",
-    val refiningWithAi: Boolean = false,
-    val expandedTaskIds: Set<String> = emptySet(),
-    val editingTask: TaskItem? = null,
-    val syncStatus: TasksOrgSyncStatus = TasksOrgSyncStatus.DISABLED,
-    val feedbackMessage: String? = null,
-    val undoCandidate: TaskItem? = null,
-    val celebrationTrigger: Int = 0,
-)
 
 class TasksViewModel(
     private val settingsRepository: SettingsRepository,
     private val taskRepository: TaskRepository,
 ) : ViewModel() {
 
-    private val local = MutableStateFlow(LocalTasksUiState())
+    private val local = MutableStateFlow(LocalTasksState())
+
+    init {
+        refreshTasksOrgProbe()
+    }
 
     val uiState: StateFlow<TasksUiState> = combine(
         settingsRepository.settings,
         taskRepository.tasks,
         local,
     ) { settings, allTasks, ui ->
-        val filtered = filterAndSort(allTasks, ui.activeFilter, ui.searchQuery)
-        val syncStatus = taskRepository.probeTasksOrgStatus(settings.tasksOrgSyncEnabled)
+        val today = LocalDate.now()
+        val zone = ZoneId.systemDefault()
+        val activeTasks = allTasks.filter { it.status != TaskStatus.DONE }
+        val todayCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> !d.isAfter(today) } == true }
+        val upcomingCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> d.isAfter(today) } == true }
+        val lists = listOf("All") + allTasks.map { it.sourceList.ifBlank { "Local" } }.distinct().sorted()
+        val filtered = filterAndSortTasks(allTasks, ui.activeFilter, ui.selectedList, ui.searchQuery, today, zone)
+        val liveDetail = ui.detailTaskId?.let { id -> allTasks.firstOrNull { it.id == id } }
         TasksUiState(
             settings = settings,
             allTasks = allTasks,
             filteredTasks = filtered,
+            todayCount = todayCount,
+            upcomingCount = upcomingCount,
+            availableLists = lists,
+            selectedList = if (ui.selectedList in lists) ui.selectedList else "All",
             activeFilter = ui.activeFilter,
             searchQuery = ui.searchQuery,
+            searchOpen = ui.searchOpen,
             dumpDraft = ui.dumpDraft,
             parsedPreview = ui.parsedPreview,
             refinedNote = ui.refinedNote,
             refiningWithAi = ui.refiningWithAi,
-            expandedTaskIds = ui.expandedTaskIds,
-            editingTask = ui.editingTask,
-            syncStatus = syncStatus,
+            dumpSheetOpen = ui.dumpSheetOpen,
+            importSheetOpen = ui.importSheetOpen,
+            detailTask = liveDetail,
+            syncReport = ui.syncReport,
+            importPreview = ui.importPreview,
+            importing = ui.importing,
             feedbackMessage = ui.feedbackMessage,
             undoCandidate = ui.undoCandidate,
             celebrationTrigger = ui.celebrationTrigger,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = TasksUiState(),
-    )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUiState())
 
-    fun onFilterSelected(filter: TaskFilter) = local.update { it.copy(activeFilter = filter) }
-    fun onSearchQueryChanged(query: String) = local.update { it.copy(searchQuery = query) }
+    fun refreshTasksOrgProbe() {
+        viewModelScope.launch {
+            val enabled = settingsRepository.settings.first().tasksOrgSyncEnabled
+            val report = taskRepository.probeTasksOrgReport(enabled)
+            local.update { it.copy(syncReport = report) }
+        }
+    }
+
+    fun onFilterSelected(f: TaskFilter) = local.update { it.copy(activeFilter = f) }
+    fun onListSelected(listName: String) = local.update { it.copy(selectedList = listName) }
+    fun onSearchQueryChanged(q: String) = local.update { it.copy(searchQuery = q) }
+    fun toggleSearchOpen() = local.update { it.copy(searchOpen = !it.searchOpen, searchQuery = if (it.searchOpen) "" else it.searchQuery) }
+    fun openDumpSheet() = local.update { it.copy(dumpSheetOpen = true) }
+    fun dismissDumpSheet() = local.update { it.copy(dumpSheetOpen = false) }
+    fun openImportSheet() { local.update { it.copy(importSheetOpen = true, importPreview = null) }; refreshTasksOrgProbe() }
+    fun dismissImportSheet() = local.update { it.copy(importSheetOpen = false, importPreview = null) }
+    fun openTaskDetail(task: TaskItem) = local.update { it.copy(detailTaskId = task.id) }
+    fun dismissTaskDetail() = local.update { it.copy(detailTaskId = null) }
     fun clearFeedback() = local.update { it.copy(feedbackMessage = null) }
     fun clearCelebration() = local.update { it.copy(celebrationTrigger = 0) }
-    fun openEditDialog(task: TaskItem) = local.update { it.copy(editingTask = task) }
-    fun dismissEditDialog() = local.update { it.copy(editingTask = null) }
     fun clearUndoCandidate() = local.update { it.copy(undoCandidate = null) }
+    fun reportMessage(msg: String) = local.update { it.copy(feedbackMessage = msg) }
 
     fun onDumpDraftChanged(raw: String) {
         val preview = if (raw.isBlank()) null else LocalTaskDumpParser.parse(raw)
         local.update { it.copy(dumpDraft = raw, parsedPreview = preview, refinedNote = "") }
     }
 
-    fun onVoiceTranscriptReceived(transcript: String) {
-        val merged = if (local.value.dumpDraft.isBlank()) transcript else "${local.value.dumpDraft.trim()}\n$transcript"
-        onDumpDraftChanged(merged)
-    }
-
-    fun reportMessage(message: String) = local.update { it.copy(feedbackMessage = message) }
+    fun onVoiceTranscriptReceived(t: String) = onDumpDraftChanged(if (local.value.dumpDraft.isBlank()) t else "${local.value.dumpDraft.trim()}\n$t")
 
     fun saveDump() {
-        val draft = local.value.parsedPreview ?: run {
-            val raw = local.value.dumpDraft.trim()
-            if (raw.isEmpty()) return
-            LocalTaskDumpParser.parse(raw)
-        }
+        val draft = local.value.parsedPreview ?: local.value.dumpDraft.trim().takeIf { it.isNotEmpty() }?.let(LocalTaskDumpParser::parse) ?: return
         val notes = local.value.refinedNote
         viewModelScope.launch {
             val created = taskRepository.createFromDump(draft, notes)
             local.update {
                 it.copy(
-                    dumpDraft = "",
-                    parsedPreview = null,
-                    refinedNote = "",
-                    expandedTaskIds = if (created.subtasks.isNotEmpty()) it.expandedTaskIds + created.id else it.expandedTaskIds,
-                    feedbackMessage = if (created.isBumFiller) {
-                        "0m • ${created.bumRoast.orEmpty()}"
-                    } else {
-                        "Saved \"${created.title}\"" + if (created.subtasks.isNotEmpty()) " (${created.subtasks.size} steps)." else "."
-                    },
+                    dumpDraft = "", parsedPreview = null, refinedNote = "", dumpSheetOpen = false,
+                    feedbackMessage = if (created.isBumFiller) "0m · ${created.bumRoast.orEmpty()}" else "Added \"${created.title}\"",
                 )
             }
         }
@@ -139,21 +129,17 @@ class TasksViewModel(
             when (val res = taskRepository.refineWithGemini(raw)) {
                 is GeminiTaskRefineResult.Success -> {
                     val s = res.suggestion
-                    val current = local.value.parsedPreview ?: LocalTaskDumpParser.parse(raw)
-                    val merged = current.copy(
-                        title = s.cleanTitle,
-                        category = s.category,
-                        tags = s.tags,
-                        priority = s.priority,
-                        suggestedTier = s.suggestedTier,
-                        subtasks = if (s.subtasks.isNotEmpty()) s.subtasks else current.subtasks,
-                    )
+                    val cur = local.value.parsedPreview ?: LocalTaskDumpParser.parse(raw)
                     local.update {
                         it.copy(
                             refiningWithAi = false,
-                            parsedPreview = merged,
+                            parsedPreview = cur.copy(
+                                title = s.cleanTitle, category = s.category, tags = s.tags,
+                                priority = s.priority, suggestedTier = s.suggestedTier,
+                                subtasks = s.subtasks.ifEmpty { cur.subtasks },
+                            ),
                             refinedNote = s.note,
-                            feedbackMessage = "Gemini refined title, tags & ${merged.subtasks.size} step(s).",
+                            feedbackMessage = "Gemini refined title & tags.",
                         )
                     }
                 }
@@ -164,54 +150,48 @@ class TasksViewModel(
         }
     }
 
-    fun toggleExpanded(taskId: String) = local.update { current ->
-        val next = if (taskId in current.expandedTaskIds) current.expandedTaskIds - taskId else current.expandedTaskIds + taskId
-        current.copy(expandedTaskIds = next)
-    }
-
     fun toggleTaskDone(task: TaskItem) {
-        val nextStatus = if (task.status == TaskStatus.DONE) TaskStatus.TODO else TaskStatus.DONE
+        val next = if (task.status == TaskStatus.DONE) TaskStatus.TODO else TaskStatus.DONE
         viewModelScope.launch {
-            taskRepository.setTaskStatus(task.id, nextStatus)
-            if (nextStatus == TaskStatus.DONE && !task.isBumFiller) {
-                local.update { it.copy(celebrationTrigger = it.celebrationTrigger + 1) }
-            }
+            taskRepository.setTaskStatus(task.id, next)
+            if (next == TaskStatus.DONE && !task.isBumFiller) local.update { it.copy(celebrationTrigger = it.celebrationTrigger + 1) }
         }
     }
 
-    fun toggleSubtask(subtaskId: String, nextDone: Boolean) {
-        viewModelScope.launch {
-            val paid = taskRepository.toggleSubtask(subtaskId, nextDone)
-            if (paid) {
-                local.update { it.copy(feedbackMessage = "Subtask micro-payout banked!") }
-            }
-        }
+    fun setFrog(task: TaskItem) = viewModelScope.launch {
+        taskRepository.setFrog(task.id, !task.isFrog)
+        local.update { it.copy(feedbackMessage = if (!task.isFrog) "Pinned as today's Frog." else "Unpinned Frog.") }
     }
 
-    fun addSubtask(parentTaskId: String, title: String) {
+    fun setAiProofRequired(task: TaskItem, required: Boolean) = viewModelScope.launch {
+        taskRepository.setAiProofRequired(task.id, required)
+        local.update { it.copy(feedbackMessage = if (required) "AI Proof enabled." else "AI Proof turned off.") }
+    }
+
+    fun snoozeToTomorrow(task: TaskItem) = viewModelScope.launch {
+        taskRepository.snoozeToTomorrow(task.id)
+        local.update { it.copy(detailTaskId = null, feedbackMessage = "Moved \"${task.title.take(28)}\" to tomorrow.") }
+    }
+
+    fun updateTaskDetails(id: String, title: String, notes: String, cat: String, prio: TaskPriority) = viewModelScope.launch {
+        taskRepository.updateTask(id, title, notes, cat, prio)
+        local.update { it.copy(feedbackMessage = "Task updated.") }
+    }
+
+    fun addSubtask(parentId: String, title: String) {
         if (title.isBlank()) return
-        viewModelScope.launch {
-            taskRepository.addSubtask(parentTaskId, title)
-            local.update { it.copy(expandedTaskIds = it.expandedTaskIds + parentTaskId) }
-        }
+        viewModelScope.launch { taskRepository.addSubtask(parentId, title) }
     }
 
-    fun deleteSubtask(subtaskId: String) {
-        viewModelScope.launch { taskRepository.deleteSubtask(subtaskId) }
+    fun toggleSubtask(subId: String, nextDone: Boolean) = viewModelScope.launch {
+        if (taskRepository.toggleSubtask(subId, nextDone)) local.update { it.copy(feedbackMessage = "Subtask micro-payout banked!") }
     }
 
-    fun updateTaskDetails(taskId: String, title: String, notes: String, category: String, priority: TaskPriority) {
-        viewModelScope.launch {
-            taskRepository.updateTask(taskId, title, notes, category, priority)
-            local.update { it.copy(editingTask = null, feedbackMessage = "Task updated.") }
-        }
-    }
+    fun deleteSubtask(subId: String) = viewModelScope.launch { taskRepository.deleteSubtask(subId) }
 
-    fun deleteTask(taskId: String) {
-        viewModelScope.launch {
-            val deleted = taskRepository.deleteTask(taskId) ?: return@launch
-            local.update { it.copy(editingTask = null, undoCandidate = deleted, feedbackMessage = "Deleted \"${deleted.title}\".") }
-        }
+    fun deleteTask(taskId: String) = viewModelScope.launch {
+        val deleted = taskRepository.deleteTask(taskId) ?: return@launch
+        local.update { it.copy(detailTaskId = null, undoCandidate = deleted, feedbackMessage = "Deleted \"${deleted.title}\".") }
     }
 
     fun undoDelete() {
@@ -220,61 +200,68 @@ class TasksViewModel(
         viewModelScope.launch { taskRepository.restoreTask(item) }
     }
 
-    fun syncTaskNow(taskId: String) {
-        viewModelScope.launch {
-            val res = taskRepository.syncTaskToTasksOrg(taskId)
-            local.update { it.copy(feedbackMessage = res.message) }
+    fun pullLiveFromTasksOrg() = viewModelScope.launch {
+        local.update { it.copy(importing = true) }
+        val res = taskRepository.pullFromTasksOrg(skipDuplicates = true)
+        local.update {
+            it.copy(
+                importing = false,
+                importSheetOpen = res.isFailure,
+                feedbackMessage = res.fold({ o -> o.message }, { e -> e.message ?: "Tasks.org pull failed." }),
+            )
+        }
+        refreshTasksOrgProbe()
+    }
+
+    fun previewJsonBackup(rawJson: String) {
+        val existing = uiState.value.allTasks
+        val res = TasksOrgBackupParser.parseBackupJson(
+            rawJson = rawJson,
+            existingRemoteIds = existing.mapNotNull { it.tasksOrgRemoteId }.toSet(),
+            existingTitlesLower = existing.map { it.title.trim().lowercase() }.toSet(),
+        )
+        local.update {
+            it.copy(
+                importPreview = res.getOrNull(),
+                feedbackMessage = res.exceptionOrNull()?.let { e -> "Invalid JSON: ${e.message}" },
+            )
         }
     }
 
-    private fun filterAndSort(tasks: List<TaskItem>, filter: TaskFilter, query: String): List<TaskItem> {
-        val q = query.trim().lowercase()
-        val today = LocalDate.now()
-        val zone = ZoneId.systemDefault()
-        return tasks.filter { task ->
-            val matchesFilter = when (filter) {
-                TaskFilter.ALL -> task.status != TaskStatus.DONE
-                TaskFilter.TODAY -> {
-                    val dueDate = task.dueEpochMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-                    task.status != TaskStatus.DONE && (dueDate == null || !dueDate.isAfter(today))
-                }
-                TaskFilter.HIGH_PRIORITY -> task.status != TaskStatus.DONE && task.priority == TaskPriority.HIGH
-                TaskFilter.DONE -> task.status == TaskStatus.DONE
-            }
-            val matchesQuery = q.isEmpty() ||
-                task.title.lowercase().contains(q) ||
-                task.category.lowercase().contains(q) ||
-                task.tags.any { it.lowercase().contains(q) } ||
-                task.subtasks.any { it.title.lowercase().contains(q) }
-            matchesFilter && matchesQuery
-        }.sortedWith(
-            compareByDescending<TaskItem> { it.priority.sortRank }
-                .thenByDescending { it.updatedAtEpochMs },
-        )
+    fun confirmJsonImport(skipDuplicates: Boolean = true) {
+        val preview = local.value.importPreview ?: return
+        viewModelScope.launch {
+            local.update { it.copy(importing = true) }
+            val outcome = taskRepository.importTasksBatch(preview.tasks, skipDuplicates)
+            local.update { it.copy(importing = false, importPreview = null, importSheetOpen = false, feedbackMessage = outcome.message) }
+        }
     }
 
-    private data class LocalTasksUiState(
-        val activeFilter: TaskFilter = TaskFilter.ALL,
+    private data class LocalTasksState(
+        val activeFilter: TaskFilter = TaskFilter.TODAY,
+        val selectedList: String = "All",
         val searchQuery: String = "",
+        val searchOpen: Boolean = false,
         val dumpDraft: String = "",
         val parsedPreview: ParsedTaskDump? = null,
         val refinedNote: String = "",
         val refiningWithAi: Boolean = false,
-        val expandedTaskIds: Set<String> = emptySet(),
-        val editingTask: TaskItem? = null,
+        val dumpSheetOpen: Boolean = false,
+        val importSheetOpen: Boolean = false,
+        val detailTaskId: String? = null,
+        val syncReport: TasksOrgProbeReport? = null,
+        val importPreview: TasksOrgImportPreview? = null,
+        val importing: Boolean = false,
         val feedbackMessage: String? = null,
         val undoCandidate: TaskItem? = null,
         val celebrationTrigger: Int = 0,
     )
 
     companion object {
-        fun factory(
-            settingsRepository: SettingsRepository,
-            taskRepository: TaskRepository,
-        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TasksViewModel(settingsRepository, taskRepository) as T
-        }
+        fun factory(settingsRepository: SettingsRepository, taskRepository: TaskRepository): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = TasksViewModel(settingsRepository, taskRepository) as T
+            }
     }
 }

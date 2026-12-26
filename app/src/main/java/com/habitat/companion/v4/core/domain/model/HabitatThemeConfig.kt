@@ -47,8 +47,10 @@ enum class HabitatFontPairing(val label: String) {
 
 @Serializable
 enum class HabitatNavBarStyle(val label: String) {
+    DETACHED_FLOATING_PILL("Detached pill"),
     FLOATING_PILL("Floating pill"),
     DOCKED("Docked"),
+    SIDE_RAIL("Side rail"),
 }
 
 @Serializable
@@ -58,21 +60,45 @@ enum class CelebrationStyle(val label: String) {
 }
 
 @Serializable
+enum class HarmonyStyle(val label: String) {
+    NEUTRAL("Neutral"),
+    SAGE_V2("Sage V2"),
+    VIBRANT("Vibrant"),
+    EXPRESSIVE("Expressive"),
+    MONOCHROME("Mono"),
+}
+
+@Serializable
+enum class ThemeRotationMode(val label: String) {
+    LOCKED_CUSTOM("Locked"),
+    PER_TAB("Per-tab"),
+    WEEKLY_REROLL("Weekly"),
+    BOSS_LINKED("Boss (soon)"),
+}
+
+@Serializable
 data class HabitatThemeConfig(
-    val baseMode: HabitatBaseMode = HabitatBaseMode.SYSTEM,
+    val baseMode: HabitatBaseMode = HabitatBaseMode.AMOLED_DARK,
     val colorScope: HabitatColorScope = HabitatColorScope.UNIFIED,
-    val presetId: HabitatPresetId = HabitatPresetId.SLATE_TEAL,
+    val presetId: HabitatPresetId = HabitatPresetId.FOREST_SAGE,
     val cornerStyle: HabitatCornerStyle = HabitatCornerStyle.BALANCED,
     val density: HabitatDensity = HabitatDensity.COZY,
     val fontPairing: HabitatFontPairing = HabitatFontPairing.STANDARD,
     val motionScale: Float = 1.0f,
     val simpleMode: Boolean = false,
-    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.FLOATING_PILL,
+    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.DETACHED_FLOATING_PILL,
     val celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
     val hapticsEnabled: Boolean = true,
     val pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
     val iconAnimationsEnabled: Boolean = true,
     val passiveStatusMorphEnabled: Boolean = true,
+    val customSeedHex: String? = null,
+    val harmonyStyle: HarmonyStyle = HarmonyStyle.SAGE_V2,
+    val themeLocked: Boolean = false,
+    val themeRotationMode: ThemeRotationMode = ThemeRotationMode.LOCKED_CUSTOM,
+    val animatedGradientEnabled: Boolean = true,
+    val gradientIntensity: Float = 0.55f,
+    val smartChromeAutoHide: Boolean = true,
 ) {
     companion object {
         val SUPPORTED_MOTION_SCALES: List<Float> = listOf(0f, 0.75f, 1.0f, 1.5f)

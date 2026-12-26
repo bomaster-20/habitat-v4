@@ -3,61 +3,46 @@ package com.habitat.companion.v4.feature.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Gesture
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.ui.graphics.vector.ImageVector
-
-enum class SettingsCategory(val label: String) {
-    ALL("All"),
-    APPEARANCE("Appearance"),
-    INTEGRATIONS("Integrations"),
-    ECONOMY("Economy"),
-    DEVELOPER("Developer"),
-}
 
 enum class SettingsRoute(
     val title: String,
     val subtitle: String,
-    val category: SettingsCategory,
     val icon: ImageVector,
 ) {
     APPEARANCE(
-        title = "Appearance & Motion",
-        subtitle = "Theme mode, color scope, corners, density, fonts & springs",
-        category = SettingsCategory.APPEARANCE,
+        title = "Appearance & Feel",
+        subtitle = "Theme Studio, color wheel, density, fonts & backdrop",
         icon = Icons.Outlined.Palette,
     ),
-    INTEGRATIONS(
-        title = "Integrations & Permissions",
-        subtitle = "Camera, Notifications, Curbox API & Tasks.org bridge",
-        category = SettingsCategory.INTEGRATIONS,
-        icon = Icons.Outlined.Extension,
+    MOTION(
+        title = "Gestures & Motion",
+        subtitle = "Page transitions, icon morphs, nav pill & haptics",
+        icon = Icons.Outlined.Gesture,
     ),
-    GEMINI(
-        title = "Gemini & Proof Economy",
-        subtitle = "BYOK key vault, model ID, payouts & strictness bar",
-        category = SettingsCategory.ECONOMY,
+    LOCKDOWN(
+        title = "Lockdown & Curbox",
+        subtitle = "Option C binding, unlock gatekeeper & permissions",
+        icon = Icons.Outlined.Shield,
+    ),
+    STUDY_AI(
+        title = "Study, Tasks & AI",
+        subtitle = "Gemini BYOK, payouts, daily caps & Tasks.org",
         icon = Icons.Outlined.AutoAwesome,
     ),
-    TASKS(
-        title = "Tasks & Voice Dump",
-        subtitle = "AI refine, Tasks.org sync & subtask micro-payouts",
-        category = SettingsCategory.ECONOMY,
-        icon = Icons.Outlined.CheckBox,
-    ),
-    BACKUP(
-        title = "Backup & Restore",
-        subtitle = "Non-secret JSON export, import & clipboard fallback",
-        category = SettingsCategory.DEVELOPER,
+    BACKUPS(
+        title = "Data & Backups",
+        subtitle = "Non-secret JSON export, import & clipboard editor",
         icon = Icons.Outlined.Backup,
     ),
-    DEVELOPER(
-        title = "Developer & Roadmap",
-        subtitle = "Module registry toggles & upcoming slice roadmap",
-        category = SettingsCategory.DEVELOPER,
-        icon = Icons.Outlined.Code,
+    WIZARD(
+        title = "Setup Wizard & Roadmap",
+        subtitle = "5-step guided check, module toggles & upcoming slices",
+        icon = Icons.Outlined.Explore,
     ),
 }
 
@@ -69,42 +54,34 @@ data class SettingsSearchEntry(
 
 object SettingsSearchIndex {
     val entries: List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry("Base Theme Mode", "system light dark amoled polarity", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Color Scope", "unified per tab accent palette", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Color Preset", "wcag preset palette theme", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Corner Roundness", "sharp balanced pill shape radius", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Density", "compact cozy spacious padding", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Font Pairing", "typography font pairing", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Motion Scale & Simple Mode", "animation speed spring 0x snap", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Navigation Bar Style", "floating pill docked bottom bar", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Celebration Style & Haptics", "mascot burst confetti vibration", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Camera Permission", "camerax live proof anti-cheat", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Notifications Permission", "tamper watch alerts post_notifications", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Curbox Connection", "discover bind dual install package permission", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Register Unlock Condition", "habitat_timebank_v1 gatekeeper warning screen", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Companion Hosting & Auto-DND", "host_companion set_dnd early relock snap-back", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Tasks.org Bridge Status", "org.tasks contentprovider availability", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Gemini BYOK API Key", "secret vault keystore ping test", SettingsRoute.GEMINI),
-        SettingsSearchEntry("Gemini Model ID", "flash lite custom model preset", SettingsRoute.GEMINI),
-        SettingsSearchEntry("Proof Payouts & Economy Mode", "quick deep heavy fail minutes exam normal", SettingsRoute.GEMINI),
-        SettingsSearchEntry("Proof Strictness", "strict balanced lenient verification disable", SettingsRoute.GEMINI),
-        SettingsSearchEntry("Voice AI Refine", "gemini task dump polish", SettingsRoute.TASKS),
-        SettingsSearchEntry("Tasks.org Sync Toggle", "push tasks bridge", SettingsRoute.TASKS),
-        SettingsSearchEntry("Subtask Micro-Payouts", "minutes per subtask friction", SettingsRoute.TASKS),
-        SettingsSearchEntry("Export / Import Settings JSON", "backup restore saf clipboard schema", SettingsRoute.BACKUP),
-        SettingsSearchEntry("Module Registry Toggles", "enable disable modules slice", SettingsRoute.DEVELOPER),
-        SettingsSearchEntry("Upcoming Roadmap", "calendar anki finance health rpg", SettingsRoute.DEVELOPER),
+        SettingsSearchEntry("Theme Studio & Color Wheel", "hex seed wheel harmony reroll lock undo curated amoled", SettingsRoute.APPEARANCE),
+        SettingsSearchEntry("Animated Gradient Backdrop", "drift wash intensity background", SettingsRoute.APPEARANCE),
+        SettingsSearchEntry("Base Mode & Color Scope", "system light dark amoled unified per tab", SettingsRoute.APPEARANCE),
+        SettingsSearchEntry("Corner, Density & Fonts", "sharp balanced pill compact cozy spacious typography", SettingsRoute.APPEARANCE),
+        SettingsSearchEntry("Smart Auto-Hide Chrome", "scroll tuck status strip pill", SettingsRoute.MOTION),
+        SettingsSearchEntry("Page Transitions", "shared axis depth slide fade scale", SettingsRoute.MOTION),
+        SettingsSearchEntry("Navigation Bar Style", "detached floating pill docked side rail", SettingsRoute.MOTION),
+        SettingsSearchEntry("Motion Scale, Simple Mode & Haptics", "0x snap vibration celebration mascot burst", SettingsRoute.MOTION),
+        SettingsSearchEntry("Icon Morph Playground", "morph passive status animations", SettingsRoute.MOTION),
+        SettingsSearchEntry("Curbox Option C Connection", "discover bind dual install permission unlock condition", SettingsRoute.LOCKDOWN),
+        SettingsSearchEntry("Camera & Notification Permissions", "camerax post_notifications tamper watch", SettingsRoute.LOCKDOWN),
+        SettingsSearchEntry("Companion Hosting & Auto-DND", "host_companion set_dnd early relock snap-back", SettingsRoute.LOCKDOWN),
+        SettingsSearchEntry("Gemini BYOK API Key & Model", "secret vault keystore ping flash lite custom model", SettingsRoute.STUDY_AI),
+        SettingsSearchEntry("Proof Payouts & Strictness", "quick deep heavy fail strict lenient economy mode", SettingsRoute.STUDY_AI),
+        SettingsSearchEntry("Daily Earning Caps", "labs lectures tasks anki cap friction", SettingsRoute.STUDY_AI),
+        SettingsSearchEntry("Tasks.org & Voice Dump", "org.tasks sync ai refine subtask micro payout", SettingsRoute.STUDY_AI),
+        SettingsSearchEntry("Export / Import Settings JSON", "backup restore saf clipboard schema", SettingsRoute.BACKUPS),
+        SettingsSearchEntry("Setup Wizard & System Check", "onboarding nodes permissions walkthrough", SettingsRoute.WIZARD),
+        SettingsSearchEntry("Module Registry & Roadmap", "enable disable calendar anki finance health rpg", SettingsRoute.WIZARD),
     )
 
-    fun filter(query: String, category: SettingsCategory): List<SettingsSearchEntry> {
+    fun filter(query: String): List<SettingsSearchEntry> {
         val clean = query.trim().lowercase()
         return entries.filter { entry ->
-            val categoryMatch = category == SettingsCategory.ALL || entry.route.category == category
-            val textMatch = clean.isEmpty() ||
+            clean.isEmpty() ||
                 entry.label.lowercase().contains(clean) ||
                 entry.keywords.contains(clean) ||
                 entry.route.title.lowercase().contains(clean)
-            categoryMatch && textMatch
         }
     }
 }

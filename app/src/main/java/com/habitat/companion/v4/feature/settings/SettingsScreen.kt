@@ -31,6 +31,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier,
     initialSection: String? = null,
+    onOpenSetupWizard: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -89,6 +90,7 @@ fun SettingsScreen(
             initialSection = initialSection,
             onExportFile = { exportLauncher.launch("habitat-v4-settings.json") },
             onImportFile = { importLauncher.launch(arrayOf("application/json", "text/plain")) },
+            onOpenSetupWizard = onOpenSetupWizard,
             modifier = Modifier.habitatSheetBackdropDepth(if (state.backupSheetOpen) 1f else 0f),
         )
 

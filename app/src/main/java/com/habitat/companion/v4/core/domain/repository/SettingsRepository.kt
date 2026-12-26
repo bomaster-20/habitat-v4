@@ -10,8 +10,10 @@ import com.habitat.companion.v4.core.domain.model.HabitatDensity
 import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
+import com.habitat.companion.v4.core.domain.model.HarmonyStyle
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
+import com.habitat.companion.v4.core.domain.model.ThemeRotationMode
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.coroutines.flow.Flow
 
@@ -32,7 +34,15 @@ interface SettingsRepository {
     suspend fun setPageTransitionStyle(style: PageTransitionStyle)
     suspend fun setIconAnimationsEnabled(enabled: Boolean)
     suspend fun setPassiveStatusMorphEnabled(enabled: Boolean)
+    suspend fun setCustomSeedHex(hex: String?)
+    suspend fun setHarmonyStyle(style: HarmonyStyle)
+    suspend fun setThemeLocked(locked: Boolean)
+    suspend fun setThemeRotationMode(mode: ThemeRotationMode)
+    suspend fun setAnimatedGradientEnabled(enabled: Boolean)
+    suspend fun setGradientIntensity(intensity: Float)
+    suspend fun setSmartChromeAutoHide(enabled: Boolean)
     suspend fun setEconomyMode(mode: EconomyMode)
+    suspend fun setOnboardingComplete(complete: Boolean)
     suspend fun setGeminiModelId(modelId: String)
     suspend fun setProofQuickMinutes(minutes: Int)
     suspend fun setProofDeepMinutes(minutes: Int)
@@ -51,5 +61,9 @@ interface SettingsRepository {
     suspend fun setVoiceAiRefineEnabled(enabled: Boolean)
     suspend fun setSubtaskMicroPayoutEnabled(enabled: Boolean)
     suspend fun setSubtaskMicroPayoutMinutes(minutes: Int)
+    suspend fun setCapLabsMinutes(minutes: Int)
+    suspend fun setCapLecturesMinutes(minutes: Int)
+    suspend fun setCapTasksMinutes(minutes: Int)
+    suspend fun setCapAnkiMinutes(minutes: Int)
     suspend fun replaceAll(settings: AppSettings)
 }

@@ -6,29 +6,27 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,28 +44,30 @@ import com.habitat.companion.v4.core.data.media.ProofPhotoStore
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LocalDownscaledImage
+import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.proof.ProofRecord
 import com.habitat.companion.v4.core.domain.proof.ProofStatus
 
+/** Proof Vault screen usable both as 3rd tab (onBack == null) and pushed gallery route. */
 @Composable
 fun ProofGallerySheet(
     viewModel: ProofViewModel,
     onOpenSubmitProof: () -> Unit,
     onOpenWrapped: () -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
     val visibleItems = state.proofs.filter { it.status == state.selectedTab }
+    val rootMod = if (onBack != null) modifier.fillMaxSize().statusBarsPadding() else modifier.fillMaxSize()
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = tokens.screenHorizontalPadding, vertical = 12.dp),
+        modifier = rootMod.padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -76,20 +76,44 @@ fun ProofGallerySheet(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.testTag("proof_gallery_back")) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
-                }
-                Text("Proof Vault", style = MaterialTheme.typography.headlineSmall)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onOpenWrapped, modifier = Modifier.testTag("proof_gallery_open_wrapped")) {
-                    Icon(Icons.Outlined.AutoStories, contentDescription = "Habitat Wrapped")
-                }
-                IconButton(onClick = viewModel::toggleFolderExpanded, modifier = Modifier.testTag("proof_gallery_toggle_folder")) {
-                    Icon(
-                        if (state.folderExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                        contentDescription = "Toggle vault folders",
+                if (onBack != null) {
+                    HabitatIconButton(
+                        onClick = onBack,
+                        idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        motionKind = IconMotionKind.ARROW_NUDGE,
+                        forwardArrow = false,
+                        modifier = Modifier.testTag("proof_gallery_back"),
                     )
+                }
+                Text("Proofs", style = MaterialTheme.typography.headlineMedium)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                HabitatIconButton(
+                    onClick = onOpenWrapped,
+                    idleIcon = Icons.Outlined.AutoStories,
+                    contentDescription = "Habitat Wrapped",
+                    motionKind = IconMotionKind.HINGE_FLIP,
+                    modifier = Modifier.testTag("proof_gallery_open_wrapped"),
+                )
+                HabitatIconButton(
+                    onClick = viewModel::toggleFolderExpanded,
+                    idleIcon = Icons.Outlined.ExpandMore,
+                    activeIcon = Icons.Outlined.ExpandLess,
+                    active = state.folderExpanded,
+                    contentDescription = "Toggle vault folders",
+                    motionKind = IconMotionKind.CHEVRON_TURN,
+                    expanded = state.folderExpanded,
+                    modifier = Modifier.testTag("proof_gallery_toggle_folder"),
+                )
+                Button(
+                    onClick = onOpenSubmitProof,
+                    shape = CircleShape,
+                    modifier = Modifier.testTag("proof_tab_snap_btn"),
+                ) {
+                    HabitatMorphIcon(idleIcon = Icons.Outlined.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, iconSize = 16.dp)
+                    Spacer(Modifier.size(6.dp))
+                    Text("Snap", maxLines = 1)
                 }
             }
         }
@@ -100,19 +124,19 @@ fun ProofGallerySheet(
                     selected = state.selectedTab == ProofStatus.SAVED_PASS,
                     onClick = { viewModel.onSelectTab(ProofStatus.SAVED_PASS) },
                     modifier = Modifier.weight(1f).testTag("proof_tab_saved"),
-                    label = { Text("Saved (${state.savedCount})", style = MaterialTheme.typography.labelMedium.tabular()) },
+                    label = { Text("Saved (${state.savedCount})", style = MaterialTheme.typography.labelMedium.tabular(), maxLines = 1) },
                 )
                 FilterChip(
                     selected = state.selectedTab == ProofStatus.PENDING_RETRY,
                     onClick = { viewModel.onSelectTab(ProofStatus.PENDING_RETRY) },
                     modifier = Modifier.weight(1f).testTag("proof_tab_pending"),
-                    label = { Text("Pending (${state.pendingCount})", style = MaterialTheme.typography.labelMedium.tabular()) },
+                    label = { Text("Pending (${state.pendingCount})", style = MaterialTheme.typography.labelMedium.tabular(), maxLines = 1) },
                 )
                 FilterChip(
                     selected = state.selectedTab == ProofStatus.FAILED,
                     onClick = { viewModel.onSelectTab(ProofStatus.FAILED) },
                     modifier = Modifier.weight(1f).testTag("proof_tab_failed"),
-                    label = { Text("Failed (${state.failedCount})", style = MaterialTheme.typography.labelMedium.tabular()) },
+                    label = { Text("Failed (${state.failedCount})", style = MaterialTheme.typography.labelMedium.tabular(), maxLines = 1) },
                 )
             }
         }
@@ -123,7 +147,7 @@ fun ProofGallerySheet(
                 enabled = !state.retryingAll && !state.submitting,
                 modifier = Modifier.fillMaxWidth().testTag("proof_retry_all_pending"),
             ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                HabitatMorphIcon(idleIcon = Icons.Outlined.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, iconSize = 18.dp)
                 Spacer(Modifier.size(8.dp))
                 Text(if (state.retryingAll) "Retrying..." else "Retry All Pending (${state.pendingCount})")
             }
@@ -140,21 +164,22 @@ fun ProofGallerySheet(
                 title = "No ${state.selectedTab.label.lowercase()} proofs yet",
                 description = "Saved photos stay in filesDir/proofs/ so nothing disappears on cache clears.",
             )
-            Button(
+            OutlinedButton(
                 onClick = onOpenSubmitProof,
+                shape = CircleShape,
                 modifier = Modifier.fillMaxWidth().testTag("proof_empty_submit"),
             ) {
-                Text("Submit Proof")
+                Text("Snap Live Proof")
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 152.dp),
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(bottom = 112.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                items(visibleItems, key = { it.id }) { record ->
+                items(visibleItems, key = { it.id }, contentType = { it.status.name }) { record ->
                     ProofThumbCard(
                         record = record,
                         onOpen = { viewModel.openDetail(record) },

@@ -77,9 +77,9 @@ internal fun ProofCameraView(
     onCaptured: (String) -> Unit,
     onCaptureError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    fullscreen: Boolean = false,
 ) {
     val context = LocalContext.current
-    val tokens = LocalHabitatDesignTokens.current
     var hasPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -101,7 +101,7 @@ internal fun ProofCameraView(
         return
     }
 
-    LiveCameraXPreview(photoStore, antiCheatChallenge, onSwapChallenge, onCaptured, onCaptureError, modifier)
+    LiveCameraXPreview(photoStore, antiCheatChallenge, onSwapChallenge, onCaptured, onCaptureError, modifier, fullscreen)
 }
 
 @Composable
@@ -112,6 +112,7 @@ private fun LiveCameraXPreview(
     onCaptured: (String) -> Unit,
     onCaptureError: (String) -> Unit,
     modifier: Modifier = Modifier,
+    fullscreen: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -162,14 +163,21 @@ private fun LiveCameraXPreview(
         }
     }
 
-    Box(
-        modifier = modifier
+    val boxModifier = if (fullscreen) {
+        modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .testTag("proof_camerax_viewfinder")
+    } else {
+        modifier
             .fillMaxWidth()
             .height(340.dp)
             .clip(RoundedCornerShape(tokens.cardCornerRadius))
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .testTag("proof_camerax_viewfinder"),
-    ) {
+            .testTag("proof_camerax_viewfinder")
+    }
+
+    Box(modifier = boxModifier) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
 
         Surface(
