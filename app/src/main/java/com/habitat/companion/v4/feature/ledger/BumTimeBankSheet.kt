@@ -16,12 +16,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.FrictionGateSheet
 import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
+import com.habitat.companion.v4.core.design.components.HabitatProgressBar
 import com.habitat.companion.v4.core.design.components.LiveCountdownText
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
@@ -50,6 +52,7 @@ import com.habitat.companion.v4.core.domain.timebank.BumTimeCategory
 fun BumTimeBankSheet(
     viewModel: LedgerViewModel,
     onDismiss: () -> Unit,
+    onOpenHistory: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
@@ -71,11 +74,16 @@ fun BumTimeBankSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("Bum Time Bank", style = MaterialTheme.typography.titleLarge)
                     Text("Fri–Sat Egypt weekend piggy bank + daily caps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HabitatIconButton(onClick = onDismiss, idleIcon = Icons.Outlined.Close, contentDescription = "Close", motionKind = IconMotionKind.SPRING_POP)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("bank_history_btn")) {
+                        Text("History", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    HabitatIconButton(onClick = onDismiss, idleIcon = Icons.Outlined.Close, contentDescription = "Close", motionKind = IconMotionKind.SPRING_POP)
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -143,7 +151,7 @@ fun BumTimeBankSheet(
                             Text("+15", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.clip(CircleShape).clickable { capToLoosen = cap.category to (cap.capMinutes + 15) }.padding(horizontal = 8.dp, vertical = 4.dp))
                         }
                     }
-                    LinearProgressIndicator(progress = { cap.progress }, modifier = Modifier.fillMaxWidth().height(6.dp))
+                    HabitatProgressBar(progress = cap.progress, height = 7.dp)
                 }
             }
 

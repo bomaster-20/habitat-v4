@@ -94,6 +94,47 @@
     public static ** valueOf(java.lang.String);
 }
 
+-keepclassmembers class com.habitat.companion.v4.core.domain.settings.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.settings.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.settings.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.settings.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.settings.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.friction.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.friction.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.friction.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.friction.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.friction.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.module.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.module.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.module.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.module.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.module.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.search.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.search.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.search.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.search.** { *; }
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.copy.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.copy.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.copy.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.copy.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.copy.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Preserve source file/line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

@@ -1,28 +1,36 @@
 package com.habitat.companion.v4.core.domain.model
 
+import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
 import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.serialization.Serializable
 
 /**
- * Allow-listed non-secret backup payload (schemaVersion = 1, Slice 0/1/2 compatible).
- * Optional defaulted fields keep older backups importable.
- * Zero API key, token, or credential fields exist here — not even nullable.
+ * Allow-listed non-secret backup payload. Backward-compatible optional fields keep older
+ * backups importable via safeEnumValueOf defaults. Zero API keys or secrets live here.
  */
 @Serializable
 data class BackupPayload(
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
-    val baseMode: String = HabitatBaseMode.SYSTEM.name,
+    val baseMode: String = HabitatBaseMode.AMOLED_DARK.name,
     val colorScope: String = HabitatColorScope.UNIFIED.name,
-    val presetId: String = HabitatPresetId.SLATE_TEAL.name,
+    val presetId: String = HabitatPresetId.FOREST_SAGE.name,
     val cornerStyle: String = HabitatCornerStyle.BALANCED.name,
     val density: String = HabitatDensity.COZY.name,
     val fontPairing: String = HabitatFontPairing.STANDARD.name,
+    val textScale: Float = 1.0f,
+    val letterSpacingDelta: Float = 0f,
+    val boldHeadings: Boolean = false,
+    val highContrastText: Boolean = false,
     val motionScale: Float = 1.0f,
     val simpleMode: Boolean = false,
     val navBarStyle: String = HabitatNavBarStyle.DETACHED_FLOATING_PILL.name,
+    val showLedgerTab: Boolean = false,
+    val gearGesture: String = GearGesture.DOUBLE_TAP_SEARCH.name,
+    val progressStyle: String = HabitatProgressStyle.WAVY_EXPRESSIVE.name,
     val celebrationStyle: String = CelebrationStyle.EXPRESSIVE_MASCOT.name,
     val hapticsEnabled: Boolean = true,
+    val hapticStrength: String = HapticStrength.MEDIUM.name,
     val pageTransitionStyle: String = PageTransitionStyle.SHARED_AXIS_DEPTH.name,
     val iconAnimationsEnabled: Boolean = true,
     val passiveStatusMorphEnabled: Boolean = true,
@@ -31,9 +39,13 @@ data class BackupPayload(
     val themeLocked: Boolean = false,
     val themeRotationMode: String = ThemeRotationMode.LOCKED_CUSTOM.name,
     val animatedGradientEnabled: Boolean = true,
-    val gradientIntensity: Float = 0.55f,
+    val gradientIntensity: Float = 0.65f,
+    val backdropPattern: String = BackdropPattern.RADIAL_ORBS.name,
     val smartChromeAutoHide: Boolean = true,
+    val autoHideStatusCluster: Boolean = true,
+    val autoHideBottomNav: Boolean = true,
     val economyMode: String = EconomyMode.NORMAL.name,
+    val personality: String = HabitatPersonality.PLAYFUL_BUM_TIME.name,
     val weekendDays: List<String> = AppSettings.DEFAULT_WEEKEND_DAYS.map { it.name },
     val onboardingComplete: Boolean = false,
     val geminiModelId: String = AppSettings.DEFAULT_GEMINI_MODEL,
@@ -51,7 +63,13 @@ data class BackupPayload(
     val autoDndOnHardLock: Boolean = false,
     val tamperNotificationsEnabled: Boolean = false,
     val tasksOrgSyncEnabled: Boolean = false,
+    val tasksSelectedProviders: List<String> = emptyList(),
+    val tasksConflictWinner: String = TasksConflictWinner.NEWER_TIMESTAMP.name,
     val voiceAiRefineEnabled: Boolean = true,
+    val speechLanguageMode: String = SpeechLanguageMode.AUTO.name,
+    val speechAutoRestart: Boolean = true,
+    val dialCapMinutes: Int = AppSettings.DEFAULT_DIAL_CAP_MINUTES,
+    val dialTickStepMinutes: Int = AppSettings.DEFAULT_DIAL_TICK_STEP,
     val subtaskMicroPayoutEnabled: Boolean = false,
     val subtaskMicroPayoutMinutes: Int = AppSettings.DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES,
     val capLabsMinutes: Int = AppSettings.DEFAULT_CAP_LABS_MINUTES,
@@ -59,17 +77,20 @@ data class BackupPayload(
     val capTasksMinutes: Int = AppSettings.DEFAULT_CAP_TASKS_MINUTES,
     val capAnkiMinutes: Int = AppSettings.DEFAULT_CAP_ANKI_MINUTES,
     val enabledModules: List<String> = ModuleRegistry.defaultEnabledIds().map { it.name },
+    val vibeSnapshots: List<ThemeVibeSnapshot> = emptyList(),
 ) {
     fun toAppSettings(): AppSettings {
         val parsedWeekend = weekendDays
             .mapNotNull { raw -> HabitatWeekday.entries.firstOrNull { it.name == raw } }
-            .toSet()
-            .ifEmpty { AppSettings.DEFAULT_WEEKEND_DAYS }
+            .toSet().ifEmpty { AppSettings.DEFAULT_WEEKEND_DAYS }
         val parsedModules = enabledModules
-            .mapNotNull { raw -> ModuleId.entries.firstOrNull { it.name == raw } }
-            .toSet()
+            .mapNotNull { raw -> ModuleId.entries.firstOrNull { it.name == raw } }.toSet()
         val safeMotion = HabitatThemeConfig.SUPPORTED_MOTION_SCALES
             .minByOrNull { kotlin.math.abs(it - motionScale) } ?: 1.0f
+        val safeCap = HabitatThemeConfig.SUPPORTED_DIAL_CAPS
+            .minByOrNull { kotlin.math.abs(it - dialCapMinutes) } ?: 90
+        val safeTick = HabitatThemeConfig.SUPPORTED_TICK_STEPS
+            .minByOrNull { kotlin.math.abs(it - dialTickStepMinutes) } ?: 5
         return AppSettings(
             themeConfig = HabitatThemeConfig(
                 baseMode = safeEnumValueOf(baseMode, HabitatBaseMode.AMOLED_DARK),
@@ -78,11 +99,19 @@ data class BackupPayload(
                 cornerStyle = safeEnumValueOf(cornerStyle, HabitatCornerStyle.BALANCED),
                 density = safeEnumValueOf(density, HabitatDensity.COZY),
                 fontPairing = safeEnumValueOf(fontPairing, HabitatFontPairing.STANDARD),
+                textScale = textScale.coerceIn(0.85f, 1.30f),
+                letterSpacingDelta = letterSpacingDelta.coerceIn(-0.04f, 0.12f),
+                boldHeadings = boldHeadings,
+                highContrastText = highContrastText,
                 motionScale = safeMotion,
                 simpleMode = simpleMode,
                 navBarStyle = safeEnumValueOf(navBarStyle, HabitatNavBarStyle.DETACHED_FLOATING_PILL),
+                showLedgerTab = showLedgerTab,
+                gearGesture = safeEnumValueOf(gearGesture, GearGesture.DOUBLE_TAP_SEARCH),
+                progressStyle = safeEnumValueOf(progressStyle, HabitatProgressStyle.WAVY_EXPRESSIVE),
                 celebrationStyle = safeEnumValueOf(celebrationStyle, CelebrationStyle.EXPRESSIVE_MASCOT),
                 hapticsEnabled = hapticsEnabled,
+                hapticStrength = safeEnumValueOf(hapticStrength, HapticStrength.MEDIUM),
                 pageTransitionStyle = PageTransitionStyle.fromStored(pageTransitionStyle),
                 iconAnimationsEnabled = iconAnimationsEnabled,
                 passiveStatusMorphEnabled = passiveStatusMorphEnabled,
@@ -92,9 +121,14 @@ data class BackupPayload(
                 themeRotationMode = safeEnumValueOf(themeRotationMode, ThemeRotationMode.LOCKED_CUSTOM),
                 animatedGradientEnabled = animatedGradientEnabled,
                 gradientIntensity = gradientIntensity.coerceIn(0f, 1f),
+                backdropPattern = safeEnumValueOf(backdropPattern, BackdropPattern.RADIAL_ORBS),
                 smartChromeAutoHide = smartChromeAutoHide,
+                autoHideStatusCluster = autoHideStatusCluster,
+                autoHideBottomNav = autoHideBottomNav,
+                vibeSnapshots = vibeSnapshots.take(HabitatThemeConfig.MAX_VIBE_SNAPSHOTS),
             ),
             economyMode = safeEnumValueOf(economyMode, EconomyMode.NORMAL),
+            personality = safeEnumValueOf(personality, HabitatPersonality.PLAYFUL_BUM_TIME),
             weekendDays = parsedWeekend,
             onboardingComplete = onboardingComplete,
             geminiModelId = geminiModelId.trim().ifBlank { AppSettings.DEFAULT_GEMINI_MODEL },
@@ -105,15 +139,20 @@ data class BackupPayload(
             proofStrictness = safeEnumValueOf(proofStrictness, ProofStrictness.STRICT),
             proofVerificationEnabled = proofVerificationEnabled,
             selectedCurboxPackage = selectedCurboxPackage?.trim()?.takeIf { it.isNotEmpty() },
-            curboxUnlockConditionId = curboxUnlockConditionId.trim()
-                .ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID },
+            curboxUnlockConditionId = curboxUnlockConditionId.trim().ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID },
             earlyRelockSnapFocusEnabled = earlyRelockSnapFocusEnabled,
             earlyRelockFocusGroupId = earlyRelockFocusGroupId?.trim()?.takeIf { it.isNotEmpty() },
             companionHostEnabled = companionHostEnabled,
             autoDndOnHardLock = autoDndOnHardLock,
             tamperNotificationsEnabled = tamperNotificationsEnabled,
             tasksOrgSyncEnabled = tasksOrgSyncEnabled,
+            tasksSelectedProviders = tasksSelectedProviders.toSet(),
+            tasksConflictWinner = safeEnumValueOf(tasksConflictWinner, TasksConflictWinner.NEWER_TIMESTAMP),
             voiceAiRefineEnabled = voiceAiRefineEnabled,
+            speechLanguageMode = safeEnumValueOf(speechLanguageMode, SpeechLanguageMode.AUTO),
+            speechAutoRestart = speechAutoRestart,
+            dialCapMinutes = safeCap,
+            dialTickStepMinutes = safeTick,
             subtaskMicroPayoutEnabled = subtaskMicroPayoutEnabled,
             subtaskMicroPayoutMinutes = subtaskMicroPayoutMinutes.coerceIn(0, 15),
             capLabsMinutes = capLabsMinutes.coerceIn(10, 240),
@@ -125,7 +164,7 @@ data class BackupPayload(
     }
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
 
         fun fromAppSettings(settings: AppSettings): BackupPayload {
             val t = settings.themeConfig
@@ -137,11 +176,19 @@ data class BackupPayload(
                 cornerStyle = t.cornerStyle.name,
                 density = t.density.name,
                 fontPairing = t.fontPairing.name,
+                textScale = t.textScale,
+                letterSpacingDelta = t.letterSpacingDelta,
+                boldHeadings = t.boldHeadings,
+                highContrastText = t.highContrastText,
                 motionScale = t.motionScale,
                 simpleMode = t.simpleMode,
                 navBarStyle = t.navBarStyle.name,
+                showLedgerTab = t.showLedgerTab,
+                gearGesture = t.gearGesture.name,
+                progressStyle = t.progressStyle.name,
                 celebrationStyle = t.celebrationStyle.name,
                 hapticsEnabled = t.hapticsEnabled,
+                hapticStrength = t.hapticStrength.name,
                 pageTransitionStyle = t.pageTransitionStyle.name,
                 iconAnimationsEnabled = t.iconAnimationsEnabled,
                 passiveStatusMorphEnabled = t.passiveStatusMorphEnabled,
@@ -151,8 +198,12 @@ data class BackupPayload(
                 themeRotationMode = t.themeRotationMode.name,
                 animatedGradientEnabled = t.animatedGradientEnabled,
                 gradientIntensity = t.gradientIntensity,
+                backdropPattern = t.backdropPattern.name,
                 smartChromeAutoHide = t.smartChromeAutoHide,
+                autoHideStatusCluster = t.autoHideStatusCluster,
+                autoHideBottomNav = t.autoHideBottomNav,
                 economyMode = settings.economyMode.name,
+                personality = settings.personality.name,
                 weekendDays = settings.weekendDays.map { it.name }.sorted(),
                 onboardingComplete = settings.onboardingComplete,
                 geminiModelId = settings.geminiModelId,
@@ -170,7 +221,13 @@ data class BackupPayload(
                 autoDndOnHardLock = settings.autoDndOnHardLock,
                 tamperNotificationsEnabled = settings.tamperNotificationsEnabled,
                 tasksOrgSyncEnabled = settings.tasksOrgSyncEnabled,
+                tasksSelectedProviders = settings.tasksSelectedProviders.sorted(),
+                tasksConflictWinner = settings.tasksConflictWinner.name,
                 voiceAiRefineEnabled = settings.voiceAiRefineEnabled,
+                speechLanguageMode = settings.speechLanguageMode.name,
+                speechAutoRestart = settings.speechAutoRestart,
+                dialCapMinutes = settings.dialCapMinutes,
+                dialTickStepMinutes = settings.dialTickStepMinutes,
                 subtaskMicroPayoutEnabled = settings.subtaskMicroPayoutEnabled,
                 subtaskMicroPayoutMinutes = settings.subtaskMicroPayoutMinutes,
                 capLabsMinutes = settings.capLabsMinutes,
@@ -178,6 +235,7 @@ data class BackupPayload(
                 capTasksMinutes = settings.capTasksMinutes,
                 capAnkiMinutes = settings.capAnkiMinutes,
                 enabledModules = settings.enabledModules.map { it.name }.sorted(),
+                vibeSnapshots = t.vibeSnapshots.take(HabitatThemeConfig.MAX_VIBE_SNAPSHOTS),
             )
         }
     }

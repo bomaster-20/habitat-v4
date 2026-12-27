@@ -33,7 +33,7 @@ class HabitatSeedPaletteGeneratorTest {
 
     @Test
     fun generatesPalettesForAllHarmoniesAndModesWithLegibleContrast() {
-        assertEquals(12, HabitatSeedPaletteGenerator.curatedThemes.size)
+        assertEquals(24, HabitatSeedPaletteGenerator.curatedThemes.size)
         for (harmony in HarmonyStyle.entries) {
             val dark = HabitatSeedPaletteGenerator.generate("#76B08E", harmony, HabitatBaseMode.DARK, isSystemDark = true)
             val light = HabitatSeedPaletteGenerator.generate("#76B08E", harmony, HabitatBaseMode.LIGHT, isSystemDark = false)

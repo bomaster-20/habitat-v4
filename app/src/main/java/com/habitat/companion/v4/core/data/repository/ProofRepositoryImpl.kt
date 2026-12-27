@@ -20,6 +20,7 @@ import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SecretVault
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
+import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.timebank.TimeBankEntryType
 import com.habitat.companion.v4.integration.ai.GeminiProofClient
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,7 @@ class ProofRepositoryImpl(
     private val secretVault: SecretVault,
     private val settingsRepository: SettingsRepository,
     private val geminiClient: GeminiProofClient,
+    private val clock: HabitatClock,
 ) : ProofRepository {
 
     override val proofs: Flow<List<ProofRecord>> =
@@ -64,7 +66,7 @@ class ProofRepositoryImpl(
             photoStore.persistDownscaledFromUri(Uri.parse(sourceUriString))
         } ?: return@withContext ProofSubmissionResult.Error("Could not save proof photo safely.")
 
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         val draft = ProofRecord(
             id = UUID.randomUUID().toString(),
             taskTitle = cleanTitle,
@@ -125,7 +127,7 @@ class ProofRepositoryImpl(
         antiCheatChallenge: String = "",
     ): ProofSubmissionResult {
         val settings = settingsRepository.settings.first()
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         val bumRoast = BumTaskRoast.roastOrNull(draft.taskTitle)
 
         // Short-circuit obvious filler tasks with 0m without burning an API call.

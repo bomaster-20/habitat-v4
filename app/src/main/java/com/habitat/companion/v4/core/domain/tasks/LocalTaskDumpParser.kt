@@ -38,7 +38,7 @@ object LocalTaskDumpParser {
 
     fun parse(
         rawInput: String,
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): ParsedTaskDump {
         val trimmed = rawInput.trim()

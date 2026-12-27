@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  * Fixes stale selectedTab capture with rememberUpdatedState, animates with
  * HabitatPageTransitions.pagerScrollSpec, and evaluates pageOffset lazily inside graphicsLayer.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun HabitatTabPager(
     selectedTab: HabitatDestination,
@@ -47,7 +48,7 @@ fun HabitatTabPager(
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
-    val tabs = HabitatDestination.pillTabs
+    val tabs = remember(tokens.showLedgerTab) { HabitatDestination.visibleTabs(tokens.showLedgerTab) }
     val safeTab = if (selectedTab in tabs) selectedTab else HabitatDestination.HOME
     val currentTab by rememberUpdatedState(safeTab)
     val pagerState = rememberPagerState(
@@ -55,6 +56,7 @@ fun HabitatTabPager(
         pageCount = { tabs.size },
     )
     var bumTimeBankOpen by remember { mutableStateOf(false) }
+    var historySheetOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(safeTab, tokens.pageTransitionStyle, reduced, tokens.motionScale) {
         val target = tabs.indexOf(safeTab).coerceAtLeast(0)
@@ -122,10 +124,16 @@ fun HabitatTabPager(
             }
             HabitatDestination.TASKS -> {
                 val vm: TasksViewModel = viewModel(
-                    factory = TasksViewModel.factory(container.settingsRepository, container.taskRepository),
+                    factory = TasksViewModel.factory(
+                        container.settingsRepository,
+                        container.taskRepository,
+                        container.clock,
+                        container.singleFlight,
+                    ),
                 )
                 TasksScreen(
                     viewModel = vm,
+                    speechController = container.speechController,
                     onOpenProofsTab = { onSelectTab(HabitatDestination.PROOFS) },
                     onOpenFocusDial = onOpenFocusDial,
                     onOpenProofCamera = { task -> onOpenProofSubmit(task.title, null) },
@@ -159,6 +167,28 @@ fun HabitatTabPager(
         BumTimeBankSheet(
             viewModel = ledgerVm,
             onDismiss = { bumTimeBankOpen = false },
+            onOpenHistory = {
+                bumTimeBankOpen = false
+                if (tokens.showLedgerTab) {
+                    onSelectTab(HabitatDestination.LEDGER)
+                } else {
+                    historySheetOpen = true
+                }
+            },
         )
+    }
+
+    if (historySheetOpen) {
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { historySheetOpen = false },
+            sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            LedgerScreen(
+                viewModel = ledgerVm,
+                onOpenBumTimeBank = { historySheetOpen = false; bumTimeBankOpen = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }

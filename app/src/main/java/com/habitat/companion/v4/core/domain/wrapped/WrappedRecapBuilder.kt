@@ -29,7 +29,7 @@ object WrappedRecapBuilder {
         entries: List<TimeBankEntry>,
         weekendDays: Set<HabitatWeekday>,
         celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): WrappedRecap {
         val today = Instant.ofEpochMilli(nowEpochMs).atZone(zoneId).toLocalDate()

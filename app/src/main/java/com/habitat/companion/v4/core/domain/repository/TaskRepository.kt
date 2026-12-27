@@ -1,6 +1,10 @@
 package com.habitat.companion.v4.core.domain.repository
 
 import com.habitat.companion.v4.core.domain.ai.GeminiTaskRefineResult
+import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
+import com.habitat.companion.v4.core.domain.tasks.DetectedTaskProvider
+import com.habitat.companion.v4.core.domain.tasks.DuplicatePreviewSummary
+import com.habitat.companion.v4.core.domain.tasks.DuplicateResolutionMode
 import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
@@ -14,7 +18,8 @@ import kotlinx.coroutines.flow.Flow
 interface TasksOrgBridge {
     fun probeStatus(syncEnabled: Boolean): TasksOrgSyncStatus
     suspend fun probeReport(syncEnabled: Boolean): TasksOrgProbeReport
-    suspend fun pullTasks(): Result<List<TasksOrgImportedTask>>
+    suspend fun discoverProviders(): List<DetectedTaskProvider>
+    suspend fun pullTasks(selectedAuthorities: Set<String> = emptySet()): Result<List<TasksOrgImportedTask>>
     suspend fun pushTask(task: TaskItem, syncEnabled: Boolean): TasksOrgSyncResult
 }
 
@@ -47,8 +52,19 @@ interface TaskRepository {
     suspend fun deleteTask(taskId: String): TaskItem?
 
     suspend fun syncTaskToTasksOrg(taskId: String): TasksOrgSyncResult
-    suspend fun importTasksBatch(items: List<TasksOrgImportedTask>, skipDuplicates: Boolean = true): TaskImportOutcome
-    suspend fun pullFromTasksOrg(skipDuplicates: Boolean = true): Result<TaskImportOutcome>
+    suspend fun discoverTasksOrgProviders(): List<DetectedTaskProvider>
+    suspend fun previewImportDuplicates(items: List<TasksOrgImportedTask>): DuplicatePreviewSummary
+    suspend fun importTasksBatch(
+        items: List<TasksOrgImportedTask>,
+        skipDuplicates: Boolean = true,
+        resolutionMode: DuplicateResolutionMode = if (skipDuplicates) DuplicateResolutionMode.SKIP else DuplicateResolutionMode.MERGE,
+        conflictWinner: TasksConflictWinner = TasksConflictWinner.NEWER_TIMESTAMP,
+    ): TaskImportOutcome
+    suspend fun pullFromTasksOrg(
+        skipDuplicates: Boolean = true,
+        selectedAuthorities: Set<String> = emptySet(),
+        conflictWinner: TasksConflictWinner = TasksConflictWinner.NEWER_TIMESTAMP,
+    ): Result<TaskImportOutcome>
     suspend fun probeTasksOrgReport(syncEnabled: Boolean): TasksOrgProbeReport
     fun probeTasksOrgStatus(syncEnabled: Boolean): TasksOrgSyncStatus
 

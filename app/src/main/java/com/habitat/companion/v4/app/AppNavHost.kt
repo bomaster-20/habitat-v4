@@ -93,11 +93,11 @@ fun AppNavHost(
             ProofGallerySheet(viewModel = vm, onOpenSubmitProof = { openProofSubmit(null, null) }, onOpenWrapped = { navController.navigate(ROUTE_WRAPPED) }, onBack = { navController.popBackStack() })
         }
         composable(ROUTE_WRAPPED) {
-            val vm: WrappedViewModel = viewModel(factory = WrappedViewModel.factory(container.settingsRepository, container.proofRepository, container.timeBankRepository))
+            val vm: WrappedViewModel = viewModel(factory = WrappedViewModel.factory(container.settingsRepository, container.proofRepository, container.timeBankRepository, container.clock))
             WrappedRecapSheet(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(ROUTE_SETTINGS) {
-            val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container.settingsRepository, container.curboxRepository, container.proofRepository, container.backupManager))
+            val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container.settingsRepository, container.curboxRepository, container.proofRepository, container.backupManager, container.taskRepository, container.singleFlight))
             SettingsScreen(viewModel = vm, onOpenSetupWizard = { navController.navigate(ROUTE_SETUP_WIZARD) })
         }
         composable(ROUTE_SETUP_WIZARD) {

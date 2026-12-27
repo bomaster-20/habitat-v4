@@ -23,12 +23,13 @@ import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.theme.HabitatPalette
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
+import com.habitat.companion.v4.core.domain.model.BackdropPattern
 import com.habitat.companion.v4.core.domain.model.HabitatBaseMode
 
 /**
- * Ambient V3 drifting radial backdrop.
- * Pauses completely on ON_STOP and renders flat under LocalReducedMotion / intensity == 0.
- * Zero per-frame Brush allocation by translating cached gradient radii gently via phase.
+ * Ambient drifting OLED-safe radial/aurora backdrop.
+ * Pauses completely on ON_STOP and renders flat under LocalReducedMotion, FLAT_CLEAN, or intensity == 0.
+ * All screen Scaffolds sit transparently above this layer so ambient gradients show cleanly.
  */
 @Composable
 fun HabitatAnimatedBackdrop(
@@ -49,7 +50,10 @@ fun HabitatAnimatedBackdrop(
     }
 
     val intensity = tokens.gradientIntensity.coerceIn(0f, 1f)
-    val shouldAnimate = tokens.animatedGradientEnabled && intensity > 0.02f && !reduced && isStarted
+    val patternActive = tokens.animatedGradientEnabled &&
+        tokens.backdropPattern != BackdropPattern.FLAT_CLEAN &&
+        intensity > 0.02f
+    val shouldAnimate = patternActive && !reduced && isStarted
     val baseMode = when {
         tokens.isAmoled -> HabitatBaseMode.AMOLED_DARK
         tokens.isDark -> HabitatBaseMode.DARK
@@ -72,36 +76,52 @@ fun HabitatAnimatedBackdrop(
     } else 0.35f
 
     Box(modifier = modifier.fillMaxSize().background(baseBg)) {
-        if (tokens.animatedGradientEnabled && intensity > 0.02f) {
-            val alphaTop = (if (tokens.isAmoled) 0.28f else 0.34f) * intensity
-            val alphaBottom = (if (tokens.isAmoled) 0.18f else 0.22f) * intensity
+        if (patternActive) {
+            val alphaTop = (if (tokens.isAmoled) 0.42f else 0.48f) * intensity
+            val alphaBottom = (if (tokens.isAmoled) 0.28f else 0.34f) * intensity
             val topColor = remember(gradA, alphaTop) { gradA.copy(alpha = alphaTop) }
             val botColor = remember(gradB, alphaBottom) { gradB.copy(alpha = alphaBottom) }
             val transparent = remember(baseBg) { baseBg.copy(alpha = 0f) }
 
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val topCenter = Offset(
-                    x = size.width * (0.22f + 0.56f * driftPhase),
-                    y = size.height * (0.12f + 0.08f * driftPhase),
-                )
-                val botCenter = Offset(
-                    x = size.width * (0.78f - 0.52f * driftPhase),
-                    y = size.height * (0.86f - 0.10f * driftPhase),
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(topColor, transparent),
-                        center = topCenter,
-                        radius = size.maxDimension * 0.62f,
-                    ),
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        colors = listOf(botColor, transparent),
-                        center = botCenter,
-                        radius = size.maxDimension * 0.54f,
-                    ),
-                )
+                when (tokens.backdropPattern) {
+                    BackdropPattern.RADIAL_ORBS -> {
+                        val topCenter = Offset(
+                            x = size.width * (0.20f + 0.58f * driftPhase),
+                            y = size.height * (0.10f + 0.12f * driftPhase),
+                        )
+                        val botCenter = Offset(
+                            x = size.width * (0.82f - 0.54f * driftPhase),
+                            y = size.height * (0.85f - 0.12f * driftPhase),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(topColor, transparent),
+                                center = topCenter,
+                                radius = size.maxDimension * 0.68f,
+                            ),
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(botColor, transparent),
+                                center = botCenter,
+                                radius = size.maxDimension * 0.60f,
+                            ),
+                        )
+                    }
+                    BackdropPattern.AURORA_SWEEP -> {
+                        val startY = size.height * (0.05f + 0.20f * driftPhase)
+                        val endY = size.height * (0.75f - 0.15f * driftPhase)
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colors = listOf(topColor, transparent, botColor),
+                                start = Offset(0f, startY),
+                                end = Offset(size.width, endY),
+                            ),
+                        )
+                    }
+                    BackdropPattern.FLAT_CLEAN -> Unit
+                }
             }
         }
         content()

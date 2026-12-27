@@ -9,12 +9,15 @@ import com.habitat.companion.v4.core.data.db.timebank.TimeBankDao
 import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
 import com.habitat.companion.v4.core.domain.ai.GeminiError
 import com.habitat.companion.v4.core.domain.ai.GeminiTaskRefineResult
-import com.habitat.companion.v4.core.domain.proof.ProofTier
+import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
 import com.habitat.companion.v4.core.domain.repository.SecretVault
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import com.habitat.companion.v4.core.domain.repository.TaskImportOutcome
 import com.habitat.companion.v4.core.domain.repository.TaskRepository
 import com.habitat.companion.v4.core.domain.repository.TasksOrgBridge
+import com.habitat.companion.v4.core.domain.tasks.DetectedTaskProvider
+import com.habitat.companion.v4.core.domain.tasks.DuplicatePreviewSummary
+import com.habitat.companion.v4.core.domain.tasks.DuplicateResolutionMode
 import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.SubtaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
@@ -24,6 +27,7 @@ import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportedTask
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncResult
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
+import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.timebank.TimeBankCapsAndPiggyBank
 import com.habitat.companion.v4.core.domain.timebank.TimeBankEntryType
 import com.habitat.companion.v4.integration.ai.GeminiProofClient
@@ -35,8 +39,8 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Local-first TaskRepository backed by Room v5 ("habitat.db").
- * Uses atomic database transactions for parent+subtask writes, frog pin, imports, and subtask payouts.
+ * Local-first TaskRepository backed by Room v5 ("habitat.db") with injected HabitatClock.
+ * Import/dedupe/conflict logic is delegated to [TaskImportCoordinator].
  */
 class TaskRepositoryImpl(
     private val database: HabitatDatabase,
@@ -47,7 +51,10 @@ class TaskRepositoryImpl(
     private val secretVault: SecretVault,
     private val geminiClient: GeminiProofClient,
     private val tasksOrgBridge: TasksOrgBridge,
+    private val clock: HabitatClock,
 ) : TaskRepository {
+
+    private val importCoordinator = TaskImportCoordinator(database, taskDao, clock)
 
     override val tasks: Flow<List<TaskItem>> = combine(
         taskDao.observeAll(),
@@ -59,7 +66,7 @@ class TaskRepositoryImpl(
 
     override suspend fun createFromDump(dump: ParsedTaskDump, notes: String): TaskItem =
         withContext(Dispatchers.IO) {
-            val now = System.currentTimeMillis()
+            val now = clock.wallNowMs()
             val taskId = UUID.randomUUID().toString()
             val subtasks = dump.subtasks.mapIndexed { idx, rawTitle ->
                 SubtaskItem(UUID.randomUUID().toString(), taskId, rawTitle.trim().take(120), false, idx)
@@ -111,17 +118,17 @@ class TaskRepositoryImpl(
                 notes = notes.trim().take(400),
                 category = category.trim().take(28).ifEmpty { "General" },
                 priority = priority.name,
-                updatedAtEpochMs = System.currentTimeMillis(),
+                updatedAtEpochMs = clock.wallNowMs(),
             ),
         )
     }
 
     override suspend fun setTaskStatus(taskId: String, status: TaskStatus) = withContext(Dispatchers.IO) {
-        taskDao.updateStatus(taskId, status.name, System.currentTimeMillis())
+        taskDao.updateStatus(taskId, status.name, clock.wallNowMs())
     }
 
     override suspend fun setFrog(taskId: String, isFrog: Boolean) = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         database.runInHabitatTransaction {
             if (isFrog) taskDao.clearOtherFrogs(taskId)
             taskDao.setFrog(taskId, isFrog, now)
@@ -129,11 +136,11 @@ class TaskRepositoryImpl(
     }
 
     override suspend fun setAiProofRequired(taskId: String, required: Boolean) = withContext(Dispatchers.IO) {
-        taskDao.setAiProofRequired(taskId, required, System.currentTimeMillis())
+        taskDao.setAiProofRequired(taskId, required, clock.wallNowMs())
     }
 
     override suspend fun snoozeToTomorrow(taskId: String) = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         val tomorrow9am = TimeBankCapsAndPiggyBank.startOfDayEpochMs(now) + 86_400_000L + 9L * 3_600_000L
         taskDao.updateDue(taskId, tomorrow9am, hasDueTime = false, updatedAtEpochMs = now)
     }
@@ -141,7 +148,7 @@ class TaskRepositoryImpl(
     override suspend fun addSubtask(parentTaskId: String, title: String) = withContext(Dispatchers.IO) {
         val clean = title.trim().take(120)
         if (clean.isEmpty()) return@withContext
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         database.runInHabitatTransaction {
             val parent = taskDao.getById(parentTaskId) ?: return@runInHabitatTransaction
             val nextOrder = subtaskDao.maxSortOrder(parentTaskId) + 1
@@ -152,7 +159,7 @@ class TaskRepositoryImpl(
 
     override suspend fun toggleSubtask(subtaskId: String, isDone: Boolean): Boolean = withContext(Dispatchers.IO) {
         val settings = settingsRepository.settings.first()
-        val now = System.currentTimeMillis()
+        val now = clock.wallNowMs()
         var paidMicroMinutes = false
         database.runInHabitatTransaction {
             val sub = subtaskDao.getById(subtaskId) ?: return@runInHabitatTransaction
@@ -196,76 +203,33 @@ class TaskRepositoryImpl(
         val syncEnabled = settingsRepository.settings.first().tasksOrgSyncEnabled
         val result = tasksOrgBridge.pushTask(entity.toDomain(subs), syncEnabled)
         if (result.status == TasksOrgSyncStatus.SYNCED && !result.remoteId.isNullOrBlank()) {
-            taskDao.updateRemoteId(taskId, result.remoteId, System.currentTimeMillis())
+            taskDao.updateRemoteId(taskId, result.remoteId, clock.wallNowMs())
         }
         result
     }
 
+    override suspend fun discoverTasksOrgProviders(): List<DetectedTaskProvider> =
+        tasksOrgBridge.discoverProviders()
+
+    override suspend fun previewImportDuplicates(items: List<TasksOrgImportedTask>): DuplicatePreviewSummary =
+        importCoordinator.previewDuplicates(items)
+
     override suspend fun importTasksBatch(
         items: List<TasksOrgImportedTask>,
         skipDuplicates: Boolean,
-    ): TaskImportOutcome = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        var inserted = 0
-        var updated = 0
-        var skipped = 0
-        database.runInHabitatTransaction {
-            val existing = taskDao.getAllSnapshot()
-            val byRemote = existing.mapNotNull { e -> e.tasksOrgRemoteId?.let { it to e } }.toMap()
-            val byTitle = existing.associateBy { it.title.trim().lowercase() }
-            val toUpsert = mutableListOf<TaskEntity>()
-            for (item in items) {
-                val cleanTitle = item.title.trim().take(160)
-                if (cleanTitle.isEmpty()) { skipped++; continue }
-                val match = byRemote[item.remoteId] ?: byTitle[cleanTitle.lowercase()]
-                if (match != null) {
-                    if (skipDuplicates) { skipped++; continue }
-                    toUpsert += match.copy(
-                        title = cleanTitle,
-                        notes = item.notes.ifBlank { match.notes }.take(400),
-                        priority = item.priority.name,
-                        dueEpochMs = item.dueEpochMs ?: match.dueEpochMs,
-                        hasDueTime = item.hasDueTime,
-                        status = if (item.completed) TaskStatus.DONE.name else match.status,
-                        tasksOrgRemoteId = item.remoteId,
-                        sourceList = item.sourceList.ifBlank { match.sourceList },
-                        tagsCsv = (item.tags + match.tagsCsv.split(',')).map(String::trim).filter(String::isNotEmpty).distinct().joinToString(","),
-                        updatedAtEpochMs = now,
-                    )
-                    updated++
-                } else {
-                    toUpsert += TaskEntity(
-                        id = UUID.randomUUID().toString(),
-                        title = cleanTitle,
-                        notes = item.notes.take(400),
-                        category = item.category.ifBlank { "General" }.take(28),
-                        tagsCsv = item.tags.joinToString(","),
-                        priority = item.priority.name,
-                        dueEpochMs = item.dueEpochMs,
-                        hasDueTime = item.hasDueTime,
-                        recurrenceRule = item.recurrenceRule,
-                        suggestedTier = if (item.priority == TaskPriority.HIGH) ProofTier.DEEP.name else ProofTier.QUICK.name,
-                        isBumFiller = false,
-                        bumRoast = null,
-                        status = if (item.completed) TaskStatus.DONE.name else TaskStatus.TODO.name,
-                        tasksOrgRemoteId = item.remoteId,
-                        linkedProofId = null,
-                        isFrog = false,
-                        aiProofRequired = true,
-                        sourceList = item.sourceList.ifBlank { "Tasks.org" },
-                        createdAtEpochMs = now,
-                        updatedAtEpochMs = now,
-                    )
-                    inserted++
-                }
-            }
-            if (toUpsert.isNotEmpty()) taskDao.upsertAll(toUpsert)
-        }
-        TaskImportOutcome(inserted, updated, skipped, "Imported $inserted, updated $updated, skipped $skipped.")
-    }
+        resolutionMode: DuplicateResolutionMode,
+        conflictWinner: TasksConflictWinner,
+    ): TaskImportOutcome = importCoordinator.importBatch(items, resolutionMode, conflictWinner)
 
-    override suspend fun pullFromTasksOrg(skipDuplicates: Boolean): Result<TaskImportOutcome> =
-        tasksOrgBridge.pullTasks().map { imported -> importTasksBatch(imported, skipDuplicates) }
+    override suspend fun pullFromTasksOrg(
+        skipDuplicates: Boolean,
+        selectedAuthorities: Set<String>,
+        conflictWinner: TasksConflictWinner,
+    ): Result<TaskImportOutcome> =
+        tasksOrgBridge.pullTasks(selectedAuthorities).map { imported ->
+            val mode = if (skipDuplicates) DuplicateResolutionMode.SKIP else DuplicateResolutionMode.MERGE
+            importCoordinator.importBatch(imported, mode, conflictWinner)
+        }
 
     override suspend fun probeTasksOrgReport(syncEnabled: Boolean): TasksOrgProbeReport =
         tasksOrgBridge.probeReport(syncEnabled)

@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,9 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -45,7 +41,6 @@ import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
-import com.habitat.companion.v4.core.domain.model.EconomyMode
 
 @Composable
 internal fun SettingsNavHost(
@@ -61,7 +56,14 @@ internal fun SettingsNavHost(
     var searchQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(initialSection) {
-        if (initialSection == "integrations") activeRouteName = SettingsRoute.LOCKDOWN.name
+        when (initialSection) {
+            "integrations" -> activeRouteName = SettingsRoute.LOCKDOWN.name
+            "appearance" -> activeRouteName = SettingsRoute.APPEARANCE.name
+            "motion" -> activeRouteName = SettingsRoute.MOTION.name
+            "study_ai" -> activeRouteName = SettingsRoute.STUDY_AI.name
+            "backups" -> activeRouteName = SettingsRoute.BACKUPS.name
+            "wizard" -> activeRouteName = SettingsRoute.WIZARD.name
+        }
     }
 
     val activeRoute = activeRouteName?.let { name -> SettingsRoute.entries.firstOrNull { it.name == name } }
@@ -133,7 +135,6 @@ internal fun SettingsNavHost(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsDetailPane(
     route: SettingsRoute,
@@ -174,113 +175,26 @@ private fun SettingsDetailPane(
         }
 
         when (route) {
-            SettingsRoute.APPEARANCE -> {
-                SettingsThemeStudioCard(
-                    config = state.settings.themeConfig,
-                    canUndo = state.canUndoTheme,
-                    onBaseMode = viewModel::setBaseMode,
-                    onColorScope = viewModel::setColorScope,
-                    onSeedHex = viewModel::setCustomSeedHex,
-                    onHarmony = viewModel::setHarmonyStyle,
-                    onReroll = viewModel::rerollTheme,
-                    onToggleLock = viewModel::toggleThemeLocked,
-                    onUndo = viewModel::undoTheme,
-                    onRotationMode = viewModel::setThemeRotationMode,
-                    onAnimatedGradient = viewModel::setAnimatedGradientEnabled,
-                    onGradientIntensity = viewModel::setGradientIntensity,
-                    onSmartChromeAutoHide = viewModel::setSmartChromeAutoHide,
-                )
-                ShapeTypographyCard(state.settings.themeConfig, viewModel::setCornerStyle, viewModel::setDensity, viewModel::setFontPairing)
-            }
-            SettingsRoute.MOTION -> {
-                MotionAndChromeCard(
-                    state.settings.themeConfig,
-                    viewModel::setMotionScale,
-                    viewModel::setSimpleMode,
-                    viewModel::setNavBarStyle,
-                    viewModel::setCelebrationStyle,
-                    viewModel::setHapticsEnabled,
-                    viewModel::triggerCelebrationPreview,
-                )
-                SettingsMotionPlaygroundCard(
-                    config = state.settings.themeConfig,
-                    onSelectPageTransition = viewModel::setPageTransitionStyle,
-                    onToggleIconAnimations = viewModel::setIconAnimationsEnabled,
-                    onTogglePassiveMorph = viewModel::setPassiveStatusMorphEnabled,
+            SettingsRoute.APPEARANCE, SettingsRoute.MOTION -> {
+                com.habitat.companion.v4.feature.settings.studio.ThemeStudioScreen(
+                    state = state,
+                    viewModel = viewModel,
                 )
             }
             SettingsRoute.LOCKDOWN -> SettingsIntegrationsScreen(state, viewModel)
-            SettingsRoute.STUDY_AI -> {
-                HabitatSurfaceCard {
-                    Text("Economy Mode", style = MaterialTheme.typography.titleMedium)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        EconomyMode.entries.forEach { mode ->
-                            FilterChip(
-                                selected = state.settings.economyMode == mode,
-                                onClick = { viewModel.setEconomyMode(mode) },
-                                modifier = Modifier.testTag("setting_economy_${mode.name.lowercase()}"),
-                                label = { Text(mode.label) },
-                            )
-                        }
-                    }
-                    Text(state.settings.economyMode.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                SettingsDailyCapsCard(state.settings, viewModel::requestDailyCap)
-                SettingsGeminiCard(
-                    settings = state.settings,
-                    hasApiKey = state.hasApiKey,
-                    pinging = state.pingInProgress,
-                    pingMessage = state.pingMessage,
-                    pingIsError = state.pingIsError,
-                    onSaveApiKey = viewModel::saveApiKey,
-                    onClearApiKey = viewModel::clearApiKey,
-                    onTestConnection = viewModel::testGeminiConnection,
-                    onSelectModelId = viewModel::setGeminiModelId,
-                    onRequestQuickMinutes = viewModel::requestQuickMinutes,
-                    onRequestDeepMinutes = viewModel::requestDeepMinutes,
-                    onRequestHeavyMinutes = viewModel::requestHeavyMinutes,
-                    onRequestFailMinutes = viewModel::requestFailMinutes,
-                    onRequestStrictness = viewModel::requestProofStrictness,
-                    onRequestVerificationEnabled = viewModel::requestProofVerificationEnabled,
-                )
-                SettingsTasksCard(
-                    state.settings,
-                    viewModel::setTasksOrgSync,
-                    viewModel::setVoiceAiRefine,
-                    viewModel::requestSubtaskPayoutEnabled,
-                    viewModel::requestSubtaskPayoutMinutes,
-                )
-            }
-            SettingsRoute.BACKUPS -> HabitatSurfaceCard(useContainerHigh = true) {
-                Text("Non-Secret JSON Backup", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Export or import allow-listed schema v1 preferences. API keys and vault secrets are excluded by design.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onExportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_export")) { Text("Save JSON File") }
-                    OutlinedButton(onClick = onImportFile, shape = CircleShape, modifier = Modifier.weight(1f).testTag("settings_backup_import")) { Text("Open JSON File") }
-                }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(
-                    onClick = viewModel::openBackupSheet,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth().testTag("setting_open_backup"),
-                ) { Text("Copy / Paste JSON Editor") }
-            }
+            SettingsRoute.STUDY_AI -> SettingsStudyAiRoute(state, viewModel)
+            SettingsRoute.BACKUPS -> SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
             SettingsRoute.WIZARD -> {
                 HabitatSurfaceCard(useContainerHigh = true) {
                     Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Inspect all 5 system nodes (Tasks.org, CameraX, Gemini, Bum Time, Curbox) and run step-by-step checks.",
+                        "Inspect all live and upcoming Habitat nodes and run step-by-step checks.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onOpenSetupWizard, shape = CircleShape, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
-                        Text("Open 5-Step Setup Wizard")
+                        Text("Open Setup Wizard")
                     }
                 }
                 SettingsDeveloperScreen(state.settings, viewModel::setModuleEnabled)

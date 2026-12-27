@@ -13,27 +13,35 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
-import com.habitat.companion.v4.core.design.motion.HabitatWigglyProgressIndicator
+import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
+import com.habitat.companion.v4.core.design.components.HabitatProgressBar
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.IconMotionKind
+import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskProgressCalculator
@@ -42,7 +50,10 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Crisp hairline task row: priority ring, 48dp check glyph, due pill, Frog pin, AI Proof badge, Tasks.org dot, wiggly progress ONLY when subtasks exist. */
+/**
+ * Crisp hairline task row: priority ring, 48dp HabitatMorphIcon check glyph (trigger++),
+ * due pill, Frog pin, AI Proof badge w/ 30s FrictionBadge, Tasks.org dot, and HabitatProgressBar for subtasks.
+ */
 @Composable
 internal fun TaskCard(
     task: TaskItem,
@@ -50,9 +61,10 @@ internal fun TaskCard(
     onToggleTaskDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHabitatHaptics()
     val tokens = LocalHabitatDesignTokens.current
     val isDone = task.status == TaskStatus.DONE
+    var checkTrigger by remember(task.id) { mutableIntStateOf(0) }
     val progress = remember(task.subtasks, task.status) { TaskProgressCalculator.calculate(task.subtasks, task.status) }
     val ringColor = when (task.priority) {
         TaskPriority.HIGH -> MaterialTheme.colorScheme.error
@@ -88,17 +100,23 @@ internal fun TaskCard(
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
                         .clickable {
-                            if (tokens.hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            checkTrigger++
+                            haptics.confirm()
                             onToggleTaskDone()
                         }
                         .testTag("task_done_check_${task.id}"),
                     contentAlignment = Alignment.Center,
                 ) {
-                    HabitatCheckStrokeGlyph(
-                        checked = isDone,
-                        color = MaterialTheme.colorScheme.primary,
-                        uncheckedColor = ringColor,
-                        size = 22.dp,
+                    HabitatMorphIcon(
+                        idleIcon = Icons.Outlined.RadioButtonUnchecked,
+                        activeIcon = Icons.Filled.CheckCircle,
+                        active = isDone,
+                        trigger = checkTrigger,
+                        passiveKey = isDone,
+                        motionKind = IconMotionKind.SPRING_POP,
+                        tint = if (isDone) MaterialTheme.colorScheme.primary else ringColor,
+                        contentDescription = if (isDone) "Mark task active" else "Complete task",
+                        iconSize = 23.dp,
                     )
                 }
 
@@ -135,6 +153,7 @@ internal fun TaskCard(
                         }
                         if (task.aiProofRequired && !task.isBumFiller) {
                             BadgePill("AI Proof", emphasized = false)
+                            HabitatFrictionBadge(ruleId = FrictionRuleRegistry.TASK_AI_PROOF_TOGGLE)
                         }
                         if (task.isBumFiller) {
                             BadgePill("0m Filler", emphasized = false)
@@ -152,8 +171,9 @@ internal fun TaskCard(
 
             if (task.subtasks.isNotEmpty()) {
                 Spacer(Modifier.height(2.dp))
-                HabitatWigglyProgressIndicator(
+                HabitatProgressBar(
                     progress = progress.progressFraction,
+                    height = 6.dp,
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp),
                 )
             }
@@ -172,6 +192,7 @@ private fun BadgePill(label: String, emphasized: Boolean) {
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
             color = if (emphasized) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }

@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.habitat.companion.v4.core.design.components.HabitatProgressBar
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LiveCountdownText
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
@@ -123,6 +124,11 @@ internal fun TodayHeroCard(
                 }
             }
 
+            HabitatProgressBar(
+                progress = (bank.balanceMinutes.toFloat() / 90f).coerceIn(0f, 1f),
+                height = 7.dp,
+            )
+
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.small,
@@ -201,11 +207,11 @@ internal fun TodayHeroCard(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onOpenBumTimeBank, modifier = Modifier.weight(1f).testTag("home_use_bum_time_btn")) {
-                    Text("Use Bum Time", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Use Bum Time", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 OutlinedButton(onClick = onSnapProof, modifier = Modifier.weight(1f).testTag("home_snap_proof_btn")) {
                     HabitatMorphIcon(idleIcon = Icons.Outlined.PhotoCamera, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, iconSize = 16.dp)
-                    Text("  Snap Proof", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("  Snap Proof", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

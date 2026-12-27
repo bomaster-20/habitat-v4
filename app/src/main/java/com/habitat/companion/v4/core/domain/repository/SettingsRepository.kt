@@ -1,5 +1,6 @@
 package com.habitat.companion.v4.core.domain.repository
 
+import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
 import com.habitat.companion.v4.core.domain.model.EconomyMode
@@ -10,9 +11,12 @@ import com.habitat.companion.v4.core.domain.model.HabitatDensity
 import com.habitat.companion.v4.core.domain.model.HabitatFontPairing
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
+import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
 import com.habitat.companion.v4.core.domain.model.HarmonyStyle
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
+import com.habitat.companion.v4.core.domain.model.SpeechLanguageMode
+import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
 import com.habitat.companion.v4.core.domain.model.ThemeRotationMode
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.coroutines.flow.Flow
@@ -20,50 +24,60 @@ import kotlinx.coroutines.flow.Flow
 interface SettingsRepository {
     val settings: Flow<AppSettings>
 
-    suspend fun setBaseMode(mode: HabitatBaseMode)
-    suspend fun setColorScope(scope: HabitatColorScope)
-    suspend fun setPresetId(preset: HabitatPresetId)
-    suspend fun setCornerStyle(style: HabitatCornerStyle)
-    suspend fun setDensity(density: HabitatDensity)
-    suspend fun setFontPairing(pairing: HabitatFontPairing)
-    suspend fun setMotionScale(scale: Float)
-    suspend fun setSimpleMode(enabled: Boolean)
-    suspend fun setNavBarStyle(style: HabitatNavBarStyle)
-    suspend fun setCelebrationStyle(style: CelebrationStyle)
-    suspend fun setHapticsEnabled(enabled: Boolean)
-    suspend fun setPageTransitionStyle(style: PageTransitionStyle)
-    suspend fun setIconAnimationsEnabled(enabled: Boolean)
-    suspend fun setPassiveStatusMorphEnabled(enabled: Boolean)
-    suspend fun setCustomSeedHex(hex: String?)
-    suspend fun setHarmonyStyle(style: HarmonyStyle)
-    suspend fun setThemeLocked(locked: Boolean)
-    suspend fun setThemeRotationMode(mode: ThemeRotationMode)
-    suspend fun setAnimatedGradientEnabled(enabled: Boolean)
-    suspend fun setGradientIntensity(intensity: Float)
-    suspend fun setSmartChromeAutoHide(enabled: Boolean)
-    suspend fun setEconomyMode(mode: EconomyMode)
-    suspend fun setOnboardingComplete(complete: Boolean)
-    suspend fun setGeminiModelId(modelId: String)
-    suspend fun setProofQuickMinutes(minutes: Int)
-    suspend fun setProofDeepMinutes(minutes: Int)
-    suspend fun setProofHeavyMinutes(minutes: Int)
-    suspend fun setProofFailMinutes(minutes: Int)
-    suspend fun setProofStrictness(strictness: ProofStrictness)
-    suspend fun setProofVerificationEnabled(enabled: Boolean)
+    suspend fun updateTheme(transform: (HabitatThemeConfig) -> HabitatThemeConfig)
+    suspend fun updateSettings(transform: (AppSettings) -> AppSettings)
+
+    suspend fun setBaseMode(mode: HabitatBaseMode) = updateTheme { it.copy(baseMode = mode) }
+    suspend fun setColorScope(scope: HabitatColorScope) = updateTheme { it.copy(colorScope = scope) }
+    suspend fun setPresetId(preset: HabitatPresetId) = updateTheme { it.copy(presetId = preset) }
+    suspend fun setCornerStyle(style: HabitatCornerStyle) = updateTheme { it.copy(cornerStyle = style) }
+    suspend fun setDensity(density: HabitatDensity) = updateTheme { it.copy(density = density) }
+    suspend fun setFontPairing(pairing: HabitatFontPairing) = updateTheme { it.copy(fontPairing = pairing) }
+    suspend fun setMotionScale(scale: Float) = updateTheme { it.copy(motionScale = scale) }
+    suspend fun setSimpleMode(enabled: Boolean) = updateTheme { it.copy(simpleMode = enabled) }
+    suspend fun setNavBarStyle(style: HabitatNavBarStyle) = updateTheme { it.copy(navBarStyle = style) }
+    suspend fun setCelebrationStyle(style: CelebrationStyle) = updateTheme { it.copy(celebrationStyle = style) }
+    suspend fun setHapticsEnabled(enabled: Boolean) = updateTheme { it.copy(hapticsEnabled = enabled) }
+    suspend fun setPageTransitionStyle(style: PageTransitionStyle) = updateTheme { it.copy(pageTransitionStyle = style) }
+    suspend fun setIconAnimationsEnabled(enabled: Boolean) = updateTheme { it.copy(iconAnimationsEnabled = enabled) }
+    suspend fun setPassiveStatusMorphEnabled(enabled: Boolean) = updateTheme { it.copy(passiveStatusMorphEnabled = enabled) }
+    suspend fun setCustomSeedHex(hex: String?) = updateTheme { it.copy(customSeedHex = hex?.trim()?.takeIf(String::isNotEmpty)) }
+    suspend fun setHarmonyStyle(style: HarmonyStyle) = updateTheme { it.copy(harmonyStyle = style) }
+    suspend fun setThemeLocked(locked: Boolean) = updateTheme { it.copy(themeLocked = locked) }
+    suspend fun setThemeRotationMode(mode: ThemeRotationMode) = updateTheme { it.copy(themeRotationMode = mode) }
+    suspend fun setAnimatedGradientEnabled(enabled: Boolean) = updateTheme { it.copy(animatedGradientEnabled = enabled) }
+    suspend fun setGradientIntensity(intensity: Float) = updateTheme { it.copy(gradientIntensity = intensity.coerceIn(0f, 1f)) }
+    suspend fun setSmartChromeAutoHide(enabled: Boolean) = updateTheme { it.copy(smartChromeAutoHide = enabled) }
+    suspend fun setEconomyMode(mode: EconomyMode) = updateSettings { it.copy(economyMode = mode) }
+    suspend fun setPersonality(personality: HabitatPersonality) = updateSettings { it.copy(personality = personality) }
+    suspend fun setOnboardingComplete(complete: Boolean) = updateSettings { it.copy(onboardingComplete = complete) }
+    suspend fun setGeminiModelId(modelId: String) = updateSettings { it.copy(geminiModelId = modelId) }
+    suspend fun setProofQuickMinutes(minutes: Int) = updateSettings { it.copy(proofQuickMinutes = minutes.coerceIn(0, 180)) }
+    suspend fun setProofDeepMinutes(minutes: Int) = updateSettings { it.copy(proofDeepMinutes = minutes.coerceIn(0, 240)) }
+    suspend fun setProofHeavyMinutes(minutes: Int) = updateSettings { it.copy(proofHeavyMinutes = minutes.coerceIn(0, 360)) }
+    suspend fun setProofFailMinutes(minutes: Int) = updateSettings { it.copy(proofFailMinutes = minutes.coerceIn(0, 60)) }
+    suspend fun setProofStrictness(strictness: ProofStrictness) = updateSettings { it.copy(proofStrictness = strictness) }
+    suspend fun setProofVerificationEnabled(enabled: Boolean) = updateSettings { it.copy(proofVerificationEnabled = enabled) }
     suspend fun setModuleEnabled(moduleId: ModuleId, enabled: Boolean)
-    suspend fun setSelectedCurboxPackage(packageName: String?)
-    suspend fun setEarlyRelockSnapFocusEnabled(enabled: Boolean)
-    suspend fun setEarlyRelockFocusGroupId(groupId: String?)
-    suspend fun setCompanionHostEnabled(enabled: Boolean)
-    suspend fun setAutoDndOnHardLock(enabled: Boolean)
-    suspend fun setTamperNotificationsEnabled(enabled: Boolean)
-    suspend fun setTasksOrgSyncEnabled(enabled: Boolean)
-    suspend fun setVoiceAiRefineEnabled(enabled: Boolean)
-    suspend fun setSubtaskMicroPayoutEnabled(enabled: Boolean)
-    suspend fun setSubtaskMicroPayoutMinutes(minutes: Int)
-    suspend fun setCapLabsMinutes(minutes: Int)
-    suspend fun setCapLecturesMinutes(minutes: Int)
-    suspend fun setCapTasksMinutes(minutes: Int)
-    suspend fun setCapAnkiMinutes(minutes: Int)
+    suspend fun setSelectedCurboxPackage(packageName: String?) = updateSettings { it.copy(selectedCurboxPackage = packageName) }
+    suspend fun setEarlyRelockSnapFocusEnabled(enabled: Boolean) = updateSettings { it.copy(earlyRelockSnapFocusEnabled = enabled) }
+    suspend fun setEarlyRelockFocusGroupId(groupId: String?) = updateSettings { it.copy(earlyRelockFocusGroupId = groupId) }
+    suspend fun setCompanionHostEnabled(enabled: Boolean) = updateSettings { it.copy(companionHostEnabled = enabled) }
+    suspend fun setAutoDndOnHardLock(enabled: Boolean) = updateSettings { it.copy(autoDndOnHardLock = enabled) }
+    suspend fun setTamperNotificationsEnabled(enabled: Boolean) = updateSettings { it.copy(tamperNotificationsEnabled = enabled) }
+    suspend fun setTasksOrgSyncEnabled(enabled: Boolean) = updateSettings { it.copy(tasksOrgSyncEnabled = enabled) }
+    suspend fun setTasksSelectedProviders(providers: Set<String>) = updateSettings { it.copy(tasksSelectedProviders = providers) }
+    suspend fun setTasksConflictWinner(winner: TasksConflictWinner) = updateSettings { it.copy(tasksConflictWinner = winner) }
+    suspend fun setVoiceAiRefineEnabled(enabled: Boolean) = updateSettings { it.copy(voiceAiRefineEnabled = enabled) }
+    suspend fun setSpeechLanguageMode(mode: SpeechLanguageMode) = updateSettings { it.copy(speechLanguageMode = mode) }
+    suspend fun setSpeechAutoRestart(enabled: Boolean) = updateSettings { it.copy(speechAutoRestart = enabled) }
+    suspend fun setDialCapMinutes(minutes: Int) = updateSettings { it.copy(dialCapMinutes = minutes.coerceIn(60, 120)) }
+    suspend fun setDialTickStepMinutes(step: Int) = updateSettings { it.copy(dialTickStepMinutes = step.coerceIn(1, 15)) }
+    suspend fun setSubtaskMicroPayoutEnabled(enabled: Boolean) = updateSettings { it.copy(subtaskMicroPayoutEnabled = enabled) }
+    suspend fun setSubtaskMicroPayoutMinutes(minutes: Int) = updateSettings { it.copy(subtaskMicroPayoutMinutes = minutes.coerceIn(0, 15)) }
+    suspend fun setCapLabsMinutes(minutes: Int) = updateSettings { it.copy(capLabsMinutes = minutes.coerceIn(10, 240)) }
+    suspend fun setCapLecturesMinutes(minutes: Int) = updateSettings { it.copy(capLecturesMinutes = minutes.coerceIn(10, 240)) }
+    suspend fun setCapTasksMinutes(minutes: Int) = updateSettings { it.copy(capTasksMinutes = minutes.coerceIn(10, 240)) }
+    suspend fun setCapAnkiMinutes(minutes: Int) = updateSettings { it.copy(capAnkiMinutes = minutes.coerceIn(10, 240)) }
     suspend fun replaceAll(settings: AppSettings)
 }

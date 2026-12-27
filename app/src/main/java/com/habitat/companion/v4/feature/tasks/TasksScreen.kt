@@ -1,6 +1,5 @@
 package com.habitat.companion.v4.feature.tasks
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +16,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -32,30 +30,33 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
+import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
-import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.copy.PersonalityCopy
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
+import com.habitat.companion.v4.integration.speech.HabitatSpeechController
 
 @Composable
 fun TasksScreen(
     viewModel: TasksViewModel,
+    speechController: HabitatSpeechController,
     onOpenProofsTab: () -> Unit,
     onOpenFocusDial: () -> Unit,
     onOpenProofCamera: (TaskItem) -> Unit,
@@ -63,7 +64,9 @@ fun TasksScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
+    val copy = remember(state.settings.personality) { PersonalityCopy.forTone(state.settings.personality) }
     val snackbarHostState = remember { SnackbarHostState() }
+    var voiceYapOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.feedbackMessage, state.undoCandidate) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
@@ -81,20 +84,24 @@ fun TasksScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Tasks", style = MaterialTheme.typography.headlineMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Tasks", style = MaterialTheme.typography.headlineMedium)
+                    HabitatInlineStatusCluster(showBankPill = false)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    HabitatIconButton(
+                        onClick = { voiceYapOpen = true },
+                        idleIcon = Icons.Outlined.Mic,
+                        contentDescription = "Voice Yap Window",
+                        motionKind = IconMotionKind.SPRING_POP,
+                        modifier = Modifier.testTag("tasks_yap_btn"),
+                    )
                     HabitatIconButton(
                         onClick = viewModel::openImportSheet,
                         idleIcon = Icons.Outlined.CloudDownload,
                         contentDescription = "Import from Tasks.org",
                         motionKind = IconMotionKind.SPRING_POP,
                         modifier = Modifier.testTag("tasks_import_btn"),
-                    )
-                    HabitatIconButton(
-                        onClick = onOpenProofsTab,
-                        idleIcon = Icons.Outlined.PhotoLibrary,
-                        contentDescription = "Open Proof Vault",
-                        motionKind = IconMotionKind.SPRING_POP,
                     )
                     HabitatIconButton(
                         onClick = viewModel::toggleSearchOpen,
@@ -109,7 +116,7 @@ fun TasksScreen(
                 OutlinedTextField(
                     value = state.searchQuery,
                     onValueChange = viewModel::onSearchQueryChanged,
-                    placeholder = { Text("Search tasks, categories, tags...") },
+                    placeholder = { Text("Search tasks, categories, #tags...") },
                     singleLine = true,
                     trailingIcon = {
                         HabitatIconButton(onClick = viewModel::toggleSearchOpen, idleIcon = Icons.Outlined.Close, contentDescription = "Close search", motionKind = IconMotionKind.SPRING_POP)
@@ -129,7 +136,7 @@ fun TasksScreen(
                         TaskFilter.ANYTIME -> "Anytime"
                         TaskFilter.DONE -> "Done"
                     }
-                    FilterPill(label, state.activeFilter == f, { viewModel.onFilterSelected(f) }, "tasks_tab_${f.name.lowercase()}")
+                    TaskFilterPill(label, state.activeFilter == f, { viewModel.onFilterSelected(f) }, "tasks_tab_${f.name.lowercase()}")
                 }
             }
 
@@ -140,7 +147,7 @@ fun TasksScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     state.availableLists.forEach { listName ->
-                        FilterPill(listName, state.selectedList == listName, { viewModel.onListSelected(listName) }, "tasks_list_$listName")
+                        TaskFilterPill(listName, state.selectedList == listName, { viewModel.onListSelected(listName) }, "tasks_list_$listName")
                     }
                 }
             }
@@ -155,16 +162,18 @@ fun TasksScreen(
                         HabitatEmptyStateCard(
                             icon = Icons.Outlined.CheckCircle,
                             badge = "TASKS • ${state.activeFilter.name}",
-                            title = if (state.activeFilter == TaskFilter.DONE) "No completed tasks" else "Clear list",
-                            description = "Tap + to quick-dump a task or use Import to pull from Tasks.org.",
+                            title = if (state.activeFilter == TaskFilter.DONE) "No completed tasks" else copy.emptyTasksHeadline,
+                            description = copy.emptyTasksBody,
                         )
                     }
                 } else {
                     items(state.filteredTasks, key = { it.id }, contentType = { if (it.isFrog) "frog" else "task" }) { task ->
-                        TaskCard(
+                        SwipeableTaskRow(
                             task = task,
                             onOpenDetail = { viewModel.openTaskDetail(task) },
                             onToggleTaskDone = { viewModel.toggleTaskDone(task) },
+                            onSnoozeTomorrow = { viewModel.snoozeToTomorrow(task) },
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -197,11 +206,24 @@ fun TasksScreen(
             refiningWithAi = state.refiningWithAi,
             aiEnabled = state.settings.voiceAiRefineEnabled,
             onDraftChange = viewModel::onDumpDraftChanged,
-            onVoiceTranscript = viewModel::onVoiceTranscriptReceived,
-            onVoiceError = viewModel::reportMessage,
+            onOpenVoiceYap = { voiceYapOpen = true },
             onRefineWithAi = viewModel::refineDumpWithGemini,
             onSave = viewModel::saveDump,
             onDismiss = viewModel::dismissDumpSheet,
+        )
+    }
+
+    if (voiceYapOpen) {
+        VoiceYapSheet(
+            controller = speechController,
+            initialLanguage = state.settings.speechLanguageMode,
+            initialAutoRestart = state.settings.speechAutoRestart,
+            hintText = copy.yapHint,
+            onApplyTranscript = { spoken ->
+                viewModel.onVoiceTranscriptReceived(spoken)
+                if (!state.dumpSheetOpen) viewModel.openDumpSheet()
+            },
+            onDismiss = { voiceYapOpen = false },
         )
     }
 
@@ -233,25 +255,6 @@ fun TasksScreen(
             onToggleSubtask = viewModel::toggleSubtask,
             onDeleteSubtask = viewModel::deleteSubtask,
             onDelete = { viewModel.deleteTask(t.id) },
-        )
-    }
-}
-
-@Composable
-private fun FilterPill(label: String, selected: Boolean, onClick: () -> Unit, tag: String) {
-    val tokens = LocalHabitatDesignTokens.current
-    Surface(
-        modifier = Modifier.clip(CircleShape).clickable(onClick = onClick).testTag(tag),
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(tokens.hairlineWidth, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.tabular(),
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
         )
     }
 }

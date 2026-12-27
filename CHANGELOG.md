@@ -1,8 +1,29 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.1-dev` (Slices `0` – `3.7`)  
+**Build Line:** `v0.1.2-dev` (Slices `0` – `3.8`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 3.8 — Unified Theme Studio, Friction & Registry Spine, Voice Yap, Floating Camera & Global Search
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Pure-Kotlin Spine (`HabitatClock`, `SingleFlightAction`, `SettingSpecRegistry`, `FrictionRuleRegistry`, `HabitatModuleManifest`, `PersonalityCopy`) | `[x]` | `[x]` | `[ ]` |
+| Gradle `:app:habitatCheck` + `compose_compiler_config.conf` | `[x]` | `[x]` | `[ ]` |
+| Inline Header Status Cluster (`HabitatInlineStatusCluster`, 0dp extra height) | `[x]` | `[x]` | `[ ]` |
+| 3-Tab Default Floating Pill (`Home | Tasks | Proofs`) + Gear Double-Tap/Long-Press Search Morph | `[x]` | `[x]` | `[ ]` |
+| Global Search (`HabitatSearchEngine` + `All / Guarded (30s) / Free` chips) | `[x]` | `[x]` | `[ ]` |
+| Unified Theme Studio (`feature/settings/studio/*`, 24 Vibes, 8 Fonts + SAF TTF, 6 Progress Styles, 8 Celebrations, Snapshots/Vibe Code) | `[x]` | `[x]` | `[ ]` |
+| Monotonic 30s Friction Gate (`FrictionGateController` + `FrictionCountdownSheet`) | `[x]` | `[x]` | `[ ]` |
+| Focus Dial (`5..90m` default, configurable cap/ticks, `HabitatHaptics.tick()`, wavy Earn preview) | `[x]` | `[x]` | `[ ]` |
+| Custom In-App `VoiceYapSheet` (`SpeechRecognizer` loop, `RECORD_AUDIO`, RMS bar, EN/AR/Auto) | `[x]` | `[x]` | `[ ]` |
+| Floating CameraX Proof Window (Expand/Shrink + drag-up Vault handle) | `[x]` | `[x]` | `[ ]` |
+| Tasks `SwipeToDismissBox`, `HabitatMorphIcon` check, `HabitatFrictionBadge`, Dual-Provider Probe & Conflict Winner | `[x]` | `[x]` | `[ ]` |
+
+### Removed
+- Deleted superseded files in place: `core/design/components/HabitatSmartStatusStrip.kt`, `feature/settings/SettingsThemeStudioCard.kt`, `feature/settings/SettingsMotionPlaygroundCard.kt`.
 
 ---
 

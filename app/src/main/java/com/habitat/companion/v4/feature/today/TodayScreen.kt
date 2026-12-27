@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
@@ -81,18 +82,23 @@ fun TodayScreen(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    Surface(
-                        modifier = Modifier.clip(CircleShape).clickable(onClick = viewModel::onBadgeTapped).testTag("home_mode_badge"),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Text(
-                            text = state.settings.economyMode.name.replace('_', ' ').take(10),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        HabitatInlineStatusCluster(showBankPill = false)
+                        Surface(
+                            modifier = Modifier.clip(CircleShape).clickable(onClick = viewModel::onBadgeTapped).testTag("home_mode_badge"),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                text = state.settings.economyMode.name.replace('_', ' ').take(10),
+                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            )
+                        }
                     }
                 }
             }

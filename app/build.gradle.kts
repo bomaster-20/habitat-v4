@@ -106,6 +106,100 @@ ksp {
     arg("room.generateKotlin", "true")
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose_compiler_config.conf"))
+}
+
+tasks.register("habitatCheck") {
+    group = "verification"
+    description = "Enforces Habitat V4 architecture, line-cap, theme, motion, clock, permission, and hygiene laws."
+    doLast {
+        val srcRoot = file("src/main/java/com/habitat/companion/v4")
+        val manifestFile = file("src/main/AndroidManifest.xml")
+        val violations = mutableListOf<String>()
+        val rawColorRegex = Regex("""\bColor\s*\(\s*0x|\bColor\.(Black|White)\b""")
+        val motionAllocRegex = Regex("""\b(tween|spring|Spring\.)\b""")
+        val rawClockRegex = Regex("""\b(System\.currentTimeMillis|LocalDate\.now)\s*\(""")
+        val parallelFileRegex = Regex("""(V2|New|Legacy|Overhaul)\.kt$""")
+        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku)\b|projection\s*=\s*null""")
+        val androidImportRegex = Regex("""^import\s+android\.""")
+        val featureImportRegex = Regex("""^import\s+com\.habitat\.companion\.v4\.feature\.([a-zA-Z0-9_]+)\.""")
+
+        srcRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
+            val rel = f.relativeTo(srcRoot).invariantSeparatorsPath
+            val lines = f.readLines()
+            val maxLines = if (rel == "app/AppNavHost.kt") 120 else 300
+            if (lines.size > maxLines) {
+                violations += "LINE_CAP: $rel has ${lines.size} lines (max $maxLines)"
+            }
+            if (parallelFileRegex.containsMatchIn(f.name)) {
+                violations += "PARALLEL_FILE: $rel matches banned suffix"
+            }
+            val inPalette = rel == "core/design/theme/HabitatPalette.kt"
+            val inMotion = rel.startsWith("core/design/motion/")
+            val inDomain = rel.startsWith("core/domain/")
+            val inData = rel.startsWith("core/data/")
+            val isSystemClock = rel == "core/data/time/SystemHabitatClock.kt"
+            val currentFeature = if (rel.startsWith("feature/")) rel.split("/").getOrNull(1) else null
+
+            lines.forEachIndexed { idx, line ->
+                val trimmed = line.trim()
+                val isComment = trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")
+                if (!isComment) {
+                    if (!inPalette && rawColorRegex.containsMatchIn(line)) {
+                        violations += "RAW_COLOR: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (!inMotion && motionAllocRegex.containsMatchIn(line)) {
+                        violations += "MOTION_SPEC_LEAK: $rel:${idx + 1}: $trimmed"
+                    }
+                    if ((inDomain || inData) && !isSystemClock && rawClockRegex.containsMatchIn(line)) {
+                        violations += "RAW_CLOCK: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (bannedApiRegex.containsMatchIn(line)) {
+                        violations += "BANNED_API: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (inDomain && androidImportRegex.containsMatchIn(trimmed)) {
+                        violations += "DOMAIN_ANDROID_IMPORT: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (currentFeature != null) {
+                        val m = featureImportRegex.find(trimmed)
+                        if (m != null && m.groupValues[1] != currentFeature) {
+                            violations += "CROSS_FEATURE_IMPORT: $rel:${idx + 1}: imports feature.${m.groupValues[1]}"
+                        }
+                    }
+                }
+            }
+        }
+
+        if (manifestFile.exists()) {
+            val manifestText = manifestFile.readText()
+            val bannedPerms = listOf(
+                "READ_MEDIA_IMAGES",
+                "READ_MEDIA_VIDEO",
+                "READ_EXTERNAL_STORAGE",
+                "WRITE_EXTERNAL_STORAGE",
+                "QUERY_ALL_PACKAGES",
+            )
+            bannedPerms.forEach { perm ->
+                if (manifestText.contains(perm)) {
+                    violations += "BANNED_PERMISSION: AndroidManifest.xml declares $perm"
+                }
+            }
+            if (!manifestText.contains("android.permission.RECORD_AUDIO")) {
+                violations += "MISSING_PERMISSION: AndroidManifest.xml must declare RECORD_AUDIO"
+            }
+        }
+
+        if (violations.isNotEmpty()) {
+            throw GradleException(
+                "habitatCheck failed with ${violations.size} violation(s):\n" +
+                    violations.take(60).joinToString("\n")
+            )
+        }
+        println("habitatCheck PASSED: 0 violations across ${srcRoot.walkTopDown().count { it.isFile && it.extension == "kt" }} Kotlin files.")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

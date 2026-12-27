@@ -36,10 +36,10 @@ class SettingsBackupCodec {
                 ?: return Result.failure(IllegalArgumentException("Backup must be a JSON object."))
             val version = obj["schemaVersion"]?.jsonPrimitive?.intOrNull
                 ?: return Result.failure(IllegalArgumentException("Missing or invalid schemaVersion."))
-            if (version != BackupPayload.CURRENT_SCHEMA_VERSION) {
+            if (version !in 1..BackupPayload.CURRENT_SCHEMA_VERSION) {
                 return Result.failure(
                     IllegalArgumentException(
-                        "Unsupported schemaVersion $version (expected ${BackupPayload.CURRENT_SCHEMA_VERSION}).",
+                        "Unsupported schemaVersion $version (supported 1..${BackupPayload.CURRENT_SCHEMA_VERSION}).",
                     ),
                 )
             }

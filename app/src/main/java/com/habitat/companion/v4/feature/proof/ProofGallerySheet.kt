@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.data.media.ProofPhotoStore
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
+import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LocalDownscaledImage
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
@@ -75,7 +76,7 @@ fun ProofGallerySheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onBack != null) {
                     HabitatIconButton(
                         onClick = onBack,
@@ -87,6 +88,7 @@ fun ProofGallerySheet(
                     )
                 }
                 Text("Proofs", style = MaterialTheme.typography.headlineMedium)
+                HabitatInlineStatusCluster(showBankPill = false)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 HabitatIconButton(

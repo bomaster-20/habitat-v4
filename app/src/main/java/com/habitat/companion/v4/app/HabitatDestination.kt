@@ -82,7 +82,11 @@ enum class HabitatDestination(
     )
 
     companion object {
-        val pillTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS, LEDGER)
+        val pillTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS)
+        val allTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS, LEDGER)
+
+        fun visibleTabs(showLedgerTab: Boolean): List<HabitatDestination> =
+            if (showLedgerTab) allTabs else pillTabs
 
         fun fromRoute(route: String?): HabitatDestination =
             entries.firstOrNull { it.route == route } ?: HOME

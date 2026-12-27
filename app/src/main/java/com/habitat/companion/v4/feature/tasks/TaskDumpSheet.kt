@@ -1,10 +1,5 @@
 package com.habitat.companion.v4.feature.tasks
 
-import android.app.Activity
-import android.content.Intent
-import android.speech.RecognizerIntent
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,13 +10,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -34,7 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.components.HabitatIndeterminateBar
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
@@ -47,20 +42,11 @@ internal fun TaskDumpSheet(
     refiningWithAi: Boolean,
     aiEnabled: Boolean,
     onDraftChange: (String) -> Unit,
-    onVoiceTranscript: (String) -> Unit,
-    onVoiceError: (String) -> Unit,
+    onOpenVoiceYap: () -> Unit,
     onRefineWithAi: () -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sttLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        if (result.resultCode == Activity.RESULT_OK) {
-            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-            val best = matches?.firstOrNull()?.trim()
-            if (!best.isNullOrEmpty()) onVoiceTranscript(best) else onVoiceError("No speech recognized.")
-        }
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -82,15 +68,9 @@ internal fun TaskDumpSheet(
                 placeholder = { Text("e.g. Finish circuits lab tomorrow !high #labs") },
                 trailingIcon = {
                     HabitatIconButton(
-                        onClick = {
-                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a task to dump")
-                            }
-                            runCatching { sttLauncher.launch(intent) }.onFailure { onVoiceError("Speech recognizer unavailable.") }
-                        },
+                        onClick = onOpenVoiceYap,
                         idleIcon = Icons.Outlined.Mic,
-                        contentDescription = "Dictate task",
+                        contentDescription = "Open Voice Yap Window",
                         motionKind = IconMotionKind.SPRING_POP,
                         modifier = Modifier.testTag("task_dump_mic"),
                     )
@@ -109,6 +89,10 @@ internal fun TaskDumpSheet(
                 }
             }
 
+            if (refiningWithAi) {
+                HabitatIndeterminateBar()
+            }
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (aiEnabled) {
                     OutlinedButton(
@@ -116,8 +100,7 @@ internal fun TaskDumpSheet(
                         enabled = draft.isNotBlank() && !refiningWithAi,
                         modifier = Modifier.weight(1f).testTag("task_dump_refine"),
                     ) {
-                        if (refiningWithAi) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.height(16.dp))
-                        else Text("Refine AI")
+                        Text(if (refiningWithAi) "Refining..." else "Refine AI", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Button(
@@ -125,7 +108,7 @@ internal fun TaskDumpSheet(
                     enabled = draft.isNotBlank(),
                     modifier = Modifier.weight(1f).testTag("task_dump_save"),
                 ) {
-                    Text("Save Task")
+                    Text("Save Task", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -143,6 +126,8 @@ private fun PreviewBadge(label: String, error: Boolean = false) {
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }

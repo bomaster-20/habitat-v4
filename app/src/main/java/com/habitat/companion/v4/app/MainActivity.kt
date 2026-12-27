@@ -8,7 +8,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,12 +34,14 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.habitat.companion.v4.core.design.components.FrictionCountdownSheet
 import com.habitat.companion.v4.core.design.components.HabitatAnimatedBackdrop
 import com.habitat.companion.v4.core.design.components.HabitatBottomNavigation
 import com.habitat.companion.v4.core.design.components.HabitatCommandSearchSheet
+import com.habitat.companion.v4.core.design.components.HabitatInlineStatusData
 import com.habitat.companion.v4.core.design.components.HabitatSideNavigationRail
-import com.habitat.companion.v4.core.design.components.HabitatSmartStatusStrip
-import com.habitat.companion.v4.core.design.components.SmartStatusStripData
+import com.habitat.companion.v4.core.design.components.LocalFrictionGate
+import com.habitat.companion.v4.core.design.components.LocalHabitatInlineStatus
 import com.habitat.companion.v4.core.design.components.rememberHabitatChromeScrollController
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
@@ -67,6 +69,8 @@ private fun HabitatRootApp(container: AppContainer) {
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
     val curbox by container.curboxRepository.snapshot.collectAsStateWithLifecycle(initialValue = CurboxSnapshot())
     val bank by container.timeBankRepository.summary.collectAsStateWithLifecycle(initialValue = TimeBankSummary())
+    val tasks by container.taskRepository.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val proofs by container.proofRepository.proofs.collectAsStateWithLifecycle(initialValue = emptyList())
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -76,47 +80,63 @@ private fun HabitatRootApp(container: AppContainer) {
     val selectedTab = HabitatDestination.entries.firstOrNull { it.name == selectedTabName } ?: HabitatDestination.HOME
     var searchOpen by remember { mutableStateOf(false) }
 
-    val pillItems = remember { HabitatDestination.pillTabs.map { it.toChromeItem() } }
+    val visibleTabs = remember(settings.themeConfig.showLedgerTab) {
+        HabitatDestination.visibleTabs(settings.themeConfig.showLedgerTab)
+    }
+    val pillItems = remember(visibleTabs) { visibleTabs.map { it.toChromeItem() } }
     val settingsItem = remember { HabitatDestination.SETTINGS.toChromeItem() }
-    val railItems = remember { HabitatDestination.entries.map { it.toChromeItem() } }
+    val railItems = remember(visibleTabs) { (visibleTabs + HabitatDestination.SETTINGS).map { it.toChromeItem() } }
 
     val selectTab: (HabitatDestination) -> Unit = remember(navController) {
         { dest ->
-            if (dest == HabitatDestination.SETTINGS) {
-                selectedTabName = dest.name
-                if (navController.currentDestination?.route != ROUTE_SETTINGS) {
-                    navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+            when (dest) {
+                HabitatDestination.SETTINGS -> {
+                    selectedTabName = dest.name
+                    if (navController.currentDestination?.route != ROUTE_SETTINGS) {
+                        navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+                    }
                 }
-            } else {
-                selectedTabName = dest.name
-                if (navController.currentDestination?.route != ROUTE_TABS) {
-                    navController.popBackStack(ROUTE_TABS, false)
+                else -> {
+                    selectedTabName = dest.name
+                    if (navController.currentDestination?.route != ROUTE_TABS) {
+                        navController.popBackStack(ROUTE_TABS, false)
+                    }
                 }
             }
         }
     }
-    val selectTabByRoute: (String) -> Unit = remember(selectTab) { { route -> selectTab(HabitatDestination.fromRoute(route)) } }
+    val selectTabByRoute: (String) -> Unit = remember(selectTab, navController) {
+        { route ->
+            when (route) {
+                ROUTE_FOCUS_DIAL -> navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true }
+                ROUTE_PROOF_SUBMIT -> navController.navigate(ROUTE_PROOF_SUBMIT) { launchSingleTop = true }
+                ROUTE_SETUP_WIZARD -> navController.navigate(ROUTE_SETUP_WIZARD) { launchSingleTop = true }
+                else -> selectTab(HabitatDestination.fromRoute(route))
+            }
+        }
+    }
 
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val urgentTimer = curbox.focusState.active || bank.activeSession != null
     val chromeController = rememberHabitatChromeScrollController(
-        autoHideEnabled = settings.themeConfig.smartChromeAutoHide,
+        autoHideEnabled = settings.themeConfig.autoHideBottomNav && settings.themeConfig.smartChromeAutoHide,
         urgentTimerActive = urgentTimer,
         forceHidden = isFullscreenRoute || imeVisible,
     )
     val tasksReady = remember(context) {
         ContextCompat.checkSelfPermission(context, "org.tasks.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED
     }
-    val stripData = remember(curbox, bank, tasksReady) {
-        SmartStatusStripData(
+    val inlineStatus = remember(curbox, bank, tasksReady) {
+        HabitatInlineStatusData(
             isFocusing = curbox.focusState.active,
             focusEndsAtEpochMs = curbox.focusState.endsAtEpochMs.takeIf { it > 0L },
             unlockEndsAtEpochMs = bank.activeSession?.endsAtEpochMs,
-            focusPhaseLabel = curbox.focusState.focusPhase.name,
             bankMinutes = bank.balanceMinutes,
             curboxReady = curbox.connection.status == CurboxConnectionStatus.CONNECTED,
             geminiReady = container.proofRepository.hasApiKey(),
             tasksOrgReady = tasksReady,
+            onTapStatus = { navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true } },
+            onTapDots = { selectTab(HabitatDestination.SETTINGS) },
         )
     }
 
@@ -124,57 +144,53 @@ private fun HabitatRootApp(container: AppContainer) {
         val tokens = LocalHabitatDesignTokens.current
         val reduced = LocalReducedMotion.current
 
-        HabitatAnimatedBackdrop {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .nestedScroll(chromeController.connection)
-                    .habitatSheetBackdropDepth(if (searchOpen) 1f else 0f),
-            ) {
-                val useRail = maxWidth >= 840.dp || settings.themeConfig.navBarStyle == HabitatNavBarStyle.SIDE_RAIL
-                val floatingStyle = !useRail && (settings.themeConfig.navBarStyle == HabitatNavBarStyle.DETACHED_FLOATING_PILL || settings.themeConfig.navBarStyle == HabitatNavBarStyle.FLOATING_PILL)
-                val showBottomChrome = !useRail && (onTabsRoute || currentRoute == ROUTE_SETTINGS) && !imeVisible
+        CompositionLocalProvider(
+            LocalFrictionGate provides container.frictionGate,
+            LocalHabitatInlineStatus provides inlineStatus,
+        ) {
+            HabitatAnimatedBackdrop {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(chromeController.connection)
+                        .habitatSheetBackdropDepth(if (searchOpen) 1f else 0f),
+                ) {
+                    val useRail = maxWidth >= 840.dp || settings.themeConfig.navBarStyle == HabitatNavBarStyle.SIDE_RAIL
+                    val floatingStyle = !useRail && (settings.themeConfig.navBarStyle == HabitatNavBarStyle.DETACHED_FLOATING_PILL || settings.themeConfig.navBarStyle == HabitatNavBarStyle.FLOATING_PILL)
+                    val showBottomChrome = !useRail && (onTabsRoute || currentRoute == ROUTE_SETTINGS) && !imeVisible
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Scaffold(
-                        containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0f),
-                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                        bottomBar = {
-                            if (showBottomChrome && !floatingStyle) {
-                                HabitatBottomNavigation(
-                                    items = pillItems,
-                                    selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
-                                    style = settings.themeConfig.navBarStyle,
-                                    detachedSettingsItem = settingsItem,
-                                    onSelect = selectTabByRoute,
-                                    onOpenSearch = { searchOpen = true },
-                                    visible = chromeController.state.bottomChromeVisible,
-                                )
-                            }
-                        },
-                    ) { innerPadding ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(innerPadding)
-                                .windowInsetsPadding(WindowInsets.displayCutout),
-                        ) {
-                            if (useRail && !isFullscreenRoute) {
-                                HabitatSideNavigationRail(
-                                    items = railItems,
-                                    selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
-                                    extendedLabels = this@BoxWithConstraints.maxWidth >= 840.dp,
-                                    onSelect = selectTabByRoute,
-                                    onOpenSearch = { searchOpen = true },
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f).fillMaxSize()) {
-                                if (!isFullscreenRoute) {
-                                    HabitatSmartStatusStrip(
-                                        data = stripData,
-                                        mode = chromeController.state.effectiveStripMode,
-                                        onTapStatusPill = { navController.navigate(ROUTE_FOCUS_DIAL) },
-                                        onTapDots = { selectTab(HabitatDestination.SETTINGS) },
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Scaffold(
+                            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                            bottomBar = {
+                                if (showBottomChrome && !floatingStyle) {
+                                    HabitatBottomNavigation(
+                                        items = pillItems,
+                                        selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
+                                        style = settings.themeConfig.navBarStyle,
+                                        detachedSettingsItem = settingsItem,
+                                        gearGesture = settings.themeConfig.gearGesture,
+                                        onSelect = selectTabByRoute,
+                                        onOpenSearch = { searchOpen = true },
+                                        visible = chromeController.state.bottomChromeVisible,
+                                    )
+                                }
+                            },
+                        ) { innerPadding ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(innerPadding)
+                                    .windowInsetsPadding(WindowInsets.displayCutout),
+                            ) {
+                                if (useRail && !isFullscreenRoute) {
+                                    HabitatSideNavigationRail(
+                                        items = railItems,
+                                        selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
+                                        extendedLabels = this@BoxWithConstraints.maxWidth >= 840.dp,
+                                        onSelect = selectTabByRoute,
+                                        onOpenSearch = { searchOpen = true },
                                     )
                                 }
                                 AppNavHost(
@@ -182,39 +198,44 @@ private fun HabitatRootApp(container: AppContainer) {
                                     container = container,
                                     selectedTab = selectedTab,
                                     onSelectTab = selectTab,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                )
+                            }
+                        }
+
+                        if (floatingStyle) {
+                            AnimatedVisibility(
+                                visible = showBottomChrome,
+                                enter = HabitatPageTransitions.floatingPillEnter(reduced, tokens.motionScale),
+                                exit = HabitatPageTransitions.floatingPillExit(reduced, tokens.motionScale),
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            ) {
+                                HabitatBottomNavigation(
+                                    items = pillItems,
+                                    selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
+                                    style = settings.themeConfig.navBarStyle,
+                                    detachedSettingsItem = settingsItem,
+                                    gearGesture = settings.themeConfig.gearGesture,
+                                    onSelect = selectTabByRoute,
+                                    onOpenSearch = { searchOpen = true },
+                                    visible = chromeController.state.bottomChromeVisible,
                                 )
                             }
                         }
                     }
-
-                    if (floatingStyle) {
-                        AnimatedVisibility(
-                            visible = showBottomChrome,
-                            enter = HabitatPageTransitions.floatingPillEnter(reduced, tokens.motionScale),
-                            exit = HabitatPageTransitions.floatingPillExit(reduced, tokens.motionScale),
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                        ) {
-                            HabitatBottomNavigation(
-                                items = pillItems,
-                                selectedId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route,
-                                style = settings.themeConfig.navBarStyle,
-                                detachedSettingsItem = settingsItem,
-                                onSelect = selectTabByRoute,
-                                onOpenSearch = { searchOpen = true },
-                                visible = chromeController.state.bottomChromeVisible,
-                            )
-                        }
-                    }
                 }
-            }
 
-            if (searchOpen) {
-                HabitatCommandSearchSheet(
-                    enabledModules = settings.enabledModules,
-                    onNavigateTab = selectTabByRoute,
-                    onDismiss = { searchOpen = false },
-                )
+                if (searchOpen) {
+                    HabitatCommandSearchSheet(
+                        enabledModules = settings.enabledModules,
+                        tasks = tasks,
+                        proofs = proofs,
+                        onNavigateTab = selectTabByRoute,
+                        onDismiss = { searchOpen = false },
+                    )
+                }
+
+                FrictionCountdownSheet(controller = container.frictionGate)
             }
         }
     }

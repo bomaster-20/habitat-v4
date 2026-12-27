@@ -6,11 +6,13 @@ import com.habitat.companion.v4.core.data.db.HabitatDatabase
 import com.habitat.companion.v4.core.data.db.timebank.TimeBankDao
 import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
 import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.model.HabitatWeekday
 import com.habitat.companion.v4.core.domain.model.safeEnumValueOf
 import com.habitat.companion.v4.core.domain.repository.RefundResult
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import com.habitat.companion.v4.core.domain.repository.SpendResult
 import com.habitat.companion.v4.core.domain.repository.TimeBankRepository
+import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.timebank.ActiveUnlockSession
 import com.habitat.companion.v4.core.domain.timebank.EarlyRelockCalculator
 import com.habitat.companion.v4.core.domain.timebank.TimeBankCapsAndPiggyBank
@@ -18,21 +20,18 @@ import com.habitat.companion.v4.core.domain.timebank.TimeBankEntry
 import com.habitat.companion.v4.core.domain.timebank.TimeBankEntryType
 import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Atomic single-ledger TimeBankRepository backed by Room transactions.
- * Re-evaluates start-of-day across midnight boundaries instead of capturing it once at startup.
+ * Atomic single-ledger TimeBankRepository backed by Room transactions and injected HabitatClock.
+ * Re-evaluates start-of-day across midnight boundaries using clock.todayBucketFlow().
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TimeBankRepositoryImpl(
@@ -40,22 +39,15 @@ class TimeBankRepositoryImpl(
     private val timeBankDao: TimeBankDao,
     private val appMetaDao: AppMetaDao,
     private val settingsRepository: SettingsRepository? = null,
+    private val clock: HabitatClock,
 ) : TimeBankRepository {
     private val json = Json { ignoreUnknownKeys = true }
 
-    private val todayStartFlow: Flow<Long> = flow {
-        while (true) {
-            val now = System.currentTimeMillis()
-            val start = TimeBankCapsAndPiggyBank.startOfDayEpochMs(now)
-            emit(start)
-            val nextMidnight = start + 86_400_000L
-            delay((nextMidnight - now + 250L).coerceAtLeast(1_000L).coerceAtMost(3_600_000L))
-        }
-    }.distinctUntilChanged()
+    private val todayStartFlow: Flow<Long> = clock.todayBucketFlow(clock.zoneId())
+        .map { date -> date.atStartOfDay(clock.zoneId()).toInstant().toEpochMilli() }
 
     private val weekendDaysFlow = settingsRepository?.settings
         ?.map { it.weekendDays }
-        ?.distinctUntilChanged()
         ?: flowOf(AppSettings.DEFAULT_WEEKEND_DAYS)
 
     override val summary: Flow<TimeBankSummary> = todayStartFlow.flatMapLatest { startOfToday ->
@@ -73,8 +65,8 @@ class TimeBankRepositoryImpl(
             val expired = values[3] as Int
             val session = values[4] as ActiveUnlockSession?
             @Suppress("UNCHECKED_CAST")
-            val weekendDays = values[5] as Set<com.habitat.companion.v4.core.domain.model.HabitatWeekday>
-            val now = System.currentTimeMillis()
+            val weekendDays = values[5] as Set<HabitatWeekday>
+            val now = clock.wallNowMs()
             val liveSession = session?.takeIf { it.endsAtEpochMs > now }
             TimeBankSummary(
                 balanceMinutes = balance,
@@ -92,6 +84,8 @@ class TimeBankRepositoryImpl(
 
     override val allEntries: Flow<List<TimeBankEntry>> =
         timeBankDao.observeAll().map { rows -> rows.map(::toEntry) }
+
+    private fun resolveNow(provided: Long): Long = if (provided > 0L) provided else clock.wallNowMs()
 
     private fun toEntry(r: TimeBankLedgerEntity): TimeBankEntry = TimeBankEntry(
         id = r.id,
@@ -112,6 +106,7 @@ class TimeBankRepositoryImpl(
         nowEpochMs: Long,
     ): Boolean {
         if (minutes <= 0) return false
+        val ts = resolveNow(nowEpochMs)
         return database.runInHabitatTransaction {
             val rowId = timeBankDao.insertIgnore(
                 TimeBankLedgerEntity(
@@ -119,7 +114,7 @@ class TimeBankRepositoryImpl(
                     type = type.name,
                     label = label.trim().ifBlank { type.label },
                     idempotencyKey = idempotencyKey,
-                    createdAtEpochMs = nowEpochMs,
+                    createdAtEpochMs = ts,
                 ),
             )
             rowId != -1L
@@ -134,6 +129,7 @@ class TimeBankRepositoryImpl(
     ): SpendResult {
         if (minutes <= 0) return SpendResult.Rejected("Unlock duration must be at least 1 minute.")
         if (idempotencyKey.isBlank()) return SpendResult.Rejected("Missing idempotency key.")
+        val ts = resolveNow(nowEpochMs)
         return database.runInHabitatTransaction {
             if (timeBankDao.findByIdempotencyKey(idempotencyKey) != null) {
                 return@runInHabitatTransaction SpendResult.Rejected("This unlock request was already processed.")
@@ -153,55 +149,59 @@ class TimeBankRepositoryImpl(
                     type = TimeBankEntryType.SPEND_UNLOCK.name,
                     label = label.trim().ifBlank { "Curbox unlock" },
                     idempotencyKey = idempotencyKey,
-                    createdAtEpochMs = nowEpochMs,
+                    createdAtEpochMs = ts,
                 ),
             )
             if (inserted == -1L) {
                 return@runInHabitatTransaction SpendResult.Rejected("Duplicate unlock transaction ignored.")
             }
             val session = ActiveUnlockSession(
-                startedAtEpochMs = nowEpochMs,
+                startedAtEpochMs = ts,
                 plannedMinutes = minutes,
                 spentLedgerIdempotencyKey = idempotencyKey,
-                endsAtEpochMs = nowEpochMs + minutes.toLong() * 60_000L,
+                endsAtEpochMs = ts + minutes.toLong() * 60_000L,
             )
             appMetaDao.upsert(
-                AppMetaEntity(KEY_ACTIVE_UNLOCK_SESSION, json.encodeToString(session), nowEpochMs),
+                AppMetaEntity(KEY_ACTIVE_UNLOCK_SESSION, json.encodeToString(session), ts),
             )
             SpendResult.Approved(session = session, remainingBalance = balance - minutes)
         }
     }
 
-    override suspend fun refundEarlyRelock(nowEpochMs: Long): RefundResult = database.runInHabitatTransaction {
-        val raw = appMetaDao.observeValue(KEY_ACTIVE_UNLOCK_SESSION).first()
-        val session = decodeSession(raw)
-            ?: return@runInHabitatTransaction RefundResult.AlreadyRefundedOrNone("No active unlock session.")
-        val refundKey = EarlyRelockCalculator.refundIdempotencyKey(session)
-        if (timeBankDao.findByIdempotencyKey(refundKey) != null) {
-            clearSessionLocked(nowEpochMs)
-            return@runInHabitatTransaction RefundResult.AlreadyRefundedOrNone("Session already refunded.")
+    override suspend fun refundEarlyRelock(nowEpochMs: Long): RefundResult {
+        val ts = resolveNow(nowEpochMs)
+        return database.runInHabitatTransaction {
+            val raw = appMetaDao.observeValue(KEY_ACTIVE_UNLOCK_SESSION).first()
+            val session = decodeSession(raw)
+                ?: return@runInHabitatTransaction RefundResult.AlreadyRefundedOrNone("No active unlock session.")
+            val refundKey = EarlyRelockCalculator.refundIdempotencyKey(session)
+            if (timeBankDao.findByIdempotencyKey(refundKey) != null) {
+                clearSessionLocked(ts)
+                return@runInHabitatTransaction RefundResult.AlreadyRefundedOrNone("Session already refunded.")
+            }
+            val refundMinutes = EarlyRelockCalculator.unusedWholeMinutes(session, ts)
+            clearSessionLocked(ts)
+            if (refundMinutes > 0) {
+                timeBankDao.insertIgnore(
+                    TimeBankLedgerEntity(
+                        deltaMinutes = refundMinutes,
+                        type = TimeBankEntryType.REFUND_EARLY_RELOCK.name,
+                        label = "Early re-lock (${refundMinutes}m unused)",
+                        idempotencyKey = refundKey,
+                        createdAtEpochMs = ts,
+                    ),
+                )
+            }
+            RefundResult.Refunded(minutesRefunded = refundMinutes, newBalance = timeBankDao.getBalanceMinutes())
         }
-        val refundMinutes = EarlyRelockCalculator.unusedWholeMinutes(session, nowEpochMs)
-        clearSessionLocked(nowEpochMs)
-        if (refundMinutes > 0) {
-            timeBankDao.insertIgnore(
-                TimeBankLedgerEntity(
-                    deltaMinutes = refundMinutes,
-                    type = TimeBankEntryType.REFUND_EARLY_RELOCK.name,
-                    label = "Early re-lock (${refundMinutes}m unused)",
-                    idempotencyKey = refundKey,
-                    createdAtEpochMs = nowEpochMs,
-                ),
-            )
-        }
-        RefundResult.Refunded(minutesRefunded = refundMinutes, newBalance = timeBankDao.getBalanceMinutes())
     }
 
     override suspend fun clearExpiredUnlockSession(nowEpochMs: Long) {
+        val ts = resolveNow(nowEpochMs)
         database.runInHabitatTransaction {
             val session = decodeSession(appMetaDao.observeValue(KEY_ACTIVE_UNLOCK_SESSION).first())
-            if (session != null && session.endsAtEpochMs <= nowEpochMs) {
-                clearSessionLocked(nowEpochMs)
+            if (session != null && session.endsAtEpochMs <= ts) {
+                clearSessionLocked(ts)
             }
         }
     }

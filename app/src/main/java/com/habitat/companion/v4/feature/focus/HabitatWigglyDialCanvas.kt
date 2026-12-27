@@ -20,9 +20,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -30,6 +28,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
+import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.core.domain.focus.FocusDialMath
@@ -38,19 +37,21 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * 180-degree semicircle Focus Dial (5m..180m) with radial tick railing,
- * proximity expansion, 5m haptic detents, and an animated M3E wiggly active arc.
- * Pauses animation on ON_STOP and collapses flat under LocalReducedMotion.
+ * 180-degree semicircle Focus Dial (default 5..90m, configurable cap 60/90/120 & tick step 1/5/15).
+ * Draws subtle 1m ticks + 5m/15m milestones, fires HabitatHaptics.tick(), pauses on ON_STOP,
+ * and collapses flat under LocalReducedMotion.
  */
 @Composable
 fun HabitatWigglyDialCanvas(
     selectedMinutes: Int,
     onMinutesChange: (Int) -> Unit,
+    maxMinutes: Int = FocusDialMath.MAX_MINUTES,
+    tickStepMinutes: Int = FocusDialMath.STEP_MINUTES,
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberHabitatHaptics()
     val lifecycleOwner = LocalLifecycleOwner.current
     var isStarted by remember { mutableStateOf(true) }
     var lastHapticMinutes by remember { mutableIntStateOf(selectedMinutes) }
@@ -63,33 +64,33 @@ fun HabitatWigglyDialCanvas(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val wavePhase = if (!reduced && isStarted) {
+    val wavePhaseProvider: () -> Float = if (!reduced && isStarted) {
         val inf = rememberInfiniteTransition(label = "dial_wave")
-        val p by inf.animateFloat(
+        val p = inf.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = HabitatPageTransitions.infiniteSpinSpec(periodMs = 2400, motionScale = tokens.motionScale),
             label = "dial_wave_phase",
         )
-        p
-    } else 0f
+        remember(p) { { p.value } }
+    } else {
+        remember { { 0f } }
+    }
 
     val activeColor = MaterialTheme.colorScheme.primary
     val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     val tickActiveColor = MaterialTheme.colorScheme.primary
-    val tickIdleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+    val tickIdleColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
     val thumbBg = MaterialTheme.colorScheme.surface
     val wigglyPath = remember { Path() }
 
     fun emitOffset(pos: Offset, width: Float, height: Float) {
         val cx = width / 2f
         val cy = height * 0.86f
-        val next = FocusDialMath.touchOffsetToMinutes(pos.x - cx, pos.y - cy)
+        val next = FocusDialMath.touchOffsetToMinutes(pos.x - cx, pos.y - cy, maxMinutes = maxMinutes, stepMinutes = tickStepMinutes)
         if (next != lastHapticMinutes) {
             lastHapticMinutes = next
-            if (tokens.hapticsEnabled) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            }
+            haptics.tick()
             onMinutesChange(next)
         }
     }
@@ -99,10 +100,10 @@ fun HabitatWigglyDialCanvas(
             .fillMaxWidth()
             .height(220.dp)
             .semantics { contentDescription = "Focus dial set to $selectedMinutes minutes" }
-            .pointerInput(tokens.hapticsEnabled) {
+            .pointerInput(maxMinutes, tickStepMinutes, tokens.hapticsEnabled) {
                 detectTapGestures { offset -> emitOffset(offset, size.width.toFloat(), size.height.toFloat()) }
             }
-            .pointerInput(tokens.hapticsEnabled) {
+            .pointerInput(maxMinutes, tickStepMinutes, tokens.hapticsEnabled) {
                 detectDragGestures { change, _ ->
                     change.consume()
                     emitOffset(change.position, size.width.toFloat(), size.height.toFloat())
@@ -113,8 +114,8 @@ fun HabitatWigglyDialCanvas(
         val cx = size.width / 2f
         val cy = size.height * 0.86f
         val tickInnerBase = radius + 12.dp.toPx()
+        val wavePhase = wavePhaseProvider()
 
-        // Base track arc
         wigglyPath.reset()
         val trackSteps = 48
         for (i in 0..trackSteps) {
@@ -126,10 +127,9 @@ fun HabitatWigglyDialCanvas(
         }
         drawPath(wigglyPath, color = trackColor, style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round))
 
-        // Active wiggly arc
-        val fraction = FocusDialMath.minutesToFraction(selectedMinutes)
+        val fraction = FocusDialMath.minutesToFraction(selectedMinutes, maxMinutes)
         val sweepSteps = (fraction * 60f).toInt().coerceAtLeast(2)
-        val amp = if (reduced) 0f else 3.2.dp.toPx()
+        val amp = if (reduced) 0f else 3.0.dp.toPx()
         wigglyPath.reset()
         for (i in 0..sweepSteps) {
             val t = i.toFloat() / sweepSteps
@@ -143,28 +143,37 @@ fun HabitatWigglyDialCanvas(
         }
         drawPath(wigglyPath, color = activeColor, style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round))
 
-        // Radial tick railing with proximity expansion
+        // 1m subtle ticks + 5m/15m milestones
         var m = FocusDialMath.MIN_MINUTES
-        while (m <= FocusDialMath.MAX_MINUTES) {
-            val tickFrac = FocusDialMath.minutesToFraction(m)
+        while (m <= maxMinutes) {
+            val tickFrac = FocusDialMath.minutesToFraction(m, maxMinutes)
             val angleDeg = 180f - tickFrac * 180f
             val rad = angleDeg * (PI / 180.0)
-            val major = FocusDialMath.isMajorTick(m)
+            val milestone = FocusDialMath.isMilestoneTick(m)
+            val medium = FocusDialMath.isMediumTick(m)
             val scale = FocusDialMath.tickProximityScale(m, selectedMinutes)
-            val len = (if (major) 14.dp.toPx() else 7.dp.toPx()) * scale
+            val baseLen = when {
+                milestone -> 14.dp.toPx()
+                medium -> 8.dp.toPx()
+                else -> 3.5.dp.toPx()
+            }
+            val len = baseLen * scale
             val p1 = Offset(cx + cos(rad).toFloat() * tickInnerBase, cy - sin(rad).toFloat() * tickInnerBase)
             val p2 = Offset(cx + cos(rad).toFloat() * (tickInnerBase + len), cy - sin(rad).toFloat() * (tickInnerBase + len))
             drawLine(
-                color = if (m <= selectedMinutes) tickActiveColor else tickIdleColor,
+                color = if (m <= selectedMinutes) tickActiveColor else tickIdleColor.copy(alpha = if (milestone || medium) 0.55f else 0.25f),
                 start = p1,
                 end = p2,
-                strokeWidth = if (major) 2.4.dp.toPx() else 1.4.dp.toPx(),
+                strokeWidth = when {
+                    milestone -> 2.4.dp.toPx()
+                    medium -> 1.5.dp.toPx()
+                    else -> 0.9.dp.toPx()
+                },
                 cap = StrokeCap.Round,
             )
-            m += FocusDialMath.STEP_MINUTES
+            m += 1
         }
 
-        // Thumb indicator
         val thumbDeg = 180f - fraction * 180f
         val thumbRad = thumbDeg * (PI / 180.0)
         val tx = cx + cos(thumbRad).toFloat() * radius

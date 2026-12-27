@@ -28,16 +28,16 @@ interface TimeBankRepository {
         type: TimeBankEntryType,
         label: String,
         idempotencyKey: String,
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long = 0L,
     ): Boolean
 
     suspend fun spendForUnlock(
         minutes: Int,
         label: String,
         idempotencyKey: String,
-        nowEpochMs: Long = System.currentTimeMillis(),
+        nowEpochMs: Long = 0L,
     ): SpendResult
 
-    suspend fun refundEarlyRelock(nowEpochMs: Long = System.currentTimeMillis()): RefundResult
-    suspend fun clearExpiredUnlockSession(nowEpochMs: Long = System.currentTimeMillis())
+    suspend fun refundEarlyRelock(nowEpochMs: Long = 0L): RefundResult
+    suspend fun clearExpiredUnlockSession(nowEpochMs: Long = 0L)
 }

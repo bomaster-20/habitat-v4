@@ -35,6 +35,7 @@ import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.rememberHabitatHapticSnap
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
+import com.habitat.companion.v4.core.domain.model.GearGesture
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 
 data class NavChromeItem(
@@ -54,6 +55,7 @@ fun HabitatBottomNavigation(
     onSelect: (String) -> Unit,
     onOpenSearch: () -> Unit,
     detachedSettingsItem: NavChromeItem? = null,
+    gearGesture: GearGesture = GearGesture.DOUBLE_TAP_SEARCH,
     visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -113,6 +115,7 @@ fun HabitatBottomNavigation(
             items = pillItems,
             selectedId = selectedId,
             detachedSettingsItem = gearItem,
+            gearGesture = gearGesture,
             onSelect = onSelect,
             onOpenSearch = onOpenSearch,
             visible = visible,

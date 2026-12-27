@@ -1,5 +1,6 @@
 package com.habitat.companion.v4.core.domain.model
 
+import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
 import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.serialization.Serializable
@@ -22,9 +23,24 @@ enum class HabitatWeekday(val shortLabel: String) {
     SUNDAY("Sun"),
 }
 
+@Serializable
+enum class TasksConflictWinner(val label: String) {
+    NEWER_TIMESTAMP("Newer wins"),
+    TASKS_ORG("Tasks.org wins"),
+    HABITAT("Habitat wins"),
+}
+
+@Serializable
+enum class SpeechLanguageMode(val label: String, val bcp47: String?) {
+    AUTO("Auto", null),
+    ENGLISH("EN", "en-US"),
+    ARABIC("AR", "ar-EG"),
+}
+
 data class AppSettings(
     val themeConfig: HabitatThemeConfig = HabitatThemeConfig(),
     val economyMode: EconomyMode = EconomyMode.NORMAL,
+    val personality: HabitatPersonality = HabitatPersonality.PLAYFUL_BUM_TIME,
     val weekendDays: Set<HabitatWeekday> = DEFAULT_WEEKEND_DAYS,
     val onboardingComplete: Boolean = false,
     val geminiModelId: String = DEFAULT_GEMINI_MODEL,
@@ -42,7 +58,13 @@ data class AppSettings(
     val autoDndOnHardLock: Boolean = false,
     val tamperNotificationsEnabled: Boolean = false,
     val tasksOrgSyncEnabled: Boolean = false,
+    val tasksSelectedProviders: Set<String> = emptySet(),
+    val tasksConflictWinner: TasksConflictWinner = TasksConflictWinner.NEWER_TIMESTAMP,
     val voiceAiRefineEnabled: Boolean = true,
+    val speechLanguageMode: SpeechLanguageMode = SpeechLanguageMode.AUTO,
+    val speechAutoRestart: Boolean = true,
+    val dialCapMinutes: Int = DEFAULT_DIAL_CAP_MINUTES,
+    val dialTickStepMinutes: Int = DEFAULT_DIAL_TICK_STEP,
     val subtaskMicroPayoutEnabled: Boolean = false,
     val subtaskMicroPayoutMinutes: Int = DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES,
     val capLabsMinutes: Int = DEFAULT_CAP_LABS_MINUTES,
@@ -67,6 +89,8 @@ data class AppSettings(
         const val DEFAULT_CAP_LECTURES_MINUTES = 60
         const val DEFAULT_CAP_TASKS_MINUTES = 45
         const val DEFAULT_CAP_ANKI_MINUTES = 45
+        const val DEFAULT_DIAL_CAP_MINUTES = 90
+        const val DEFAULT_DIAL_TICK_STEP = 5
         val DEFAULT_WEEKEND_DAYS: Set<HabitatWeekday> =
             setOf(HabitatWeekday.FRIDAY, HabitatWeekday.SATURDAY)
     }

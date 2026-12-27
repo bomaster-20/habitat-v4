@@ -19,9 +19,11 @@ import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.ModuleRegistry
+import com.habitat.companion.v4.core.domain.module.HabitatModuleManifest
 
 /**
- * Developer & Roadmap sub-screen: ModuleRegistry toggles and honest upcoming slice roadmap.
+ * Features & Roadmap hub driven by ModuleRegistry (live toggles)
+ * and HabitatModuleManifest.upcomingEntries() (honest upcoming previews).
  */
 @Composable
 internal fun SettingsDeveloperScreen(
@@ -32,7 +34,7 @@ internal fun SettingsDeveloperScreen(
         HabitatSurfaceCard(useContainerHigh = true) {
             Text("Module Registry", style = MaterialTheme.typography.titleMedium)
             Text(
-                text = "Single source of truth for vertical slices. Toggle active modules below.",
+                text = "Single source of truth for live modules. Toggle active features below.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -58,25 +60,17 @@ internal fun SettingsDeveloperScreen(
         }
 
         HabitatSurfaceCard {
-            Text("Upcoming Roadmap", style = MaterialTheme.typography.titleMedium)
+            Text("Upcoming Previews", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            RoadmapRow("Slice 4 • Calendar", "Big events only (exams, labs, lectures, breaks) + .ics/.csv/.json import.")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            RoadmapRow("Slice 5 • AnkiDroid", "Nested :: deck accordion via READ_WRITE_DATABASE.")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            RoadmapRow("Slice 6 • Finance & Health", "Optional local Egypt finance alert parser & Health Connect.")
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            RoadmapRow("Bonus • Lean RPG", "Cosmetic XP, streaks & pixel module (never bypasses Time Bank caps).")
+            HabitatModuleManifest.upcomingEntries().forEachIndexed { idx, mod ->
+                if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    Text("${mod.targetSliceLabel} • ${mod.title}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    Text(mod.honestyNote ?: mod.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun RoadmapRow(title: String, detail: String) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Spacer(Modifier.height(4.dp))
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-        Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(4.dp))
     }
 }

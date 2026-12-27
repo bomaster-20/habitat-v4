@@ -15,6 +15,9 @@ import com.habitat.companion.v4.core.domain.tasks.TaskStatus
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgBackupParser
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportPreview
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
+import com.habitat.companion.v4.core.domain.time.FakeClock
+import com.habitat.companion.v4.core.domain.time.HabitatClock
+import com.habitat.companion.v4.core.domain.util.SingleFlightAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +32,8 @@ import java.time.ZoneId
 class TasksViewModel(
     private val settingsRepository: SettingsRepository,
     private val taskRepository: TaskRepository,
+    private val clock: HabitatClock = FakeClock(),
+    private val singleFlight: SingleFlightAction = SingleFlightAction(),
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalTasksState())
@@ -42,7 +47,7 @@ class TasksViewModel(
         taskRepository.tasks,
         local,
     ) { settings, allTasks, ui ->
-        val today = LocalDate.now()
+        val today = clock.today(ZoneId.systemDefault())
         val zone = ZoneId.systemDefault()
         val activeTasks = allTasks.filter { it.status != TaskStatus.DONE }
         val todayCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> !d.isAfter(today) } == true }
@@ -101,14 +106,16 @@ class TasksViewModel(
     fun reportMessage(msg: String) = local.update { it.copy(feedbackMessage = msg) }
 
     fun onDumpDraftChanged(raw: String) {
-        val preview = if (raw.isBlank()) null else LocalTaskDumpParser.parse(raw)
+        val preview = if (raw.isBlank()) null else LocalTaskDumpParser.parse(raw, clock.wallNowMs())
         local.update { it.copy(dumpDraft = raw, parsedPreview = preview, refinedNote = "") }
     }
 
     fun onVoiceTranscriptReceived(t: String) = onDumpDraftChanged(if (local.value.dumpDraft.isBlank()) t else "${local.value.dumpDraft.trim()}\n$t")
 
     fun saveDump() {
-        val draft = local.value.parsedPreview ?: local.value.dumpDraft.trim().takeIf { it.isNotEmpty() }?.let(LocalTaskDumpParser::parse) ?: return
+        val draft = local.value.parsedPreview
+            ?: local.value.dumpDraft.trim().takeIf { it.isNotEmpty() }?.let { LocalTaskDumpParser.parse(it, clock.wallNowMs()) }
+            ?: return
         val notes = local.value.refinedNote
         viewModelScope.launch {
             val created = taskRepository.createFromDump(draft, notes)
@@ -129,7 +136,7 @@ class TasksViewModel(
             when (val res = taskRepository.refineWithGemini(raw)) {
                 is GeminiTaskRefineResult.Success -> {
                     val s = res.suggestion
-                    val cur = local.value.parsedPreview ?: LocalTaskDumpParser.parse(raw)
+                    val cur = local.value.parsedPreview ?: LocalTaskDumpParser.parse(raw, clock.wallNowMs())
                     local.update {
                         it.copy(
                             refiningWithAi = false,
@@ -201,16 +208,23 @@ class TasksViewModel(
     }
 
     fun pullLiveFromTasksOrg() = viewModelScope.launch {
-        local.update { it.copy(importing = true) }
-        val res = taskRepository.pullFromTasksOrg(skipDuplicates = true)
-        local.update {
-            it.copy(
-                importing = false,
-                importSheetOpen = res.isFailure,
-                feedbackMessage = res.fold({ o -> o.message }, { e -> e.message ?: "Tasks.org pull failed." }),
+        singleFlight.runExclusive("tasks_org_pull") {
+            local.update { it.copy(importing = true) }
+            val s = settingsRepository.settings.first()
+            val res = taskRepository.pullFromTasksOrg(
+                skipDuplicates = true,
+                selectedAuthorities = s.tasksSelectedProviders,
+                conflictWinner = s.tasksConflictWinner,
             )
+            local.update {
+                it.copy(
+                    importing = false,
+                    importSheetOpen = res.isFailure,
+                    feedbackMessage = res.fold({ o -> o.message }, { e -> e.message ?: "Tasks.org pull failed." }),
+                )
+            }
+            refreshTasksOrgProbe()
         }
-        refreshTasksOrgProbe()
     }
 
     fun previewJsonBackup(rawJson: String) {
@@ -258,10 +272,16 @@ class TasksViewModel(
     )
 
     companion object {
-        fun factory(settingsRepository: SettingsRepository, taskRepository: TaskRepository): ViewModelProvider.Factory =
+        fun factory(
+            settingsRepository: SettingsRepository,
+            taskRepository: TaskRepository,
+            clock: HabitatClock = FakeClock(),
+            singleFlight: SingleFlightAction = SingleFlightAction(),
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = TasksViewModel(settingsRepository, taskRepository) as T
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    TasksViewModel(settingsRepository, taskRepository, clock, singleFlight) as T
             }
     }
 }

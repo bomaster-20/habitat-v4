@@ -25,13 +25,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,17 +54,20 @@ import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.rememberHabitatHapticSnap
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
+import com.habitat.companion.v4.core.domain.model.GearGesture
+import kotlinx.coroutines.delay
 
 /**
  * Floating navigation pill overlaid directly over scrolling content.
- * Supports DETACHED mode (4-tab pill + separate detached circular Settings gear button).
- * Uses GPU-only translationX capsule and honors smart auto-hide via translationY/alpha.
+ * Default DETACHED mode renders 3-tab pill (Home | Tasks | Proofs) + detached circular Settings gear.
+ * Double-tapping (or long-pressing per gearGesture) the gear morphs it into Search and opens Global Search.
  */
 @Composable
 internal fun HabitatFloatingPillBar(
     items: List<NavChromeItem>,
     selectedId: String,
     detachedSettingsItem: NavChromeItem?,
+    gearGesture: GearGesture = GearGesture.DOUBLE_TAP_SEARCH,
     onSelect: (String) -> Unit,
     onOpenSearch: () -> Unit,
     visible: Boolean = true,
@@ -71,6 +79,16 @@ internal fun HabitatFloatingPillBar(
     val density = LocalDensity.current
     val selectedIndex = items.indexOfFirst { it.id == selectedId }
     val showIndicator = selectedIndex >= 0
+    var navTapTrigger by remember { mutableIntStateOf(0) }
+    var gearMorphToSearch by remember { mutableStateOf(false) }
+    var gearMorphTrigger by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(gearMorphToSearch) {
+        if (gearMorphToSearch) {
+            delay(420L)
+            gearMorphToSearch = false
+        }
+    }
 
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.coerceAtLeast(0).toFloat(),
@@ -173,6 +191,7 @@ internal fun HabitatFloatingPillBar(
                                         indication = null,
                                     ) {
                                         hapticSnap()
+                                        navTapTrigger++
                                         onSelect(item.id)
                                     }
                                     .testTag(item.testTag),
@@ -184,7 +203,7 @@ internal fun HabitatFloatingPillBar(
                                     activeIcon = item.selectedIcon,
                                     contentDescription = item.label,
                                     active = selected,
-                                    trigger = if (selected) 1 else 0,
+                                    trigger = if (selected) navTapTrigger else 0,
                                     passiveKey = selected,
                                     motionKind = item.motionKind,
                                     tint = tint,
@@ -202,6 +221,7 @@ internal fun HabitatFloatingPillBar(
                                     ),
                                     color = tint,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -212,17 +232,36 @@ internal fun HabitatFloatingPillBar(
 
             if (detachedSettingsItem != null) {
                 val gearSelected = selectedId == detachedSettingsItem.id
+                val triggerSearchMorph = {
+                    hapticSnap()
+                    gearMorphToSearch = true
+                    gearMorphTrigger++
+                    onOpenSearch()
+                }
                 Surface(
                     modifier = Modifier
                         .size(62.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = visible) {
-                            hapticSnap()
-                            onSelect(detachedSettingsItem.id)
+                        .pointerInput(gearGesture, visible, detachedSettingsItem.id, onOpenSearch, onSelect) {
+                            detectTapGestures(
+                                onTap = {
+                                    if (visible) {
+                                        hapticSnap()
+                                        gearMorphTrigger++
+                                        onSelect(detachedSettingsItem.id)
+                                    }
+                                },
+                                onDoubleTap = if (gearGesture == GearGesture.DOUBLE_TAP_SEARCH) {
+                                    { if (visible) triggerSearchMorph() }
+                                } else null,
+                                onLongPress = if (gearGesture == GearGesture.LONG_PRESS_SEARCH) {
+                                    { if (visible) triggerSearchMorph() }
+                                } else null,
+                            )
                         }
                         .testTag(detachedSettingsItem.testTag),
                     shape = CircleShape,
-                    color = if (gearSelected) MaterialTheme.colorScheme.primaryContainer
+                    color = if (gearMorphToSearch || gearSelected) MaterialTheme.colorScheme.primaryContainer
                     else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (tokens.isAmoled) 0.96f else 0.94f),
                     border = BorderStroke(tokens.hairlineWidth, borderColor),
                     tonalElevation = 6.dp,
@@ -230,15 +269,15 @@ internal fun HabitatFloatingPillBar(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         HabitatMorphIcon(
-                            idleIcon = Icons.Outlined.Settings,
-                            activeIcon = Icons.Filled.Settings,
-                            active = gearSelected,
-                            trigger = if (gearSelected) 1 else 0,
-                            passiveKey = gearSelected,
-                            motionKind = IconMotionKind.SPIN_SETTLE,
-                            tint = if (gearSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                            idleIcon = if (gearSelected) Icons.Filled.Settings else Icons.Outlined.Settings,
+                            activeIcon = Icons.Outlined.Search,
+                            active = gearMorphToSearch,
+                            trigger = gearMorphTrigger,
+                            passiveKey = gearSelected to gearMorphToSearch,
+                            motionKind = if (gearMorphToSearch) IconMotionKind.LENS_CLICK else IconMotionKind.SPIN_SETTLE,
+                            tint = if (gearMorphToSearch || gearSelected) MaterialTheme.colorScheme.onPrimaryContainer
                             else MaterialTheme.colorScheme.onSurfaceVariant,
-                            contentDescription = detachedSettingsItem.label,
+                            contentDescription = if (gearMorphToSearch) "Global Search" else detachedSettingsItem.label,
                             iconSize = 24.dp,
                         )
                     }

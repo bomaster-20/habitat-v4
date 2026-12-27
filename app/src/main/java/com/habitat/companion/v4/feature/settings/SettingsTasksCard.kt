@@ -31,7 +31,7 @@ internal fun SettingsTasksCard(
     HabitatSurfaceCard {
         Text("Tasks & Voice Dump", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Local-first in habitat.db (Room v4). Voice uses system RecognizerIntent (zero mic permission).",
+            text = "Local-first in habitat.db (Room v5). Voice Yap uses in-app SpeechRecognizer (zero audio stored).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -80,12 +80,19 @@ object HabitatPalette {
         customSeedHex: String? = null,
         harmonyStyle: HarmonyStyle = HarmonyStyle.SAGE_V2,
         accentSlot: HabitatAccentSlot? = null,
+        highContrastText: Boolean = false,
     ): ColorScheme {
         val activeHex = accentSlot?.perTabSeedHex
             ?: customSeedHex?.takeIf { HabitatSeedPaletteGenerator.parseHex(it) != null }
             ?: HabitatSeedPaletteGenerator.presetSeedHex(presetId)
         val effectiveHarmony = if (accentSlot != null) HarmonyStyle.SAGE_V2 else harmonyStyle
-        val p = HabitatSeedPaletteGenerator.generate(activeHex, effectiveHarmony, baseMode, systemInDarkTheme)
+        val p = HabitatSeedPaletteGenerator.generate(
+            seedHex = activeHex,
+            harmony = effectiveHarmony,
+            baseMode = baseMode,
+            isSystemDark = systemInDarkTheme,
+            highContrastText = highContrastText,
+        )
         val useDark = when (baseMode) {
             HabitatBaseMode.LIGHT -> false
             HabitatBaseMode.DARK, HabitatBaseMode.AMOLED_DARK -> true

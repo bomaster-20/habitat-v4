@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import com.habitat.companion.v4.core.domain.repository.TimeBankRepository
+import com.habitat.companion.v4.core.domain.time.FakeClock
+import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.wrapped.WrappedPeriod
 import com.habitat.companion.v4.core.domain.wrapped.WrappedRecap
 import com.habitat.companion.v4.core.domain.wrapped.WrappedRecapBuilder
@@ -22,6 +24,7 @@ data class WrappedUiState(
         proofs = emptyList(),
         entries = emptyList(),
         weekendDays = emptySet(),
+        nowEpochMs = 0L,
     ),
 )
 
@@ -29,6 +32,7 @@ class WrappedViewModel(
     settingsRepository: SettingsRepository,
     proofRepository: ProofRepository,
     timeBankRepository: TimeBankRepository,
+    private val clock: HabitatClock = FakeClock(),
 ) : ViewModel() {
 
     private val selectedPeriod = MutableStateFlow(WrappedPeriod.WEEKLY)
@@ -47,6 +51,7 @@ class WrappedViewModel(
                 entries = entries,
                 weekendDays = settings.weekendDays,
                 celebrationStyle = settings.themeConfig.celebrationStyle,
+                nowEpochMs = clock.wallNowMs(),
             ),
         )
     }.stateIn(
@@ -64,10 +69,11 @@ class WrappedViewModel(
             settingsRepository: SettingsRepository,
             proofRepository: ProofRepository,
             timeBankRepository: TimeBankRepository,
+            clock: HabitatClock = FakeClock(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                WrappedViewModel(settingsRepository, proofRepository, timeBankRepository) as T
+                WrappedViewModel(settingsRepository, proofRepository, timeBankRepository, clock) as T
         }
     }
 }
