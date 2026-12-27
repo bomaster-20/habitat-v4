@@ -20,13 +20,21 @@ class TasksOrgBridgeQueryTest {
 
     @Test
     fun selectionsAreNullSafeAndNeverDropOverdue() {
-        val openSel = TasksOrgQuerySpec.openTasksSelection()
-        val nativeSel = TasksOrgQuerySpec.tasksProviderSelection()
-        assertTrue(openSel.contains("deleted IS NULL OR deleted = 0"))
-        assertTrue(openSel.contains("status IS NULL OR status NOT IN (2, 3)"))
-        assertFalse(openSel.contains(">="))
-        assertTrue(nativeSel.contains("deleted IS NULL OR deleted = 0"))
-        assertFalse(nativeSel.contains(">="))
+        val openSelDefault = TasksOrgQuerySpec.openTasksSelection(hasUnderscoreDeleted = false)
+        val openSelWithDeleted = TasksOrgQuerySpec.openTasksSelection(hasUnderscoreDeleted = true)
+        val nativeSelDefault = TasksOrgQuerySpec.tasksProviderSelection(hasUnderscoreDeleted = false)
+        val nativeSelWithDeleted = TasksOrgQuerySpec.tasksProviderSelection(hasUnderscoreDeleted = true)
+
+        assertFalse(openSelDefault.contains("deleted"))
+        assertTrue(openSelDefault.contains("status IS NULL OR status NOT IN (2, 3)"))
+        assertFalse(openSelDefault.contains(">="))
+
+        assertTrue(openSelWithDeleted.contains("_deleted IS NULL OR _deleted = 0"))
+        assertFalse(openSelWithDeleted.contains(" deleted "))
+
+        assertNull(nativeSelDefault)
+        assertEquals("(_deleted IS NULL OR _deleted = 0)", nativeSelWithDeleted)
+        assertFalse(nativeSelWithDeleted.orEmpty().contains(">="))
     }
 
     @Test

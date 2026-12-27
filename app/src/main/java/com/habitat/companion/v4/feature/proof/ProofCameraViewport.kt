@@ -57,6 +57,7 @@ internal fun ProofCameraViewport(
     fullscreen: Boolean,
     topChromeOverlay: (@Composable () -> Unit)?,
     bottomBannerOverlay: (@Composable () -> Unit)?,
+    showChallengeBanner: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -147,7 +148,9 @@ internal fun ProofCameraViewport(
         }
         Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
             topChromeOverlay?.invoke()
-            ProofChallengeBanner(antiCheatChallenge, onSwapChallenge, Modifier.fillMaxWidth())
+            if (showChallengeBanner) {
+                ProofChallengeBanner(antiCheatChallenge, onSwapChallenge, Modifier.fillMaxWidth())
+            }
         }
         Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             bottomBannerOverlay?.invoke()

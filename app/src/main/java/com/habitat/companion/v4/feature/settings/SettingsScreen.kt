@@ -15,6 +15,7 @@ import com.habitat.companion.v4.core.design.components.LocalFrictionGate
 import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
+import com.habitat.companion.v4.core.domain.friction.FrictionDirection
 import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,10 +88,12 @@ fun SettingsScreen(
         if (frictionGate != null) {
             frictionGate.request(
                 ruleId = FrictionRuleRegistry.PROOF_VERIFICATION_TOGGLE,
-                changeSummary = pending.summary,
-                onConfirmed = viewModel::confirmPendingFriction,
+                direction = FrictionDirection.LOOSENING,
+                beforeValue = "Protected",
+                afterValue = pending.summary,
+                titleOverride = pending.summary,
+                onConfirm = viewModel::confirmPendingFriction,
             )
-            viewModel.dismissPendingFriction()
         }
     }
 

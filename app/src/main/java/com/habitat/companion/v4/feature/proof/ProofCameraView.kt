@@ -27,6 +27,7 @@ internal fun ProofCameraView(
     fullscreen: Boolean = false,
     topChromeOverlay: (@Composable () -> Unit)? = null,
     bottomBannerOverlay: (@Composable () -> Unit)? = null,
+    showChallengeBanner: Boolean = true,
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
@@ -55,5 +56,6 @@ internal fun ProofCameraView(
         fullscreen = fullscreen,
         topChromeOverlay = topChromeOverlay,
         bottomBannerOverlay = bottomBannerOverlay,
+        showChallengeBanner = showChallengeBanner,
     )
 }

@@ -153,6 +153,15 @@
     public static ** valueOf(java.lang.String);
 }
 
+-keepclassmembers class com.habitat.companion.v4.core.domain.tags.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.tags.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.tags.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.tags.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.tags.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Preserve source file/line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

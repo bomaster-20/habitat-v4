@@ -118,7 +118,7 @@ fun FocusDialScreen(
                         style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(6.dp))
-                    HabitatWigglyDialCanvas(selectedMinutes, cap, tickStep, viewModel::selectDuration, Modifier.testTag("focus_wiggly_dial"))
+                    HabitatWigglyDialCanvas(selectedMinutes, viewModel::selectDuration, cap, tickStep, Modifier.testTag("focus_wiggly_dial"))
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {

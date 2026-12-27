@@ -7,14 +7,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.timebank.BumTimeCategory
 
@@ -26,7 +28,7 @@ internal fun SettingsDailyCapsCard(
     HabitatSurfaceCard {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Daily Earning Caps", style = MaterialTheme.typography.titleMedium)
-            com.habitat.companion.v4.core.design.components.HabitatFrictionBadge(com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry.DAILY_CAP)
+            HabitatFrictionBadge(FrictionRuleRegistry.DAILY_CAP)
         }
         Text(
             text = "Prevents grinding one easy bucket. Raising a cap triggers the 30s countdown.",
@@ -49,16 +51,18 @@ private fun CapRow(label: String, value: Int, onChange: (Int) -> Unit) {
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HabitatLiquidButton(
                 onClick = { onChange((value - 5).coerceIn(15, 240)) },
                 enabled = value > 15,
+                outlined = true,
                 modifier = Modifier.testTag("setting_cap_${label.lowercase()}_minus"),
             ) { Text("−5", style = MaterialTheme.typography.labelLarge.tabular()) }
             Text("${value}m", style = MaterialTheme.typography.titleSmall.tabular())
-            TextButton(
+            HabitatLiquidButton(
                 onClick = { onChange((value + 5).coerceIn(15, 240)) },
                 enabled = value < 240,
+                tonal = true,
                 modifier = Modifier.testTag("setting_cap_${label.lowercase()}_plus"),
             ) { Text("+5", style = MaterialTheme.typography.labelLarge.tabular()) }
         }

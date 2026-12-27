@@ -17,14 +17,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Savings
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +44,8 @@ import com.habitat.companion.v4.core.design.components.HabitatProgressBar
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LiveCountdownText
 import com.habitat.companion.v4.core.design.components.LocalFrictionGate
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidSlider
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
@@ -55,7 +54,6 @@ import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.model.HabitatProgressStyle
-import com.habitat.companion.v4.core.domain.timebank.BumTimeCategory
 import kotlin.math.roundToInt
 
 /** Overhauled Bum Time Bank Wallet / Exchange sheet with Slider, Before->After, Fri–Sat Piggy Bank, and wavy caps. */
@@ -97,8 +95,8 @@ fun BumTimeBankSheet(
                     Text("Bum Time Wallet", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
                     Text("Earn from deep work · spend cleanly · zero free printing", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("bank_history_btn")) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    HabitatLiquidButton(onClick = onOpenHistory, outlined = true, modifier = Modifier.testTag("bank_history_btn")) {
                         Text("History", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                     HabitatIconButton(onClick = onDismiss, idleIcon = Icons.Outlined.Close, contentDescription = "Close", motionKind = IconMotionKind.SPRING_POP)
@@ -132,8 +130,8 @@ fun BumTimeBankSheet(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("ACTIVE UNLOCK SESSION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.onPrimaryContainer)
                         LiveCountdownText(endsAtEpochMs = active.endsAtEpochMs, prefix = "Time left: ", style = MaterialTheme.typography.headlineMedium, color = cs.onPrimaryContainer)
-                        Button(onClick = viewModel::earlyRelock, modifier = Modifier.fillMaxWidth().testTag("bank_early_relock_btn")) {
-                            Text("Early Re-Lock & Refund Unused", maxLines = 1)
+                        HabitatLiquidButton(onClick = viewModel::earlyRelock, modifier = Modifier.fillMaxWidth().testTag("bank_early_relock_btn")) {
+                            Text("Early Re-Lock & Refund Unused", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -153,23 +151,22 @@ fun BumTimeBankSheet(
                                     color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
                                     border = BorderStroke(tokens.hairlineWidth, if (selected) cs.primary else cs.outlineVariant),
                                 ) {
-                                    Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                                         Text("${mins}m", style = MaterialTheme.typography.labelLarge.tabular().copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) cs.onPrimaryContainer else cs.onSurface, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
                                     }
                                 }
                             }
                         }
-                        Slider(
+                        HabitatLiquidSlider(
                             value = pendingUnlockMinutes.toFloat(),
                             onValueChange = { pendingUnlockMinutes = ((it / 5f).roundToInt() * 5).coerceIn(5, 120) },
                             valueRange = 5f..120f,
                             steps = 22,
                             modifier = Modifier.fillMaxWidth().testTag("bank_unlock_slider"),
                         )
-                        Button(
+                        HabitatLiquidButton(
                             onClick = { frictionUnlockOpen = true },
                             enabled = available >= pendingUnlockMinutes,
-                            shape = CircleShape,
                             modifier = Modifier.fillMaxWidth().testTag("bank_unlock_confirm_btn"),
                         ) {
                             Text(
@@ -209,13 +206,14 @@ fun BumTimeBankSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${cap.category.label}: ${cap.earnedTodayMinutes}/${cap.capMinutes}m", style = MaterialTheme.typography.bodySmall.tabular())
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("−15", style = MaterialTheme.typography.labelSmall, color = cs.primary, modifier = Modifier.clip(CircleShape).clickable { viewModel.updateCategoryCap(cap.category, cap.capMinutes - 15) }.padding(horizontal = 8.dp, vertical = 4.dp))
-                            Text(
-                                "+15",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = cs.error,
-                                modifier = Modifier.clip(CircleShape).clickable {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HabitatLiquidButton(
+                                onClick = { viewModel.updateCategoryCap(cap.category, cap.capMinutes - 15) },
+                                outlined = true,
+                                modifier = Modifier.testTag("bank_cap_minus_${cap.category.name.lowercase()}"),
+                            ) { Text("−15", style = MaterialTheme.typography.labelSmall.tabular(), maxLines = 1, softWrap = false) }
+                            HabitatLiquidButton(
+                                onClick = {
                                     val nextCap = cap.capMinutes + 15
                                     val dir = FrictionRuleRegistry.classifyNumericIncrease(cap.capMinutes, nextCap)
                                     if (gate != null) {
@@ -223,8 +221,11 @@ fun BumTimeBankSheet(
                                             viewModel.updateCategoryCap(cap.category, nextCap)
                                         }
                                     } else viewModel.updateCategoryCap(cap.category, nextCap)
-                                }.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
+                                },
+                                tonal = true,
+                                contentColor = cs.error,
+                                modifier = Modifier.testTag("bank_cap_plus_${cap.category.name.lowercase()}"),
+                            ) { Text("+15", style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold), maxLines = 1, softWrap = false) }
                         }
                     }
                     HabitatProgressBar(progress = cap.progress, styleOverride = HabitatProgressStyle.WAVY_EXPRESSIVE, height = 8.dp)

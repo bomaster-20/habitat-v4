@@ -23,9 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.data.media.ProofPhotoStore
 import com.habitat.companion.v4.core.design.components.LocalDownscaledImage
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
@@ -213,17 +212,20 @@ fun ProofBottomDrawer(
                     }
                 }
 
+                val isPeek = drawerHeight.value < snapPoints[0] + 72f
                 val bottomBannerContent: @Composable () -> Unit = {
-                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        rareQuip?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                        if (!state.hasApiKey && state.settings.proofVerificationEnabled && state.lastResult == null) {
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f), border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings)) {
-                                Text("No Gemini key yet — saves to Pending. Tap for Settings.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                    if (!isPeek) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            rareQuip?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            if (!state.hasApiKey && state.settings.proofVerificationEnabled && state.lastResult == null) {
+                                Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f), border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)), modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenSettings)) {
+                                    Text("No Gemini key yet — saves to Pending. Tap for Settings.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp))
+                                }
                             }
-                        }
-                        cameraError?.let { err ->
-                            Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
-                                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(8.dp))
+                            cameraError?.let { err ->
+                                Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer) {
+                                    Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(8.dp))
+                                }
                             }
                         }
                     }
@@ -233,7 +235,7 @@ fun ProofBottomDrawer(
                     Column(modifier = Modifier.fillMaxSize()) {
                         topHeaderContent()
                         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                            ProofLastFiveSnippet(state.proofs) { onClose(); onOpenFullProofLog() }
+                            ProofLastFiveSnippet(proofs = state.proofs, onOpenFullProofLog = { onClose(); onOpenFullProofLog() })
                         }
                     }
                 } else if (capturedPath == null && state.lastResult == null) {
@@ -241,15 +243,16 @@ fun ProofBottomDrawer(
                         photoStore, state.antiCheatChallenge, viewModel::swapChallenge,
                         onCaptured = { path -> cameraError = null; haptics.cameraSnap(); viewModel.onPhotoSelected(path, true) },
                         onCaptureError = { cameraError = it }, doubleTapFlipEnabled = state.settings.themeConfig.cameraDoubleTapFlipEnabled,
-                        fullscreen = true, topChromeOverlay = topHeaderContent, bottomBannerOverlay = bottomBannerContent, modifier = Modifier.fillMaxSize(),
+                        fullscreen = true, topChromeOverlay = topHeaderContent, bottomBannerOverlay = bottomBannerContent,
+                        showChallengeBanner = !isPeek, modifier = Modifier.fillMaxSize(),
                     )
                 } else {
                     if (capturedPath != null) LocalDownscaledImage(capturedPath, ProofPhotoStore.PREVIEW_EDGE_PX, "Captured live proof", Modifier.fillMaxSize())
                     else Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 68.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         VerdictCardSection(state.lastResult, state.feedbackMessage)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = { showLastFive = true }, shape = CircleShape, modifier = Modifier.weight(1f)) { Text("Recent 5", maxLines = 1, softWrap = false) }
-                            Button(onClick = viewModel::resetSubmission, shape = CircleShape, modifier = Modifier.weight(1f)) { Text("Snap Again", maxLines = 1, softWrap = false) }
+                            HabitatLiquidButton(onClick = { showLastFive = true }, outlined = true, modifier = Modifier.weight(1f)) { Text("Recent 5", maxLines = 1, softWrap = false) }
+                            HabitatLiquidButton(onClick = viewModel::resetSubmission, modifier = Modifier.weight(1f)) { Text("Snap Again", maxLines = 1, softWrap = false) }
                         }
                     }
                     Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) { topHeaderContent() }

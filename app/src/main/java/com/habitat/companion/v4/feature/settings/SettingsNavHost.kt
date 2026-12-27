@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -35,11 +34,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand
+import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
+import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.feature.settings.studio.ThemeStudioScreen
@@ -188,6 +197,9 @@ private fun SettingsDetailPane(
                     proofLogSlot()
                 }
                 SettingsRoute.HELP -> {
+                    val undo = LocalHabitatUndo.current
+                    val haptics = rememberHabitatHaptics()
+                    var secretTaps by remember { mutableIntStateOf(0) }
                     HabitatSurfaceCard(useContainerHigh = true) {
                         Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -196,8 +208,8 @@ private fun SettingsDetailPane(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Button(onClick = onOpenSetupWizard, shape = CircleShape, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
-                            Text("Open Setup Wizard")
+                        HabitatLiquidButton(onClick = onOpenSetupWizard, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
+                            Text("Open Setup Wizard", maxLines = 1, softWrap = false)
                         }
                     }
                     HabitatSurfaceCard {
@@ -207,6 +219,40 @@ private fun SettingsDetailPane(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    HabitatSurfaceCard {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(MaterialTheme.shapes.small)
+                                .clickable {
+                                    haptics.tick()
+                                    secretTaps = (secretTaps + 1).let { if (it > 7) 1 else it }
+                                    if (secretTaps == 7) {
+                                        haptics.milestone()
+                                        undo?.showMessage("Habitat V4 v0.1.8-dev — built for focused days.")
+                                    }
+                                }
+                                .padding(vertical = 6.dp)
+                                .testTag("settings_version_secret_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Habitat V4 · v0.1.8-dev (Slice 4.6)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                repeat(7) { idx ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(5.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (idx < secretTaps) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
+                                            ),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 SettingsRoute.STUDIO -> Unit

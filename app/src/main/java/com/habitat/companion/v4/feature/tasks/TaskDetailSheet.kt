@@ -45,6 +45,7 @@ import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.domain.friction.FrictionDirection
 import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
@@ -152,8 +153,11 @@ internal fun TaskDetailSheet(
                         if (!next) {
                             frictionGate?.request(
                                 ruleId = FrictionRuleRegistry.TASK_AI_PROOF_TOGGLE,
-                                changeSummary = "Disable Gemini AI proof verification for '${task.title}'",
-                                onConfirmed = { onSetAiProof(false) },
+                                direction = FrictionDirection.LOOSENING,
+                                beforeValue = "Required",
+                                afterValue = "Exempt",
+                                titleOverride = "Disable AI proof for '${task.title}'",
+                                onConfirm = { onSetAiProof(false) },
                             )
                         } else {
                             onSetAiProof(true)

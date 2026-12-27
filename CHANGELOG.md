@@ -1,8 +1,32 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.7-dev` (Slices `0` – `4.5`)  
+**Build Line:** `v0.1.8-dev` (Slices `0` – `4.6`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 4.6 — Zero Bottom Snackbars, App-Wide Liquid M3E Spine, 2-Step Voice Yap, 24 Tag Presets, Overlap Packer & Studio Multi-Tap
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Zero Bottom Snackbars (`TasksScreen` migrated off `SnackbarHost`/`showSnackbar` to `LocalHabitatUndo` morphing pill with safe `undoCandidate` clearing) | `[x]` | `[x]` | `[ ]` |
+| App-Wide Liquid M3E Spine (`HabitatLiquidButton`, `HabitatLiquidButtonGroup`, `HabitatLiquidToggle`, `HabitatLiquidSlider` across `Today`, `Ledger`, `Settings`, `Studio`, `Proof`, `Calendar`, `VoiceYap`) | `[x]` | `[x]` | `[ ]` |
+| 2-Step `VoiceYapSheet` (Step 1: `HabitatVoiceYapOrb` + zero-alloc waveform + EN/AR/Auto + Local/AI selector; Step 2: `VoiceYapReviewStep` checkboxes, `30m` default, `Split ×1..×3`, reward preview) | `[x]` | `[x]` | `[ ]` |
+| 24 Built-In Searchable Tag Presets (`HabitatTagPresets`, zero Room schema bump, indexed in Global Search, wired in `VoiceYapReviewStep` & `CalendarEventSheet`) | `[x]` | `[x]` | `[ ]` |
+| Aggressive EN/AR Clause Splitter (`YapSplitParser` with `SPLIT_REGEX`, duration extraction, `30m` default, `splitFactor` & calendar routing) | `[x]` | `[x]` | `[ ]` |
+| Opaque `TaskCard` Foreground (`alpha = 1f`), Emerald `+Xm` Bum Time Badge & Collapse-Then-Explode Scale Squeeze | `[x]` | `[x]` | `[ ]` |
+| `CalendarOverlapPacker` Interval Sweep + Overlap Indicator & `ActivityHeatmapSheet` (`M/W/F` labels, current-week auto-scroll, metric cycle, animated cell breakdown) | `[x]` | `[x]` | `[ ]` |
+| Bottom Drag-to-Expand CameraX Peek Overlap Fix (`showChallengeBanner` hidden in peek mode, tightened padding, `HabitatLiquidButton` verdict actions) | `[x]` | `[x]` | `[ ]` |
+| Flattened Studio Workbench (zero nested accordions, merged `Feel & Test` `×1..×10` using monotonic `SystemClock.elapsedRealtime()`, Undo/Reset in pinned preview, faint `1..7` secret tap dots) | `[x]` | `[x]` | `[ ]` |
+| `SettingsGeminiCard` Friction Badges (`PROOF_STRICTNESS`, `PROOF_VERIFICATION_TOGGLE`), `SettingsHomeScreen` status-bar gradient scrim, `SettingsNavHost` `v0.1.8-dev` secret tap row | `[x]` | `[x]` | `[ ]` |
+| `Tasks.org` SQL Safety Verified (`TasksOrgCursorReader` + `TasksOrgQuerySpec` with zero bare `deleted`, dynamic `cursor.columnNames`, typed `HabitatResult`) | `[x]` | `[x]` | `[ ]` |
+| Focused JVM Unit Tests (`YapParsingAndTagPresetsTest`, `CalendarOverlapPackerTest`, `ShapeMorphMultiTapTest`) | `[x]` | `[x]` | `[ ]` |
+
+### Security & Privacy
+- **Zero new `<uses-permission>` entries.** Existing `<queries>` preserved unchanged.
+- Room stays strictly at `v6` (`1.json`–`6.json` untouched; zero destructive fallback).
+- Added R8 `-keep` rules for `core.domain.tags.**` in `app/proguard-rules.pro`.
 
 ---
 
@@ -260,3 +284,4 @@
 | Slice 3.8b: Permanent Morph + Skew, Haptics, Boat-Tilt & Bundled Fonts | [x] | [x] | [ ] |
 | Slice 4: 20-Hack Sync, Phase 1 Morphs, R/W Calendar, Heatmap & 9 Icons | [x] | [x] | [ ] |
 | Slice 4.5: Floating Chrome, Floating CameraX, Tasks.org Overdue & Studio Tweaks | [x] | [x] | [ ] |
+| Slice 4.6: Zero Snackbars, Liquid M3E Spine, 2-Step Voice Yap, 24 Tags & Studio Multi-Tap | [x] | [x] | [ ] |

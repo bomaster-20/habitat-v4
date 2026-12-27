@@ -27,18 +27,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChipRow
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphTextButton
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
+import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.calendar.CalendarAccountInfo
 import com.habitat.companion.v4.core.domain.calendar.CalendarAgendaFormatter
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventDraft
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventInstance
 import com.habitat.companion.v4.core.domain.calendar.CalendarReminderOption
+import com.habitat.companion.v4.core.domain.tags.HabitatTagPresets
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -84,8 +92,9 @@ fun CalendarEventSheet(
         )
     }
     var durationMinutes by remember {
-        mutableIntStateOf(editingEvent?.durationMinutes?.coerceIn(15, 240) ?: 60)
+        mutableIntStateOf(editingEvent?.durationMinutes?.coerceIn(15, 240) ?: 30)
     }
+    var selectedTagId by remember { mutableStateOf<String?>(null) }
     var recurringPromptOpen by remember { mutableStateOf(false) }
 
     fun buildDraft(updateWholeSeries: Boolean): CalendarEventDraft {
@@ -181,11 +190,32 @@ fun CalendarEventSheet(
                     onSelect = { startHour = it },
                 )
                 HabitatMorphChipRow(
-                    items = listOf(30, 45, 60, 90, 120),
+                    items = listOf(15, 30, 45, 60, 90),
                     selectedItem = durationMinutes,
                     labelOf = { "${it}m" },
                     onSelect = { durationMinutes = it },
                 )
+            }
+
+            Text("Quick Tag Preset", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val tokens = LocalHabitatDesignTokens.current
+                val cs = MaterialTheme.colorScheme
+                HabitatTagPresets.all.take(12).forEach { preset ->
+                    val picked = selectedTagId == preset.id
+                    Surface(
+                        shape = CircleShape,
+                        color = if (picked) cs.primaryContainer else cs.surfaceContainerHigh,
+                        border = BorderStroke(tokens.hairlineWidth, if (picked) cs.primary else cs.outlineVariant),
+                        modifier = Modifier.clip(CircleShape).clickable {
+                            selectedTagId = preset.id
+                            if (title.isBlank()) title = preset.label
+                            durationMinutes = preset.defaultMinutes.coerceIn(15, 120)
+                        },
+                    ) {
+                        Text("#${preset.label}", style = MaterialTheme.typography.labelSmall, color = if (picked) cs.onPrimaryContainer else cs.onSurface, maxLines = 1, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                }
             }
 
             Text("Reminder", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -199,22 +229,20 @@ fun CalendarEventSheet(
             Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (editingEvent != null && onDelete != null) {
-                    HabitatMorphButton(
-                        actionId = HabitatActionId.DELETE_ITEM,
+                    HabitatLiquidButton(
                         onClick = { onDelete(editingEvent) },
                         outlined = true,
                         contentColor = MaterialTheme.colorScheme.error,
-                    ) { Text("Delete") }
+                    ) { Text("Delete", maxLines = 1, softWrap = false) }
                 }
-                HabitatMorphButton(
-                    actionId = HabitatActionId.ADD_EVENT,
+                HabitatLiquidButton(
                     enabled = calendarId > 0L && title.isNotBlank(),
                     onClick = {
                         if (editingEvent?.hasRecurrenceRule == true) recurringPromptOpen = true
                         else onSave(buildDraft(updateWholeSeries = false))
                     },
                     modifier = Modifier.weight(1f).testTag("cal_event_save_btn"),
-                ) { Text(if (editingEvent == null) "Save Event" else "Update Event") }
+                ) { Text(if (editingEvent == null) "Save Event" else "Update Event", maxLines = 1, softWrap = false) }
             }
         }
     }

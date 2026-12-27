@@ -4,8 +4,8 @@ import com.habitat.companion.v4.core.domain.proof.ProofRecord
 import com.habitat.companion.v4.core.domain.proof.ProofStatus
 import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.time.FakeClock
-import com.habitat.companion.v4.feature.proof.FloatingProofWindowMath
 import com.habitat.companion.v4.feature.proof.LastFiveFilter
+import com.habitat.companion.v4.feature.proof.ProofDrawerSnapMath
 import com.habitat.companion.v4.feature.proof.ProofLastFiveFilterMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,17 +22,17 @@ class FloatingProofOverlayTest {
     )
 
     @Test
-    fun clampHeightRespectsMin160AndMax78Percent() {
-        assertEquals(160f, FloatingProofWindowMath.clampHeightDp(80f, 800f), 0.01f)
-        assertEquals(624f, FloatingProofWindowMath.clampHeightDp(900f, 800f), 0.01f)
-        assertEquals(360f, FloatingProofWindowMath.clampHeightDp(360f, 800f), 0.01f)
+    fun clampHeightRespectsPeek32AndExpanded85Percent() {
+        assertEquals(256f, ProofDrawerSnapMath.clampHeightDp(80f, 800f), 0.01f)
+        assertEquals(680f, ProofDrawerSnapMath.clampHeightDp(900f, 800f), 0.01f)
+        assertEquals(360f, ProofDrawerSnapMath.clampHeightDp(360f, 800f), 0.01f)
     }
 
     @Test
-    fun swipeDownDismissesOnHighVelocityOrDistanceOnly() {
-        assertTrue(FloatingProofWindowMath.shouldDismissOnSwipeDown(1300f, 20f))
-        assertTrue(FloatingProofWindowMath.shouldDismissOnSwipeDown(100f, 160f))
-        assertFalse(FloatingProofWindowMath.shouldDismissOnSwipeDown(300f, 40f))
+    fun swipeDownDismissesOnHighVelocityNearPeekOnly() {
+        assertTrue(ProofDrawerSnapMath.shouldDismiss(velocityDownPx = 1300f, heightDp = 260f, peekDp = 256f))
+        assertFalse(ProofDrawerSnapMath.shouldDismiss(velocityDownPx = 1300f, heightDp = 500f, peekDp = 256f))
+        assertFalse(ProofDrawerSnapMath.shouldDismiss(velocityDownPx = 300f, heightDp = 256f, peekDp = 256f))
     }
 
     @Test

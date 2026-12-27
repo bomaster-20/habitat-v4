@@ -8,12 +8,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -96,7 +95,7 @@ internal fun StudioHapticsPanel(
 
 @Composable
 private fun TestPadBtn(label: String, modifier: Modifier, tag: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, shape = CircleShape, modifier = modifier.testTag(tag)) {
+    HabitatLiquidButton(onClick = onClick, outlined = true, modifier = modifier.testTag(tag)) {
         Text(label, maxLines = 1, softWrap = false)
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
@@ -111,14 +112,18 @@ internal fun SettingsHomeScreen(
     val mainRoutes = remember { SettingsRoute.entries.filterNot { it.isFooter } }
     val footerRoute = remember { SettingsRoute.entries.first { it.isFooter } }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(top = 50.dp, start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 104.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    val scrimBrush = remember(cs.background) {
+        Brush.verticalGradient(listOf(cs.background.copy(alpha = 0.92f), cs.background.copy(alpha = 0f)))
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(top = 50.dp, start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
         // Overhauled 52dp elevated rounded-pill Search Bar (NO "Settings" title header!)
         Surface(
             shape = CircleShape,
@@ -217,6 +222,15 @@ internal fun SettingsHomeScreen(
                 modifier = Modifier.clip(CircleShape).clickable(onClick = onOpenSetupWizard).padding(horizontal = 12.dp, vertical = 8.dp),
             )
         }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .height(22.dp)
+                .background(scrimBrush)
+                .align(Alignment.TopCenter),
+        )
     }
 }
 

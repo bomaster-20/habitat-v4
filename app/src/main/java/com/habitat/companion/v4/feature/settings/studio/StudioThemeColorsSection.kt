@@ -7,20 +7,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,13 +64,12 @@ internal fun StudioThemeColorsSection(
         testTag = "studio_sec_theme_colors",
         onResetSection = onReset,
     ) {
-        Button(
+        HabitatLiquidButton(
             onClick = onOpenGallery,
-            shape = CircleShape,
             modifier = Modifier.fillMaxWidth().testTag("studio_open_theme_gallery"),
         ) {
             Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("  24 Themes Gallery (AA Cards)", maxLines = 1, softWrap = false)
+            Text("24 Themes Gallery (AA Cards)", maxLines = 1, softWrap = false)
         }
         Text("Display Mode", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,13 +107,13 @@ internal fun StudioThemeColorsSection(
                 enabled = !config.themeLocked,
                 modifier = Modifier.weight(1f),
             )
-            OutlinedButton(onClick = onReroll, enabled = !config.themeLocked, shape = CircleShape) {
+            HabitatLiquidButton(onClick = onReroll, enabled = !config.themeLocked, outlined = true) {
                 Icon(Icons.Outlined.Shuffle, contentDescription = "Reroll", modifier = Modifier.size(16.dp))
             }
-            OutlinedButton(onClick = onUndo, enabled = canUndo, shape = CircleShape) {
+            HabitatLiquidButton(onClick = onUndo, enabled = canUndo, outlined = true) {
                 Icon(Icons.AutoMirrored.Outlined.Undo, contentDescription = "Undo", modifier = Modifier.size(16.dp))
             }
-            OutlinedButton(onClick = onToggleLock, shape = CircleShape) {
+            HabitatLiquidButton(onClick = onToggleLock, outlined = true) {
                 Icon(if (config.themeLocked) Icons.Outlined.Lock else Icons.Outlined.LockOpen, contentDescription = "Lock", modifier = Modifier.size(16.dp))
             }
         }

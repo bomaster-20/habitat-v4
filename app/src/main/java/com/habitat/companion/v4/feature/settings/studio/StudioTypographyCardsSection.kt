@@ -8,11 +8,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -74,15 +73,15 @@ internal fun StudioTypographyCardsSection(
         Text(config.fontPairing.tagline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+            HabitatLiquidButton(
                 onClick = { fontPicker.launch(arrayOf("font/ttf", "font/otf", "application/octet-stream")) },
-                shape = CircleShape,
+                outlined = true,
                 modifier = Modifier.weight(1f).testTag("studio_import_font_btn"),
             ) {
                 Text("Import .ttf/.otf", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             if (config.customFontPath != null) {
-                OutlinedButton(onClick = { onCustomFontPath(null) }, shape = CircleShape) {
+                HabitatLiquidButton(onClick = { onCustomFontPath(null) }, outlined = true) {
                     Text("Reset Font", maxLines = 1, softWrap = false)
                 }
             }

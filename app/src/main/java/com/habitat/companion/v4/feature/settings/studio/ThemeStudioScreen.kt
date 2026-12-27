@@ -11,11 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +69,10 @@ internal fun ThemeStudioScreen(
             config = config,
             visible = previewVisible,
             pulseActive = cardPulseActive,
+            canUndo = state.canUndoTheme,
+            onUndo = viewModel.studio::undoTheme,
+            onReset = viewModel.studio::resetAppearance,
+            onBurstTrigger = { cardPulseActive = true; viewModel.triggerCelebrationPreview() },
             onToggleVisible = { previewVisible = !previewVisible },
         )
     }
@@ -189,22 +190,8 @@ internal fun ThemeStudioScreen(
                         }
                     }
                 }
-                item(key = "studio_bottom_pad") { Spacer(Modifier.height(12.dp)) }
+                item(key = "studio_bottom_pad") { Spacer(Modifier.height(92.dp)) }
             }
-
-            // Sticky Bottom Workbench Dock (no double nav bar inside Studio!)
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { galleryOpen = true }, shape = CircleShape, modifier = Modifier.weight(1.2f).testTag("studio_dock_gallery")) {
-                    Text("Gallery (24)", maxLines = 1, softWrap = false)
-                }
-                OutlinedButton(onClick = viewModel.studio::undoTheme, enabled = state.canUndoTheme, shape = CircleShape, modifier = Modifier.weight(0.9f)) {
-                    Text("Undo", maxLines = 1, softWrap = false)
-                }
-                OutlinedButton(onClick = { viewModel.studio.resetAppearance() }, shape = CircleShape, modifier = Modifier.weight(0.9f)) {
-                    Text("Reset", maxLines = 1, softWrap = false)
-                }
-            }
-            Spacer(Modifier.height(14.dp))
         }
     }
 

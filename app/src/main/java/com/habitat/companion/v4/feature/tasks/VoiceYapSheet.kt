@@ -4,8 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,16 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,24 +33,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.habitat.companion.v4.core.design.components.HabitatProgressBar
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChip
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButtonGroup
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidToggle
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
-import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
-import com.habitat.companion.v4.core.design.motion.IconMotionKind
-import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.design.yap.HabitatVoiceYapOrb
+import com.habitat.companion.v4.core.design.yap.HabitatVoiceWaveformStrip
 import com.habitat.companion.v4.core.domain.model.SpeechLanguageMode
+import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
+import com.habitat.companion.v4.core.domain.yap.YapReviewItem
+import com.habitat.companion.v4.core.domain.yap.YapSplitParser
 import com.habitat.companion.v4.integration.speech.HabitatSpeechController
 
 /**
- * Custom in-app continuous SpeechRecognizer Yap Window.
- * Live RMS HabitatProgressBar, partial + committed transcript, EN/AR/Auto chips,
- * auto-restart toggle, RECORD_AUDIO runtime permission flow with manual text fallback,
- * zero audio saved/uploaded, clean stop() on dispose.
+ * 2-Step Morphing Voice Yap Window:
+ * Step 1: Liquid ShapeMorphCache Mic Orb + zero-alloc RMS waveform + Local/AI selector.
+ * Step 2: Mandatory Quick Review with checkboxes, 30m default, Split ×1..×3 & 24 Tag Presets.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,153 +61,135 @@ fun VoiceYapSheet(
     hintText: String = "Yap freely… pauses won't cut you off.",
     onApplyTranscript: (String) -> Unit,
     onDismiss: () -> Unit,
+    onApplyBatch: ((List<ParsedTaskDump>) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val tokens = LocalHabitatDesignTokens.current
+    val cs = MaterialTheme.colorScheme
     val state by controller.state.collectAsStateWithLifecycle()
     var language by remember { mutableStateOf(initialLanguage) }
     var autoRestart by remember { mutableStateOf(initialAutoRestart) }
-    var micTrigger by remember { mutableIntStateOf(0) }
+    var useAiBadge by remember { mutableStateOf(false) }
+    var step by remember { mutableIntStateOf(0) } // 0 = Yap, 1 = Quick Review
+    var reviewItems by remember { mutableStateOf<List<YapReviewItem>>(emptyList()) }
     var permissionDenied by remember { mutableStateOf(false) }
 
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             permissionDenied = false
-            micTrigger++
             controller.start(language, autoRestart)
         } else {
             permissionDenied = true
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { controller.stop() }
+    DisposableEffect(Unit) { onDispose { controller.stop() } }
+
+    val toggleListen = {
+        if (state.isListening) controller.stop()
+        else {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (granted) controller.start(language, autoRestart)
+            else micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
     }
 
     ModalBottomSheet(
         onDismissRequest = { controller.stop(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         dragHandle = { HabitatMorphSheetHandle() },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = cs.surfaceContainerLow,
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-                .testTag("voice_yap_sheet"),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 26.dp).testTag("voice_yap_sheet"),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Voice Yap Window", style = MaterialTheme.typography.titleLarge)
-                    Text(hintText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (step == 0) "Voice Yap" else "Review Tasks", style = MaterialTheme.typography.titleLarge)
+                    Text(if (step == 0) hintText else "Split, tag & confirm before saving.", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
-                HabitatMorphIconButton(
-                    actionId = HabitatActionId.CLOSE_SHEET,
-                    onClick = { controller.stop(); onDismiss() },
-                    contentDescription = "Close yap window",
-                )
+                HabitatMorphIconButton(actionId = HabitatActionId.CLOSE_SHEET, onClick = { controller.stop(); onDismiss() }, contentDescription = "Close yap window")
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SpeechLanguageMode.entries.forEach { mode ->
-                    HabitatMorphChip(
-                        label = mode.label,
-                        selected = language == mode,
-                        onClick = { language = mode },
-                        testTag = "yap_lang_${mode.name.lowercase()}",
-                    )
-                }
-            }
-
-            Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(tokens.hairlineWidth, if (state.isListening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HabitatMorphIcon(
-                            idleIcon = Icons.Outlined.Mic,
-                            activeIcon = Icons.Filled.Stop,
-                            active = state.isListening,
-                            trigger = micTrigger,
-                            passiveKey = state.isListening,
-                            motionKind = IconMotionKind.SPRING_POP,
-                            tint = if (state.isListening) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            contentDescription = "Microphone state",
-                            iconSize = 22.dp,
+            AnimatedContent(targetState = step, label = "voice_yap_step") { activeStep ->
+                if (activeStep == 0) {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        val modes = SpeechLanguageMode.entries
+                        HabitatLiquidButtonGroup(
+                            options = modes.map { it.label },
+                            selectedIndex = modes.indexOf(language),
+                            onSelect = { idx -> language = modes[idx] },
+                            modifier = Modifier.testTag("yap_lang_group"),
                         )
+                        HabitatVoiceYapOrb(listening = state.isListening, rmsNormalized = state.rmsNormalized, onClick = toggleListen)
+                        HabitatVoiceWaveformStrip(listening = state.isListening, rmsNormalized = state.rmsNormalized)
                         Text(
                             when {
-                                state.isListening -> "Listening continuously…"
-                                permissionDenied -> "Mic permission denied — type below instead."
+                                state.isListening -> "Listening continuously… tap orb to pause"
+                                permissionDenied -> "Mic permission denied — type freely below."
                                 !state.isAvailable -> "Speech service unavailable — type below."
-                                else -> "Tap Listen to start (zero audio stored)."
+                                else -> "Tap orb to talk (zero audio saved)."
                             },
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = cs.onSurfaceVariant,
                         )
-                    }
-                    HabitatProgressBar(progress = if (state.isListening) state.rmsNormalized.coerceIn(0.04f, 1f) else 0f, height = 8.dp)
-                }
-            }
-
-            OutlinedTextField(
-                value = state.combinedTranscript,
-                onValueChange = controller::setTranscript,
-                modifier = Modifier.fillMaxWidth().testTag("yap_transcript_input"),
-                placeholder = { Text("Your words appear live here — or type directly.") },
-                minLines = 3,
-                maxLines = 5,
-            )
-
-            state.errorMessage?.let { err ->
-                Text(err, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Auto-restart after pauses", style = MaterialTheme.typography.bodyMedium)
-                HabitatMorphSwitch(checked = autoRestart, onCheckedChange = { autoRestart = it })
-            }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                HabitatMorphButton(
-                    actionId = HabitatActionId.VOICE_YAP,
-                    outlined = true,
-                    onClick = {
-                        if (state.isListening) {
-                            micTrigger++
-                            controller.stop()
-                        } else {
-                            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                            if (granted) {
-                                micTrigger++
-                                controller.start(language, autoRestart)
-                            } else {
-                                micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        OutlinedTextField(
+                            value = state.combinedTranscript,
+                            onValueChange = controller::setTranscript,
+                            modifier = Modifier.fillMaxWidth().testTag("yap_transcript_input"),
+                            placeholder = { Text("e.g. Solve 30 anatomy MCQs and then review physio slides 60m") },
+                            minLines = 3,
+                            maxLines = 5,
+                        )
+                        state.errorMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = cs.tertiary) }
+                        HabitatLiquidButtonGroup(
+                            options = listOf("Local Split", "AI Tag Hint"),
+                            selectedIndex = if (useAiBadge) 1 else 0,
+                            onSelect = { useAiBadge = it == 1 },
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Auto-restart after pauses", style = MaterialTheme.typography.bodyMedium)
+                            HabitatLiquidToggle(checked = autoRestart, onCheckedChange = { autoRestart = it })
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            HabitatLiquidButton(onClick = toggleListen, outlined = true, modifier = Modifier.weight(1f).testTag("yap_toggle_listen")) {
+                                Text(if (state.isListening) "Stop" else "Listen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                            HabitatLiquidButton(
+                                onClick = {
+                                    controller.stop()
+                                    val text = state.combinedTranscript.trim()
+                                    reviewItems = YapSplitParser.parseToReviewItems(text, System.currentTimeMillis())
+                                    step = 1
+                                },
+                                enabled = state.combinedTranscript.isNotBlank(),
+                                modifier = Modifier.weight(1.2f).testTag("yap_review_next_btn"),
+                            ) {
+                                Text("Quick Review →", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                    },
-                    modifier = Modifier.weight(1f).testTag("yap_toggle_listen"),
-                ) {
-                    Text(if (state.isListening) "Stop" else "Listen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                }
-                HabitatMorphButton(
-                    actionId = HabitatActionId.COMPLETE_TASK,
-                    onClick = {
-                        val finalText = state.combinedTranscript.trim()
-                        controller.stop()
-                        if (finalText.isNotEmpty()) onApplyTranscript(finalText)
-                        controller.clear()
-                        onDismiss()
-                    },
-                    enabled = state.combinedTranscript.isNotBlank(),
-                    modifier = Modifier.weight(1f).testTag("yap_apply_btn"),
-                ) {
-                    Text("Use Text", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                } else {
+                    VoiceYapReviewStep(
+                        items = reviewItems,
+                        aiRefined = useAiBadge,
+                        onUpdateItem = { idx, updated ->
+                            reviewItems = reviewItems.toMutableList().apply { if (idx in indices) set(idx, updated) }
+                        },
+                        onBack = { step = 0 },
+                        onConfirm = {
+                            val selected = reviewItems.filter { it.selected }
+                            val rawText = state.combinedTranscript.trim()
+                            controller.stop()
+                            if (onApplyBatch != null && selected.isNotEmpty()) {
+                                onApplyBatch(selected.map { it.parsedDump })
+                            } else if (rawText.isNotEmpty()) {
+                                onApplyTranscript(rawText)
+                            }
+                            controller.clear()
+                            onDismiss()
+                        },
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))

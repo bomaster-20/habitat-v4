@@ -1,13 +1,19 @@
 package com.habitat.companion.v4.feature.calendar
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -96,7 +102,10 @@ fun ActivityHeatmapSheet(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatPill("Current", "${snapshot.currentStreakDays}d", Modifier.weight(1f))
+                StatPill("Current", "${snapshot.currentStreakDays}d", Modifier.weight(1f).clickable {
+                    val vals = HeatmapMetric.entries
+                    metric = vals[(vals.indexOf(metric) + 1) % vals.size]
+                })
                 StatPill("Best", "${snapshot.bestStreakDays}d", Modifier.weight(1f))
                 StatPill("Focus", "${snapshot.totalFocusMinutes}m", Modifier.weight(1f))
             }
@@ -116,65 +125,68 @@ fun ActivityHeatmapSheet(
                 actionId = HabitatActionId.FILTER_CHIP,
             )
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(if (mode == HeatmapMode.MONTH) 190.dp else 170.dp)
-                    .pointerInput(cols, rows, snapshot.cells.size) {
-                        detectTapGestures { pos ->
-                            val gap = 4.dp.toPx()
-                            val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtLeast(1f)
-                            val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtLeast(1f)
-                            val c = (pos.x / (cellW + gap)).toInt().coerceIn(0, cols - 1)
-                            val r = (pos.y / (cellH + gap)).toInt().coerceIn(0, rows - 1)
-                            val idx = r * cols + c
-                            if (idx in snapshot.cells.indices) selectedCellIndex = idx
-                        }
+            val hScroll = rememberScrollState()
+            LaunchedEffect(mode, hScroll.maxValue) {
+                if (mode != HeatmapMode.MONTH && hScroll.maxValue > 0) hScroll.animateScrollTo(hScroll.maxValue)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (mode != HeatmapMode.MONTH) {
+                    Column(modifier = Modifier.height(170.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        Text("M", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        Text("W", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+                        Text("F", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                     }
-                    .testTag("heatmap_canvas"),
-            ) {
-                val gap = 4.dp.toPx()
-                val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtLeast(1f)
-                val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtLeast(1f)
-                val radius = CornerRadius(if (mode == HeatmapMode.MONTH) 8f else 3f)
-                val count = levels.size
-                // Zero-allocation indexed draw loop using drawCache scratch check
-                for (i in 0 until count) {
-                    val r = i / cols
-                    val c = i % cols
-                    val x = c * (cellW + gap)
-                    val y = r * (cellH + gap)
-                    val level = levels[i].coerceIn(0, 4)
-                    drawRoundRect(
-                        color = palette[level],
-                        topLeft = Offset(x, y),
-                        size = Size(cellW, cellH),
-                        cornerRadius = radius,
-                    )
-                    if (i == selectedCellIndex && drawCache.particleX.isNotEmpty()) {
-                        drawRoundRect(
-                            color = selectedColor,
-                            topLeft = Offset(x, y),
-                            size = Size(cellW, cellH),
-                            cornerRadius = radius,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
-                        )
+                }
+                Row(modifier = if (mode == HeatmapMode.MONTH) Modifier.weight(1f) else Modifier.weight(1f).horizontalScroll(hScroll)) {
+                    Canvas(
+                        modifier = (if (mode == HeatmapMode.MONTH) Modifier.fillMaxWidth().height(190.dp) else Modifier.width(540.dp).height(170.dp))
+                            .pointerInput(cols, rows, snapshot.cells.size) {
+                                detectTapGestures { pos ->
+                                    val gap = 4.dp.toPx()
+                                    val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtLeast(1f)
+                                    val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtLeast(1f)
+                                    val c = (pos.x / (cellW + gap)).toInt().coerceIn(0, cols - 1)
+                                    val r = (pos.y / (cellH + gap)).toInt().coerceIn(0, rows - 1)
+                                    val idx = r * cols + c
+                                    if (idx in snapshot.cells.indices) selectedCellIndex = idx
+                                }
+                            }
+                            .testTag("heatmap_canvas"),
+                    ) {
+                        val gap = 4.dp.toPx()
+                        val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtLeast(1f)
+                        val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtLeast(1f)
+                        val radius = CornerRadius(if (mode == HeatmapMode.MONTH) 8f else 4f)
+                        val count = levels.size
+                        for (i in 0 until count) {
+                            val r = i / cols
+                            val c = i % cols
+                            val x = c * (cellW + gap)
+                            val y = r * (cellH + gap)
+                            val level = levels[i].coerceIn(0, 4)
+                            drawRoundRect(color = palette[level], topLeft = Offset(x, y), size = Size(cellW, cellH), cornerRadius = radius)
+                            if (i == selectedCellIndex && drawCache.particleX.isNotEmpty()) {
+                                drawRoundRect(color = selectedColor, topLeft = Offset(x, y), size = Size(cellW, cellH), cornerRadius = radius, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                            }
+                        }
                     }
                 }
             }
 
             val chosen = snapshot.cells.getOrNull(selectedCellIndex)
             Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.surfaceContainerHigh) {
-                Text(
-                    text = if (chosen != null) {
-                        "${chosen.date} · Focus ${chosen.focusMinutes}m · Tasks ${chosen.tasksCompleted} · Proofs ${chosen.proofsPassed} · Events ${chosen.calendarBlocks}"
-                    } else {
-                        "Tap any square for day breakdown. Totals: ${snapshot.totalTasks} tasks · ${snapshot.totalProofs} proofs · ${snapshot.totalCalendarBlocks} blocks."
-                    },
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(12.dp),
-                )
+                AnimatedContent(targetState = chosen, label = "heatmap_popover") { item ->
+                    Text(
+                        text = if (item != null) {
+                            "${item.date} · Focus ${item.focusMinutes}m · Tasks ${item.tasksCompleted} · Proofs ${item.proofsPassed} · Events ${item.calendarBlocks}"
+                        } else {
+                            "Tap any square for day breakdown (or tap Current to cycle metric). Totals: ${snapshot.totalTasks} tasks · ${snapshot.totalProofs} proofs."
+                        },
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = cs.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
             }
         }
     }

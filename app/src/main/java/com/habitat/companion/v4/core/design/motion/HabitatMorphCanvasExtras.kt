@@ -78,8 +78,9 @@ fun HabitatGearSearchGlyph(
 
     Canvas(modifier = modifier.size(size)) {
         val m = this.size.minDimension
-        val cx = lerpF(this.size.width * 0.50f, this.size.width * 0.44f, t)
-        val cy = lerpF(this.size.height * 0.50f, this.size.height * 0.44f, t)
+        val effectiveT = maxOf(t, holdProgress.coerceIn(0f, 1f))
+        val cx = lerpF(this.size.width * 0.50f, this.size.width * 0.44f, effectiveT)
+        val cy = lerpF(this.size.height * 0.50f, this.size.height * 0.44f, effectiveT)
         val stroke = m * 0.088f
         val spinWave = sin(tabSpin.value.coerceIn(0f, 1f) * PI.toFloat())
         val rotDeg = SettingsGearMorphMath.tabSpinDegrees(tabSpin.value, isSelected)
@@ -107,10 +108,10 @@ fun HabitatGearSearchGlyph(
             nc.rotate(rotDeg)
             nc.translate(-this.size.width / 2f, -this.size.height / 2f)
 
-            val toothAlpha = SettingsGearMorphMath.toothAlpha(t)
+            val toothAlpha = SettingsGearMorphMath.toothAlpha(effectiveT)
             val rootR = m * 0.285f
-            val tipR = rootR + m * 0.115f * (1f - t)
-            val holeR = lerpF(m * 0.145f, m * 0.195f, t)
+            val tipR = rootR + m * 0.115f * (1f - effectiveT)
+            val holeR = lerpF(m * 0.145f, m * 0.195f, effectiveT)
 
             if (toothAlpha > 0.02f) {
                 // Classic symmetric 8-tooth trapezoidal precision gear contour with concentric hole
@@ -145,12 +146,12 @@ fun HabitatGearSearchGlyph(
                 nc.drawPath(gearPath, gearPaint)
             }
 
-            if (t > 0.04f) {
-                val lensR = lerpF(rootR * 0.90f, m * 0.245f, t)
-                drawCircle(color = color.copy(alpha = t.coerceIn(0f, 1f)), radius = lensR, center = Offset(cx, cy), style = Stroke(width = stroke))
+            if (effectiveT > 0.04f) {
+                val lensR = lerpF(rootR * 0.90f, m * 0.245f, effectiveT)
+                drawCircle(color = color.copy(alpha = effectiveT.coerceIn(0f, 1f)), radius = lensR, center = Offset(cx, cy), style = Stroke(width = stroke))
                 val hStart = Offset(cx + lensR * 0.71f, cy + lensR * 0.71f)
-                val hLen = m * 0.28f * SettingsGearMorphMath.lensHandleProgress(t)
-                drawLine(color.copy(alpha = t.coerceIn(0f, 1f)), hStart, Offset(hStart.x + hLen * 0.707f, hStart.y + hLen * 0.707f), strokeWidth = stroke * 1.25f, cap = StrokeCap.Round)
+                val hLen = m * 0.28f * SettingsGearMorphMath.lensHandleProgress(effectiveT)
+                drawLine(color.copy(alpha = effectiveT.coerceIn(0f, 1f)), hStart, Offset(hStart.x + hLen * 0.707f, hStart.y + hLen * 0.707f), strokeWidth = stroke * 1.25f, cap = StrokeCap.Round)
             }
             nc.restoreToCount(save)
         }

@@ -2,28 +2,19 @@ package com.habitat.companion.v4.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,17 +26,21 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButtonGroup
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidToggle
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatLeadingIconBadge
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.ai.GeminiModelPresets
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsGeminiCard(
     settings: AppSettings,
@@ -109,7 +104,7 @@ fun SettingsGeminiCard(
         )
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+            HabitatLiquidButton(
                 onClick = {
                     if (apiKeyDraft.isNotBlank()) {
                         onSaveApiKey(apiKeyDraft)
@@ -118,32 +113,32 @@ fun SettingsGeminiCard(
                 },
                 enabled = apiKeyDraft.isNotBlank(),
                 modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
-            ) { Text("Save Key") }
-            OutlinedButton(
+            ) { Text("Save Key", maxLines = 1, softWrap = false) }
+            HabitatLiquidButton(
                 onClick = onTestConnection,
                 enabled = hasApiKey && !pinging,
+                busy = pinging,
+                outlined = true,
                 modifier = Modifier.weight(1f).testTag("setting_gemini_test_ping"),
             ) {
-                if (pinging) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    HabitatMorphIcon(
-                        idleIcon = Icons.Outlined.Key,
-                        activeIcon = Icons.Outlined.VerifiedUser,
-                        active = pingMessage != null && !pingIsError,
-                        passiveKey = pingMessage,
-                        motionKind = IconMotionKind.PULSE_LOCK,
-                        contentDescription = null,
-                        iconSize = 16.dp,
-                    )
-                    Spacer(Modifier.size(6.dp))
-                    Text("Test Ping")
-                }
+                HabitatMorphIcon(
+                    idleIcon = Icons.Outlined.Key,
+                    activeIcon = Icons.Outlined.VerifiedUser,
+                    active = pingMessage != null && !pingIsError,
+                    passiveKey = pingMessage,
+                    motionKind = IconMotionKind.PULSE_LOCK,
+                    contentDescription = null,
+                    iconSize = 16.dp,
+                )
+                Text("Test Ping", maxLines = 1, softWrap = false)
             }
             if (hasApiKey) {
-                TextButton(onClick = onClearApiKey, modifier = Modifier.testTag("setting_gemini_clear_key")) {
-                    Text("Clear", color = MaterialTheme.colorScheme.error)
-                }
+                HabitatLiquidButton(
+                    onClick = onClearApiKey,
+                    outlined = true,
+                    contentColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("setting_gemini_clear_key"),
+                ) { Text("Clear", maxLines = 1, softWrap = false) }
             }
         }
         pingMessage?.let { msg ->
@@ -158,16 +153,15 @@ fun SettingsGeminiCard(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(10.dp))
         Text("Model ID", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            GeminiModelPresets.presets.forEach { preset ->
-                FilterChip(
-                    selected = settings.geminiModelId == preset.id,
-                    onClick = { onSelectModelId(preset.id) },
-                    modifier = Modifier.testTag("setting_gemini_model_${preset.id}"),
-                    label = { Text(preset.label) },
-                )
-            }
-        }
+        val modelPresets = remember { GeminiModelPresets.presets }
+        val modelIdx = modelPresets.indexOfFirst { it.id == settings.geminiModelId }.coerceAtLeast(-1)
+        HabitatLiquidButtonGroup(
+            options = modelPresets.map { it.label },
+            selectedIndex = modelIdx,
+            onSelect = { idx -> onSelectModelId(modelPresets[idx].id) },
+            modifier = Modifier.testTag("setting_gemini_model_group"),
+        )
+        Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -180,10 +174,11 @@ fun SettingsGeminiCard(
                 singleLine = true,
                 modifier = Modifier.weight(1f).testTag("setting_gemini_custom_model"),
             )
-            OutlinedButton(
+            HabitatLiquidButton(
                 onClick = { onSelectModelId(customModelDraft) },
+                tonal = true,
                 modifier = Modifier.testTag("setting_gemini_apply_model"),
-            ) { Text("Use") }
+            ) { Text("Use", maxLines = 1, softWrap = false) }
         }
 
         Spacer(Modifier.height(12.dp))
@@ -191,7 +186,7 @@ fun SettingsGeminiCard(
         Spacer(Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Proof Payouts & Friction", style = MaterialTheme.typography.titleSmall)
-            com.habitat.companion.v4.core.design.components.HabitatFrictionBadge(com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry.PROOF_PAYOUT)
+            HabitatFrictionBadge(FrictionRuleRegistry.PROOF_PAYOUT)
         }
         Text(
             text = "Tightening applies immediately. Loosening triggers the bold 30s -> 0s countdown.",
@@ -205,29 +200,33 @@ fun SettingsGeminiCard(
         PayoutStepperRow("On FAIL", settings.proofFailMinutes, 1, 0..15, onRequestFailMinutes, "fail")
 
         Spacer(Modifier.height(8.dp))
-        Text("Proof Strictness", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProofStrictness.entries.forEach { level ->
-                FilterChip(
-                    selected = settings.proofStrictness == level,
-                    onClick = { onRequestStrictness(level) },
-                    modifier = Modifier.testTag("setting_proof_strictness_${level.name.lowercase()}"),
-                    label = { Text(level.label) },
-                )
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Proof Strictness", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HabitatFrictionBadge(FrictionRuleRegistry.PROOF_STRICTNESS)
         }
+        Spacer(Modifier.height(4.dp))
+        val strictnessEntries = ProofStrictness.entries
+        HabitatLiquidButtonGroup(
+            options = strictnessEntries.map { it.label },
+            selectedIndex = strictnessEntries.indexOf(settings.proofStrictness),
+            onSelect = { idx -> onRequestStrictness(strictnessEntries[idx]) },
+            modifier = Modifier.testTag("setting_proof_strictness_group"),
+        )
         Text(settings.proofStrictness.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Require Gemini Proof Verification", style = MaterialTheme.typography.bodyMedium)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Require Gemini Proof Verification", style = MaterialTheme.typography.bodyMedium)
+                    HabitatFrictionBadge(FrictionRuleRegistry.PROOF_VERIFICATION_TOGGLE)
+                }
                 Text("Turning OFF saves proofs without grading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(
+            HabitatLiquidToggle(
                 checked = settings.proofVerificationEnabled,
                 onCheckedChange = onRequestVerificationEnabled,
                 modifier = Modifier.testTag("setting_proof_verification_toggle"),
@@ -251,16 +250,18 @@ private fun PayoutStepperRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            HabitatLiquidButton(
                 onClick = { onChange((value - step).coerceIn(range)) },
                 enabled = value > range.first,
+                outlined = true,
                 modifier = Modifier.testTag("setting_payout_${tagKey}_minus"),
             ) { Text("−$step", style = MaterialTheme.typography.labelLarge.tabular()) }
             Text("${value}m", style = MaterialTheme.typography.titleSmall.tabular())
-            TextButton(
+            HabitatLiquidButton(
                 onClick = { onChange((value + step).coerceIn(range)) },
                 enabled = value < range.last,
+                tonal = true,
                 modifier = Modifier.testTag("setting_payout_${tagKey}_plus"),
             ) { Text("+$step", style = MaterialTheme.typography.labelLarge.tabular()) }
         }

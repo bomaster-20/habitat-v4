@@ -7,9 +7,10 @@ import com.habitat.companion.v4.core.domain.proof.ProofRecord
 import com.habitat.companion.v4.core.domain.search.HabitatSearchItem
 import com.habitat.companion.v4.core.domain.search.SearchResultKind
 import com.habitat.companion.v4.core.domain.settings.SettingSpecRegistry
+import com.habitat.companion.v4.core.domain.tags.HabitatTagPresets
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 
-/** Builds the unified Global Search index across actions, tabs, rules, tasks, events & proofs. */
+/** Builds the unified Global Search index across actions, tabs, rules, 24 tags, tasks, events & proofs. */
 internal fun buildHabitatSearchIndex(
     tasks: List<TaskItem>,
     events: List<CalendarEventInstance>,
@@ -33,6 +34,9 @@ internal fun buildHabitatSearchIndex(
     }
     HabitatModuleManifest.entries.forEach { mod ->
         add(HabitatSearchItem("mod_${mod.id}", SearchResultKind.MODULE, mod.title, "${mod.availability.badge} · ${mod.subtitle}", listOf(mod.availability.badge, mod.id), needsSetup = mod.availability.badge == "LIVE", routeHint = "settings_integrations"))
+    }
+    HabitatTagPresets.all.forEach { preset ->
+        add(HabitatSearchItem("preset_tag_${preset.id}", SearchResultKind.SETTING, "#${preset.label}", "${preset.group.label} · Routes to ${preset.calendarHint}", preset.keywords + listOf("tag", preset.id, preset.label), routeHint = "tasks"))
     }
     extraTags.forEach { (id, label) ->
         add(HabitatSearchItem("tag_$id", SearchResultKind.SETTING, "#$label", "Tag preset — routes tasks & calendar", listOf("tag", id, label), routeHint = "tasks"))

@@ -9,12 +9,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.habitatSurfaceTokens
 import com.habitat.companion.v4.core.domain.util.HabitatResult
@@ -39,7 +39,7 @@ fun HabitatResultBanner(
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
@@ -59,8 +59,8 @@ fun HabitatResultBanner(
                 Text(result.userMessage(), style = MaterialTheme.typography.bodySmall, color = surface.mutedContent)
             }
             if (actionLabel != null && onAction != null) {
-                TextButton(onClick = onAction) {
-                    Text(actionLabel, color = surface.content, maxLines = 1, softWrap = false)
+                HabitatLiquidButton(onClick = onAction, tonal = true, contentColor = surface.content) {
+                    Text(actionLabel, maxLines = 1, softWrap = false)
                 }
             }
         }

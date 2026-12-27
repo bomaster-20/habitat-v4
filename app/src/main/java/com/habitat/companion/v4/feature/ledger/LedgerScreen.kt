@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
 import java.text.SimpleDateFormat
@@ -70,7 +70,7 @@ fun LedgerScreen(
             item(key = "ledger_header", contentType = "header") {
                 Row(modifier = Modifier.fillMaxWidth().padding(top = 46.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Time Bank Ledger", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Button(onClick = onOpenBumTimeBank, modifier = Modifier.testTag("ledger_open_bank_btn")) {
+                    HabitatLiquidButton(onClick = onOpenBumTimeBank, modifier = Modifier.testTag("ledger_open_bank_btn")) {
                         Text("Exchange", maxLines = 1, softWrap = false)
                     }
                 }

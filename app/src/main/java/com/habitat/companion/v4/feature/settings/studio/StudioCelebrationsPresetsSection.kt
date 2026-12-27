@@ -5,18 +5,16 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,10 +83,10 @@ internal fun StudioCelebrationsPresetsSection(
             }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onPreviewCardPop, shape = CircleShape, modifier = Modifier.weight(1f).testTag("studio_preview_card_pop")) {
+            HabitatLiquidButton(onClick = onPreviewCardPop, outlined = true, modifier = Modifier.weight(1f).testTag("studio_preview_card_pop")) {
                 Text("Preview Card Pop", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
-            Button(onClick = onPreviewKineticBurst, shape = CircleShape, modifier = Modifier.weight(1f).testTag("studio_preview_celebration")) {
+            HabitatLiquidButton(onClick = onPreviewKineticBurst, modifier = Modifier.weight(1f).testTag("studio_preview_celebration")) {
                 Text("Preview Burst", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -118,11 +116,11 @@ internal fun StudioCelebrationsPresetsSection(
         Text("Saved Vibe Snapshots (${config.vibeSnapshots.size}/${HabitatThemeConfig.MAX_VIBE_SNAPSHOTS})", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(value = snapName, onValueChange = { snapName = it }, placeholder = { Text("Snapshot name") }, singleLine = true, modifier = Modifier.weight(1f))
-            Button(onClick = { onSaveSnapshot(snapName); snapName = "" }, shape = CircleShape) { Text("Save", maxLines = 1) }
+            HabitatLiquidButton(onClick = { onSaveSnapshot(snapName); snapName = "" }) { Text("Save", maxLines = 1, softWrap = false) }
         }
         config.vibeSnapshots.forEach { snap ->
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { onApplySnapshot(snap) }, modifier = Modifier.weight(1f)) {
+                HabitatLiquidButton(onClick = { onApplySnapshot(snap) }, outlined = true, modifier = Modifier.weight(1f)) {
                     Text(snap.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = { onDeleteSnapshot(snap.id) }) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete snapshot") }
@@ -130,19 +128,18 @@ internal fun StudioCelebrationsPresetsSection(
         }
         OutlinedTextField(value = vibeJson, onValueChange = { vibeJson = it }, placeholder = { Text("Paste Vibe Code JSON...") }, maxLines = 3, modifier = Modifier.fillMaxWidth())
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { val c = onExportVibeCode(); vibeJson = c; clipboard.setText(AnnotatedString(c)) }, modifier = Modifier.weight(1f)) { Text("Copy Code", maxLines = 1) }
-            Button(onClick = { onImportVibeCode(vibeJson) }, enabled = vibeJson.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Import Code", maxLines = 1) }
+            HabitatLiquidButton(onClick = { val c = onExportVibeCode(); vibeJson = c; clipboard.setText(AnnotatedString(c)) }, outlined = true, modifier = Modifier.weight(1f)) { Text("Copy Code", maxLines = 1, softWrap = false) }
+            HabitatLiquidButton(onClick = { onImportVibeCode(vibeJson) }, enabled = vibeJson.isNotBlank(), modifier = Modifier.weight(1f)) { Text("Import Code", maxLines = 1, softWrap = false) }
         }
-        Button(
+        HabitatLiquidButton(
             onClick = {
                 if (gate != null) {
                     gate.requestAlways(FrictionRuleRegistry.DESTRUCTIVE_WIPE, "Reset all Studio vibes?", config.fontPairing.label, "Defaults", "Restores palette, typography, backdrop, motion & haptics (keeps snapshots).", onResetAll)
                 } else onResetAll()
             },
-            shape = CircleShape,
             modifier = Modifier.fillMaxWidth().testTag("studio_reset_all_btn"),
         ) {
-            Text("Reset Full Studio (30s Guarded)", maxLines = 1)
+            Text("Reset Full Studio (30s Guarded)", maxLines = 1, softWrap = false)
         }
     }
 }

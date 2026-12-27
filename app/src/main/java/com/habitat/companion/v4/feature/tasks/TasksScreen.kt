@@ -21,10 +21,6 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -40,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
+import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
@@ -70,7 +67,7 @@ fun TasksScreen(
     val tokens = LocalHabitatDesignTokens.current
     val cs = MaterialTheme.colorScheme
     val copy = remember(state.settings.personality) { PersonalityCopy.forTone(state.settings.personality) }
-    val snackbarHostState = remember { SnackbarHostState() }
+    val undoHost = LocalHabitatUndo.current
     var voiceYapOpen by remember { mutableStateOf(false) }
     val chromeCommand = com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand.current
     LaunchedEffect(chromeCommand.seq) {
@@ -86,12 +83,15 @@ fun TasksScreen(
         }
     }
 
-    LaunchedEffect(state.feedbackMessage, state.undoCandidate) {
+    LaunchedEffect(state.feedbackMessage) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
-        val actionLabel = if (state.undoCandidate != null) "Undo" else null
-        val res = snackbarHostState.showSnackbar(msg, actionLabel = actionLabel, duration = SnackbarDuration.Short)
-        if (res == SnackbarResult.ActionPerformed && state.undoCandidate != null) viewModel.undoDelete()
-        viewModel.clearUndoCandidate()
+        val candidate = state.undoCandidate
+        if (candidate != null && msg.startsWith("Deleted \"")) {
+            undoHost?.showAction(msg, "Undo", { viewModel.undoDelete() })
+        } else {
+            if (candidate != null) viewModel.clearUndoCandidate()
+            undoHost?.showMessage(msg)
+        }
         viewModel.clearFeedback()
     }
 
@@ -228,7 +228,6 @@ fun TasksScreen(
             onClick = viewModel::openDumpSheet,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 104.dp).testTag("tasks_fab_dump"),
         )
-        SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
         CelebrationBurstOverlay(state.celebrationTrigger, state.settings.themeConfig.celebrationStyle, viewModel::clearCelebration, Modifier.fillMaxSize())
     }
 
@@ -236,7 +235,15 @@ fun TasksScreen(
         TaskDumpSheet(state.dumpDraft, state.parsedPreview, state.refiningWithAi, state.settings.voiceAiRefineEnabled, viewModel::onDumpDraftChanged, { voiceYapOpen = true }, viewModel::refineDumpWithGemini, viewModel::saveDump, viewModel::dismissDumpSheet)
     }
     if (voiceYapOpen) {
-        VoiceYapSheet(speechController, state.settings.speechLanguageMode, state.settings.speechAutoRestart, copy.yapHint, { spoken -> viewModel.onVoiceTranscriptReceived(spoken); if (!state.dumpSheetOpen) viewModel.openDumpSheet() }, { voiceYapOpen = false })
+        VoiceYapSheet(
+            controller = speechController,
+            initialLanguage = state.settings.speechLanguageMode,
+            initialAutoRestart = state.settings.speechAutoRestart,
+            hintText = copy.yapHint,
+            onApplyTranscript = { spoken -> viewModel.onVoiceTranscriptReceived(spoken); if (!state.dumpSheetOpen) viewModel.openDumpSheet() },
+            onDismiss = { voiceYapOpen = false },
+            onApplyBatch = { batch -> viewModel.saveDumpBatch(batch) },
+        )
     }
     if (state.importSheetOpen) {
         TasksImportSheet(state.syncReport, state.importPreview, state.importing, viewModel::pullLiveFromTasksOrg, viewModel::previewJsonBackup, { viewModel.confirmJsonImport(true) }, viewModel::refreshTasksOrgProbe, viewModel::dismissImportSheet)

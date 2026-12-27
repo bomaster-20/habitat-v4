@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LiveCountdownText
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.habitatBoatTilt
@@ -56,7 +55,7 @@ internal fun TodayHeroCard(
     onOpenFocusDial: () -> Unit,
     onEarlyRelock: () -> Unit,
     onStopFocus: () -> Unit,
-    onSnapProof: () -> Unit,
+    onOpenTasksTab: () -> Unit,
     onOpenSetupWizard: () -> Unit,
 ) {
     val tokens = LocalHabitatDesignTokens.current
@@ -140,21 +139,21 @@ internal fun TodayHeroCard(
             }
 
             if (bank.activeSession != null) {
-                Button(onClick = onEarlyRelock, modifier = Modifier.fillMaxWidth().testTag("home_early_relock_btn")) { Text("Early Re-Lock & Refund Unused") }
+                HabitatLiquidButton(onClick = onEarlyRelock, modifier = Modifier.fillMaxWidth().testTag("home_early_relock_btn")) { Text("Early Re-Lock & Refund Unused", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
             } else if (focusActive && activeGroup?.exitable == true) {
-                Button(onClick = onStopFocus, modifier = Modifier.fillMaxWidth().testTag("home_stop_focus_btn")) { Text("Stop Exitable Focus") }
+                HabitatLiquidButton(onClick = onStopFocus, modifier = Modifier.fillMaxWidth().testTag("home_stop_focus_btn")) { Text("Stop Exitable Focus", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
             } else {
-                Button(onClick = onOpenFocusDial, modifier = Modifier.fillMaxWidth().testTag("home_start_focus_btn")) {
+                HabitatLiquidButton(onClick = onOpenFocusDial, modifier = Modifier.fillMaxWidth().testTag("home_start_focus_btn")) {
                     HabitatMorphIcon(idleIcon = Icons.Outlined.PlayArrow, contentDescription = null, tint = cs.onPrimary, iconSize = 18.dp)
-                    Text("  Start Focus · 25m", maxLines = 1)
+                    Text("Start Focus · 25m", maxLines = 1, softWrap = false)
                 }
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onOpenBumTimeBank, modifier = Modifier.weight(1f).testTag("home_use_bum_time_btn")) { Text("Use Bum", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
-                OutlinedButton(onClick = onSnapProof, modifier = Modifier.weight(1f).testTag("home_snap_proof_btn")) {
-                    HabitatMorphIcon(idleIcon = Icons.Outlined.PhotoCamera, contentDescription = null, tint = cs.onSurface, iconSize = 16.dp)
-                    Text("  Earn Time", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                HabitatLiquidButton(onClick = onOpenBumTimeBank, outlined = true, modifier = Modifier.weight(1f).testTag("home_use_bum_time_btn")) { Text("Use Bum", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                HabitatLiquidButton(onClick = onOpenTasksTab, tonal = true, modifier = Modifier.weight(1f).testTag("home_finish_tasks_btn")) {
+                    HabitatMorphIcon(idleIcon = Icons.Outlined.TaskAlt, contentDescription = null, tint = cs.onSecondaryContainer, iconSize = 16.dp)
+                    Text("Finish Tasks", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

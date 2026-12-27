@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
@@ -83,10 +83,10 @@ fun TodayScreen(
                                     Text(occasion.title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary)
                                     Text(occasion.subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { viewModel.dismissWrappedOccasion(occasion.key) }) { Text("Hide", maxLines = 1, softWrap = false) }
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    HabitatLiquidButton(onClick = { viewModel.dismissWrappedOccasion(occasion.key) }, outlined = true) { Text("Hide", maxLines = 1, softWrap = false) }
                                     onOpenWrapped?.let { open ->
-                                        TextButton(onClick = open, modifier = Modifier.testTag("home_open_wrapped_occasion")) { Text("Open", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                                        HabitatLiquidButton(onClick = open, tonal = true, modifier = Modifier.testTag("home_open_wrapped_occasion")) { Text("Open", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
                                     }
                                 }
                             }
@@ -98,7 +98,7 @@ fun TodayScreen(
                     item(key = "home_tablet_grid", contentType = "grid") {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(tokens.sectionGap), verticalAlignment = Alignment.Top) {
                             Column(modifier = Modifier.weight(1.08f), verticalArrangement = Arrangement.spacedBy(tokens.sectionGap)) {
-                                TodayHeroCard(state.timeBank, state.curbox, state.selectedFocusGroupId, viewModel::selectFocusGroup, onOpenBumTimeBank, onOpenFocusDial, viewModel::earlyRelockAndRefund, viewModel::stopFocusIfExitable, { onOpenProofCamera(state.frogTask) }, onOpenSetupWizard)
+                                TodayHeroCard(state.timeBank, state.curbox, state.selectedFocusGroupId, viewModel::selectFocusGroup, onOpenBumTimeBank, onOpenFocusDial, viewModel::earlyRelockAndRefund, viewModel::stopFocusIfExitable, onOpenTasksTab, onOpenSetupWizard)
                                 EarnRightNowCard(state, { onOpenProofCamera(state.frogTask) }, onOpenFocusDial, onOpenProofLog)
                                 todayAgendaSlot?.invoke()
                             }
@@ -110,7 +110,7 @@ fun TodayScreen(
                     }
                 } else {
                     item(key = "hero_bum_time_bank", contentType = "hero") {
-                        TodayHeroCard(state.timeBank, state.curbox, state.selectedFocusGroupId, viewModel::selectFocusGroup, onOpenBumTimeBank, onOpenFocusDial, viewModel::earlyRelockAndRefund, viewModel::stopFocusIfExitable, { onOpenProofCamera(state.frogTask) }, onOpenSetupWizard)
+                        TodayHeroCard(state.timeBank, state.curbox, state.selectedFocusGroupId, viewModel::selectFocusGroup, onOpenBumTimeBank, onOpenFocusDial, viewModel::earlyRelockAndRefund, viewModel::stopFocusIfExitable, onOpenTasksTab, onOpenSetupWizard)
                     }
                     if (todayAgendaSlot != null) {
                         item(key = "today_agenda", contentType = "agenda") { todayAgendaSlot() }

@@ -45,6 +45,7 @@ import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphTextButton
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
+import com.habitat.companion.v4.core.domain.calendar.CalendarOverlapPacker
 import com.habitat.companion.v4.core.domain.calendar.CalendarViewMode
 import com.habitat.companion.v4.core.domain.vibes.PlayfulVibesCatalog
 import java.time.Instant
@@ -223,7 +224,11 @@ fun CalendarScreen(
                             }
                         } else {
                             item(key = "day_label", contentType = "header") {
-                                Text(state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d")), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = cs.primary)
+                                val overlapCount = remember(dayEvents) { CalendarOverlapPacker.pack(dayEvents).values.count { it.totalColumns > 1 } }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d")), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = cs.primary)
+                                    if (overlapCount > 0) Text("$overlapCount overlapping", style = MaterialTheme.typography.labelSmall, color = cs.tertiary)
+                                }
                             }
                             items(dayEvents, key = { it.instanceKey }, contentType = { "event" }) { ev ->
                                 CalendarEventRow(ev, zoneId, state.hasWritePermission, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) }, onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) })
