@@ -36,7 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
+import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
+import com.habitat.companion.v4.core.design.components.LocalFrictionGate
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
@@ -44,6 +45,7 @@ import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
@@ -67,13 +69,13 @@ internal fun TaskDetailSheet(
     onScheduleTask: ((TaskItem) -> Unit)? = null,
 ) {
     val tokens = LocalHabitatDesignTokens.current
+    val frictionGate = LocalFrictionGate.current
     var editing by remember(task.id) { mutableStateOf(false) }
     var title by remember(task.id) { mutableStateOf(task.title) }
     var notes by remember(task.id) { mutableStateOf(task.notes) }
     var category by remember(task.id) { mutableStateOf(task.category) }
     var priority by remember(task.id) { mutableStateOf(task.priority) }
     var subtaskDraft by remember(task.id) { mutableStateOf("") }
-    var confirmDisableAiProof by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -138,12 +140,25 @@ internal fun TaskDetailSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("AI Proof Verification", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("AI Proof Verification", style = MaterialTheme.typography.titleSmall)
+                        if (task.aiProofRequired) HabitatFrictionBadge(ruleId = FrictionRuleRegistry.TASK_AI_PROOF_TOGGLE)
+                    }
                     Text("Require Gemini camera proof for Time Bank credit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 HabitatMorphSwitch(
                     checked = task.aiProofRequired,
-                    onCheckedChange = { next -> if (!next) confirmDisableAiProof = true else onSetAiProof(true) },
+                    onCheckedChange = { next ->
+                        if (!next) {
+                            frictionGate?.request(
+                                ruleId = FrictionRuleRegistry.TASK_AI_PROOF_TOGGLE,
+                                changeSummary = "Disable Gemini AI proof verification for '${task.title}'",
+                                onConfirmed = { onSetAiProof(false) },
+                            )
+                        } else {
+                            onSetAiProof(true)
+                        }
+                    },
                 )
             }
 
@@ -185,14 +200,5 @@ internal fun TaskDetailSheet(
             }
             Spacer(Modifier.height(4.dp))
         }
-    }
-
-    if (confirmDisableAiProof) {
-        FrictionWarningDialog(
-            changeSummary = "Disabling Gemini AI proof verification for '${task.title}' removes verification checks.",
-            seed = task.id.hashCode(),
-            onConfirm = { onSetAiProof(false); confirmDisableAiProof = false },
-            onDismiss = { confirmDisableAiProof = false },
-        )
     }
 }

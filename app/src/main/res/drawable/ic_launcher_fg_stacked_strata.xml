@@ -4,8 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Stacked Strata: 3 staggered focus/schedule pills -->
-    <path android:fillColor="#7CE0B5" android:pathData="M30,31h34a6,6 0,0 1,0 12h-34a6,6 0,0 1,0 -12z" />
-    <path android:fillColor="#E9F5EF" android:pathData="M36,48h42a6,6 0,0 1,0 12h-42a6,6 0,0 1,0 -12z" />
-    <path android:fillColor="#D99B38" android:pathData="M30,65h28a6,6 0,0 1,0 12h-28a6,6 0,0 1,0 -12z" />
+    <!-- Round 3 Stacked Strata: stepped geological horizon plates with amber crest -->
+    <path android:fillColor="#24473B" android:pathData="M28,62l26,-11l26,11l-26,12z" />
+    <path android:fillColor="#48B88E" android:pathData="M28,52l26,-11l26,11l-26,12z" />
+    <path android:fillColor="#7CE0B5" android:pathData="M28,42l26,-11l26,11l-26,12z" />
+    <path android:fillColor="#F0FAF5" android:pathData="M42,36l12,-5l12,5l-12,6z" />
+    <path android:fillColor="#E9B85B" android:pathData="M54,36m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0" />
 </vector>

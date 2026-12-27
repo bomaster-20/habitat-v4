@@ -7,13 +7,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,24 +63,14 @@ import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventInstance
-import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import com.habitat.companion.v4.core.domain.model.ModuleId
-import com.habitat.companion.v4.core.domain.module.HabitatModuleManifest
 import com.habitat.companion.v4.core.domain.proof.ProofRecord
 import com.habitat.companion.v4.core.domain.search.HabitatSearchEngine
-import com.habitat.companion.v4.core.domain.search.HabitatSearchItem
 import com.habitat.companion.v4.core.domain.search.SearchFrictionFilter
 import com.habitat.companion.v4.core.domain.search.SearchResultKind
-import com.habitat.companion.v4.core.domain.settings.SettingSpecRegistry
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 
-/**
- * Overhauled Global Command Search (Slice 4.5):
- * - Sleek 52dp elevated rounded-pill search bar, auto-focus keyboard + IME Search
- * - Integrated filter icon button opening inline chips (All/Settings/Tasks/Events/Guarded/Free/Needs Setup)
- * - Grouped result headers, leading HabitatMorphIcon, accurate badges (ZERO generic "Action"!)
- * - Removed deleted Proofs tab route -> routes Proof Log to Settings -> Data & Proof Log.
- */
+/** Global Command Search backed by [buildHabitatSearchIndex]. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HabitatCommandSearchSheet(
@@ -90,6 +78,7 @@ fun HabitatCommandSearchSheet(
     tasks: List<TaskItem> = emptyList(),
     events: List<CalendarEventInstance> = emptyList(),
     proofs: List<ProofRecord> = emptyList(),
+    tagIndex: List<Pair<String, String>> = emptyList(),
     onNavigateTab: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -104,8 +93,8 @@ fun HabitatCommandSearchSheet(
 
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
 
-    val index = remember(enabledModules, tasks, events, proofs) {
-        buildSearchIndex(tasks, events, proofs)
+    val index = remember(enabledModules, tasks, events, proofs, tagIndex) {
+        buildHabitatSearchIndex(tasks, events, proofs, tagIndex)
     }
     val filtered = remember(query, activeFilter, index) {
         val base = HabitatSearchEngine.filterAndRank(index, query, activeFilter, limit = 50)
@@ -123,7 +112,6 @@ fun HabitatCommandSearchSheet(
             modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp).imePadding().padding(horizontal = 16.dp).padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Sleek 52dp elevated rounded-pill search bar
             Surface(
                 shape = CircleShape,
                 color = cs.surfaceContainerHigh,
@@ -152,7 +140,7 @@ fun HabitatCommandSearchSheet(
                             }
                         }),
                         decorationBox = { inner ->
-                            if (query.isEmpty()) Text("Search tasks, events, rules, settings...", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (query.isEmpty()) Text("Search tasks, events, tags, settings...", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             inner()
                         },
                         modifier = Modifier.weight(1f).focusRequester(focusRequester).testTag("command_search_input"),
@@ -187,11 +175,7 @@ fun HabitatCommandSearchSheet(
             if (query.isBlank() && activeFilter == SearchFrictionFilter.ALL) {
                 Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     recentSearches.take(4).forEach { chip ->
-                        Surface(
-                            shape = CircleShape,
-                            color = cs.surfaceContainerHighest.copy(alpha = 0.7f),
-                            modifier = Modifier.clip(CircleShape).clickable { query = chip },
-                        ) {
+                        Surface(shape = CircleShape, color = cs.surfaceContainerHighest.copy(alpha = 0.7f), modifier = Modifier.clip(CircleShape).clickable { query = chip }) {
                             Text(chip, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                         }
                     }
@@ -212,15 +196,11 @@ fun HabitatCommandSearchSheet(
                     }
                     items(itemsInGroup, key = { it.id }, contentType = { it.kind.name }) { entry ->
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (query.isNotBlank() && query !in recentSearches) recentSearches.add(0, query.trim().take(24))
-                                    if (entry.routeHint.isNotBlank()) onNavigateTab(entry.routeHint)
-                                    onDismiss()
-                                }
-                                .padding(vertical = 10.dp, horizontal = 4.dp)
-                                .testTag("cmd_${entry.id}"),
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (query.isNotBlank() && query !in recentSearches) recentSearches.add(0, query.trim().take(24))
+                                if (entry.routeHint.isNotBlank()) onNavigateTab(entry.routeHint)
+                                onDismiss()
+                            }.padding(vertical = 10.dp, horizontal = 4.dp).testTag("cmd_${entry.id}"),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -257,35 +237,5 @@ fun HabitatCommandSearchSheet(
                 }
             }
         }
-    }
-}
-
-private fun buildSearchIndex(tasks: List<TaskItem>, events: List<CalendarEventInstance>, proofs: List<ProofRecord>): List<HabitatSearchItem> = buildList {
-    add(HabitatSearchItem("act_focus", SearchResultKind.ACTION, "Start Focus Dial", "180° dial lock-in with Curbox Option C", listOf("lock", "timer", "pomodoro"), routeHint = "focus_dial"))
-    add(HabitatSearchItem("act_proof", SearchResultKind.ACTION, "Snap Proof", "Floating CameraX live AI verification", listOf("photo", "camera", "gemini"), routeHint = "proof_floating"))
-    add(HabitatSearchItem("act_wizard", SearchResultKind.ACTION, "Setup Wizard", "Guided permissions & integration link", listOf("onboard", "permissions"), routeHint = "setup_wizard"))
-    add(HabitatSearchItem("act_proof_log", SearchResultKind.ACTION, "Open Proof Log", "Full verification history in Settings", listOf("vault", "history", "log"), routeHint = "settings_proof_log"))
-    add(HabitatSearchItem("tab_home", SearchResultKind.NAVIGATE, "Home", "Bum Time Bank, focus status & Frog task", listOf("bank", "today"), routeHint = "home"))
-    add(HabitatSearchItem("tab_tasks", SearchResultKind.NAVIGATE, "Tasks", "Today, Overdue, subtasks & Tasks.org", listOf("todo", "dump"), routeHint = "tasks"))
-    add(HabitatSearchItem("tab_calendar", SearchResultKind.NAVIGATE, "Calendar", "Agenda, Day, Week, Month & device sync", listOf("events", "schedule", "exams", "labs"), routeHint = "calendar"))
-    add(HabitatSearchItem("tab_settings", SearchResultKind.NAVIGATE, "Settings", "Customization Studio, Integrations & Proof Log", listOf("theme", "studio", "gear"), routeHint = "settings"))
-
-    SettingSpecRegistry.all.forEach { spec ->
-        add(HabitatSearchItem("set_${spec.key}", SearchResultKind.SETTING, spec.title, "${spec.section.label} · ${spec.summary}", spec.searchKeywords + spec.section.label, isGuarded = spec.frictionRuleId != null, routeHint = "settings"))
-    }
-    FrictionRuleRegistry.allRules.forEach { rule ->
-        add(HabitatSearchItem("rule_${rule.id}", SearchResultKind.FRICTION_RULE, rule.title, "${rule.countdownSeconds}s guard · ${rule.rationale}", listOf("friction", "guard", "30s", rule.id), isGuarded = true, routeHint = "settings"))
-    }
-    HabitatModuleManifest.entries.forEach { mod ->
-        add(HabitatSearchItem("mod_${mod.id}", SearchResultKind.MODULE, mod.title, "${mod.availability.badge} · ${mod.subtitle}", listOf(mod.availability.badge, mod.id), needsSetup = mod.availability.badge == "LIVE", routeHint = "settings_integrations"))
-    }
-    tasks.take(60).forEach { task ->
-        add(HabitatSearchItem("task_${task.id}", SearchResultKind.TASK, task.title, "${task.sourceList} · ${task.category}", task.tags + listOf(task.sourceList, task.category), isGuarded = task.aiProofRequired, routeHint = "tasks"))
-    }
-    events.take(40).forEach { ev ->
-        add(HabitatSearchItem("ev_${ev.instanceKey}", SearchResultKind.EVENT, ev.title, ev.calendarName.ifBlank { "Calendar event" }, listOf(ev.calendarName, ev.location), routeHint = "calendar"))
-    }
-    proofs.take(30).forEach { proof ->
-        add(HabitatSearchItem("proof_${proof.id}", SearchResultKind.PROOF, proof.taskTitle.ifBlank { "Quick Proof" }, "${proof.status.label} · +${proof.awardedMinutes}m", listOf(proof.category, proof.status.label), routeHint = "settings_proof_log"))
     }
 }

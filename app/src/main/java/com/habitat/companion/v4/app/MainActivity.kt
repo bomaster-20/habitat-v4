@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -38,11 +37,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.habitat.companion.v4.core.design.components.HabitatAnimatedBackdrop
 import com.habitat.companion.v4.core.design.components.HabitatBottomNavigation
 import com.habitat.companion.v4.core.design.components.HabitatChromeCommand
 import com.habitat.companion.v4.core.design.components.HabitatInlineStatusData
 import com.habitat.companion.v4.core.design.components.HabitatSideNavigationRail
+import com.habitat.companion.v4.core.design.components.HabitatStaticGradientBackdrop
 import com.habitat.companion.v4.core.design.components.HabitatTopFloatingChrome
 import com.habitat.companion.v4.core.design.components.HabitatUndoController
 import com.habitat.companion.v4.core.design.components.HabitatUndoHost
@@ -66,7 +65,6 @@ import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
 import com.habitat.companion.v4.feature.calendar.CalendarViewModel
-import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -108,10 +106,9 @@ private fun HabitatRootApp(container: AppContainer) {
     var chromeCommand by remember { mutableStateOf(HabitatChromeCommand()) }
     var commandSeq by remember { mutableIntStateOf(0) }
     var settingsSeq by remember { mutableIntStateOf(0) }
-    val undoHostState = remember { SnackbarHostState() }
     val appScope = rememberCoroutineScope()
-    val undoController = remember(undoHostState, container.singleFlight, appScope) {
-        HabitatUndoController(undoHostState, container.singleFlight, appScope)
+    val undoController = remember(container.singleFlight, appScope) {
+        HabitatUndoController(container.singleFlight, appScope)
     }
 
     val openFloatingProof: (String?, ProofTier?) -> Unit = remember {
@@ -195,7 +192,7 @@ private fun HabitatRootApp(container: AppContainer) {
             calendarReady = calendarReady,
             mode = settings.themeConfig.statusClusterMode,
             playfulVibesEnabled = settings.themeConfig.playfulVibesEnabled,
-            onRoastMessage = { msg -> appScope.launch { undoHostState.showSnackbar(msg) } },
+            onRoastMessage = { msg -> undoController.showMessage(msg) },
             onTapStatus = { navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true } },
             onTapHeatmap = { heatmapOpen = true },
             onTapDots = { jumpSettingsTo("INTEGRATIONS") },
@@ -211,7 +208,7 @@ private fun HabitatRootApp(container: AppContainer) {
             LocalHabitatChromeCommand provides chromeCommand,
             LocalHabitatUndo provides undoController,
         ) {
-            HabitatAnimatedBackdrop {
+            HabitatStaticGradientBackdrop {
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize().nestedScroll(chromeController.connection)
                         .habitatSheetBackdropDepth(if (searchOpen || heatmapOpen) 1f else 0f),
@@ -272,7 +269,7 @@ private fun HabitatRootApp(container: AppContainer) {
                                 HabitatBottomNavigation(pillItems, currentNavId, navStyle, selectTabByRoute, { searchOpen = true }, settingsItem, settings.themeConfig.gearOnLeft, settings.themeConfig.tabGestures, handleGestureAction, { jumpSettingsTo("ROOT") }, chromeController::revealFromSlim, chromeController.state.bottomChromeVisible)
                             }
                         }
-                        HabitatUndoHost(hostState = undoHostState, modifier = Modifier.align(Alignment.BottomCenter))
+                        HabitatUndoHost(controller = undoController, modifier = Modifier.align(Alignment.TopCenter))
                     }
                 }
                 HabitatRootOverlays(container, searchOpen, heatmapOpen, floatingProofOpen, floatingProofTitle, floatingProofTier, settings.enabledModules, tasks, calState.events, proofs, bank.earnedTodayMinutes, container.clock, container.frictionGate, selectTabByRoute, { jumpSettingsTo("PROOF_LOG") }, { jumpSettingsTo("INTEGRATIONS") }, { searchOpen = false }, { heatmapOpen = false }, { floatingProofOpen = false })

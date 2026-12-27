@@ -4,24 +4,18 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
+import com.habitat.companion.v4.core.design.components.LocalFrictionGate
+import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
 import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,7 +34,8 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbarHostState = remember { SnackbarHostState() }
+    val pillFeedback = LocalHabitatUndo.current
+    val frictionGate = LocalFrictionGate.current
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
@@ -82,8 +77,20 @@ fun SettingsScreen(
     LaunchedEffect(state.backupStatusMessage, state.backupSheetOpen) {
         val message = state.backupStatusMessage ?: return@LaunchedEffect
         if (!state.backupSheetOpen) {
-            snackbarHostState.showSnackbar(message)
+            pillFeedback?.showMessage(message)
             viewModel.clearStatusMessage()
+        }
+    }
+
+    LaunchedEffect(state.pendingFrictionChange) {
+        val pending = state.pendingFrictionChange ?: return@LaunchedEffect
+        if (frictionGate != null) {
+            frictionGate.request(
+                ruleId = FrictionRuleRegistry.PROOF_VERIFICATION_TOGGLE,
+                changeSummary = pending.summary,
+                onConfirmed = viewModel::confirmPendingFriction,
+            )
+            viewModel.dismissPendingFriction()
         }
     }
 
@@ -102,17 +109,6 @@ fun SettingsScreen(
             modifier = Modifier.habitatSheetBackdropDepth(if (state.backupSheetOpen) 1f else 0f),
         )
 
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp),
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                containerColor = MaterialTheme.colorScheme.inverseSurface,
-                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-            )
-        }
-
         CelebrationBurstOverlay(
             triggerId = state.celebrationTrigger,
             style = state.settings.themeConfig.celebrationStyle,
@@ -129,15 +125,6 @@ fun SettingsScreen(
                 onImportJsonText = viewModel::importJson,
                 onCopiedNotice = { viewModel.reportExportResult(it, isError = false) },
                 onDismiss = viewModel::dismissBackupSheet,
-            )
-        }
-
-        state.pendingFrictionChange?.let { pending ->
-            FrictionWarningDialog(
-                changeSummary = pending.summary,
-                seed = pending.seed,
-                onConfirm = viewModel::confirmPendingFriction,
-                onDismiss = viewModel::dismissPendingFriction,
             )
         }
     }

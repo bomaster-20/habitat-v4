@@ -10,11 +10,12 @@ import com.habitat.companion.v4.core.domain.calendar.ActivityDaySummary
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventInstance
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.proof.ProofRecord
+import com.habitat.companion.v4.core.domain.proof.ProofStatus
 import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.feature.calendar.ActivityHeatmapSheet
-import com.habitat.companion.v4.feature.proof.ProofFloatingOverlay
+import com.habitat.companion.v4.feature.proof.ProofBottomDrawer
 import com.habitat.companion.v4.feature.proof.ProofViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -44,7 +45,7 @@ internal fun HabitatRootOverlays(
 ) {
     if (floatingProofOpen) {
         val proofVm: ProofViewModel = viewModel(factory = ProofViewModel.factory(container.settingsRepository, container.proofRepository))
-        ProofFloatingOverlay(
+        ProofBottomDrawer(
             viewModel = proofVm,
             photoStore = container.proofPhotoStore,
             initialTitle = floatingProofTitle,
@@ -76,7 +77,7 @@ internal fun HabitatRootOverlays(
                 val cur = map[d] ?: ActivityDaySummary(date = d.toString())
                 map[d] = cur.copy(tasksCompleted = cur.tasksCompleted + 1)
             }
-            proofs.filter { it.status.name == "PASS" }.forEach { p ->
+            proofs.filter { it.status == ProofStatus.SAVED_PASS }.forEach { p ->
                 val d = Instant.ofEpochMilli(p.createdAtEpochMs).atZone(zone).toLocalDate()
                 val cur = map[d] ?: ActivityDaySummary(date = d.toString())
                 map[d] = cur.copy(proofsPassed = cur.proofsPassed + 1, focusMinutes = cur.focusMinutes + p.awardedMinutes)

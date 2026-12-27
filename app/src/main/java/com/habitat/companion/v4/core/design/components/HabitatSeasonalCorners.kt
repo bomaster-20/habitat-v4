@@ -50,19 +50,19 @@ fun HabitatSeasonalCorners(
     val phaseState = remember { mutableFloatStateOf(0f) }
     val cache = rememberHabitatDrawCache(maxParticles = CORNER_PARTICLE_COUNT)
 
-    // Precompute normalized corner-anchored coordinates once (0..0.24 or 0.76..1.0).
+    // Precompute normalized extreme-corner coordinates once (0..0.11 or 0.89..1.0) so controls stay clear.
     remember(resolved) {
         for (i in 0 until CORNER_PARTICLE_COUNT) {
             val corner = i % 4
             val s1 = (((i * 73 + 19) % 100) / 100f)
             val s2 = (((i * 41 + 57) % 100) / 100f)
-            val edgeX = if (corner == 0 || corner == 2) s1 * 0.22f else 1f - s1 * 0.22f
-            val edgeY = if (corner < 2) s2 * 0.16f else 1f - s2 * 0.16f
+            val edgeX = if (corner == 0 || corner == 2) s1 * 0.11f else 1f - s1 * 0.11f
+            val edgeY = if (corner < 2) s2 * 0.07f else 1f - s2 * 0.07f
             cache.particleX[i] = edgeX
             cache.particleY[i] = edgeY
-            cache.particleSize[i] = 2.6f + (i % 4) * 1.35f
+            cache.particleSize[i] = 2.0f + (i % 3) * 1.1f
             cache.particleSeed[i] = s1 * 6.28318f
-            cache.particleAlpha[i] = 0.34f + (s2 * 0.44f)
+            cache.particleAlpha[i] = 0.20f + (s2 * 0.24f)
         }
         true
     }

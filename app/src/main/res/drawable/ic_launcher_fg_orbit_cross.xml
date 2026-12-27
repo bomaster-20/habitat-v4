@@ -4,12 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Orbit Cross: Dual tilted ellipses & core node -->
-    <group android:pivotX="54" android:pivotY="54" android:rotation="35">
-        <path android:strokeColor="#7CE0B5" android:strokeWidth="4.5" android:fillColor="#00000000" android:pathData="M24,54a30,13 0,1 0,60 0a30,13 0,1 0,-60 0z" />
-    </group>
-    <group android:pivotX="54" android:pivotY="54" android:rotation="-35">
-        <path android:strokeColor="#86B4FF" android:strokeWidth="4.5" android:fillColor="#00000000" android:pathData="M24,54a30,13 0,1 0,60 0a30,13 0,1 0,-60 0z" />
-    </group>
-    <path android:fillColor="#E9F5EF" android:pathData="M54,48a6,6 0,1 1,-0.01 0z" />
+    <!-- Round 3 Orbit Cross: dual tilted orbits intersecting a diamond core -->
+    <path android:strokeColor="#48B88E" android:strokeWidth="3.5" android:fillColor="#00000000" android:pathData="M54,54m-23,0a23,11 0,1 0,46 0a23,11 0,1 0,-46 0" />
+    <path android:strokeColor="#7CE0B5" android:strokeWidth="3.5" android:fillColor="#00000000" android:pathData="M54,54m0,-23a11,23 0,1 0,0 46a11,23 0,1 0,0 -46" />
+    <path android:fillColor="#F0FAF5" android:pathData="M54,43l11,11l-11,11l-11,-11z" />
+    <path android:fillColor="#E9B85B" android:pathData="M75,54m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
+    <path android:fillColor="#E9B85B" android:pathData="M54,33m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
 </vector>

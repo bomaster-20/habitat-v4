@@ -4,15 +4,17 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- H-Matrix: V2 dot-matrix H with amber corner beacons -->
-    <path android:fillColor="#D99B38" android:pathData="M34,34m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#7CE0B5" android:pathData="M34,47m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#7CE0B5" android:pathData="M34,60m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#D99B38" android:pathData="M34,73m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#E9F5EF" android:pathData="M47,53.5m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#E9F5EF" android:pathData="M61,53.5m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#D99B38" android:pathData="M74,34m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#7CE0B5" android:pathData="M74,47m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#7CE0B5" android:pathData="M74,60m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
-    <path android:fillColor="#D99B38" android:pathData="M74,73m-4,0a4,4 0,1 1,8 0a4,4 0,1 1,-8 0" />
+    <!-- Round 3 H-Matrix: connected architectural rail H with jewel-cut corner nodes -->
+    <path android:fillColor="#1F3B32" android:pathData="M34,30h8c2.2,0 4,1.8 4,4v40c0,2.2 -1.8,4 -4,4h-8c-2.2,0 -4,-1.8 -4,-4v-40c0,-2.2 1.8,-4 4,-4z" />
+    <path android:fillColor="#1F3B32" android:pathData="M66,30h8c2.2,0 4,1.8 4,4v40c0,2.2 -1.8,4 -4,4h-8c-2.2,0 -4,-1.8 -4,-4v-40c0,-2.2 1.8,-4 4,-4z" />
+    <path android:fillColor="#48B88E" android:pathData="M38,49h32v10h-32z" />
+    <path android:fillColor="#E9B85B" android:pathData="M38,34m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <path android:fillColor="#7CE0B5" android:pathData="M38,46.5m-3.8,0a3.8,3.8 0,1 1,7.6 0a3.8,3.8 0,1 1,-7.6 0" />
+    <path android:fillColor="#7CE0B5" android:pathData="M38,61.5m-3.8,0a3.8,3.8 0,1 1,7.6 0a3.8,3.8 0,1 1,-7.6 0" />
+    <path android:fillColor="#E9B85B" android:pathData="M38,74m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <path android:fillColor="#F0FAF5" android:pathData="M54,54m-4.8,0a4.8,4.8 0,1 1,9.6 0a4.8,4.8 0,1 1,-9.6 0" />
+    <path android:fillColor="#E9B85B" android:pathData="M70,34m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
+    <path android:fillColor="#7CE0B5" android:pathData="M70,46.5m-3.8,0a3.8,3.8 0,1 1,7.6 0a3.8,3.8 0,1 1,-7.6 0" />
+    <path android:fillColor="#7CE0B5" android:pathData="M70,61.5m-3.8,0a3.8,3.8 0,1 1,7.6 0a3.8,3.8 0,1 1,-7.6 0" />
+    <path android:fillColor="#E9B85B" android:pathData="M70,74m-4.2,0a4.2,4.2 0,1 1,8.4 0a4.2,4.2 0,1 1,-8.4 0" />
 </vector>

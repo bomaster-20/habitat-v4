@@ -68,11 +68,8 @@ fun LedgerScreen(
             verticalArrangement = Arrangement.spacedBy(tokens.itemGap),
         ) {
             item(key = "ledger_header", contentType = "header") {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                        Text("Ledger", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Time Bank transactions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                Row(modifier = Modifier.fillMaxWidth().padding(top = 46.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Time Bank Ledger", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Button(onClick = onOpenBumTimeBank, modifier = Modifier.testTag("ledger_open_bank_btn")) {
                         Text("Exchange", maxLines = 1, softWrap = false)
                     }

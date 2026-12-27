@@ -19,27 +19,64 @@ data class TasksOrgDiagnostic(
 
 /**
  * Pure-Kotlin query spec & timestamp normalizer for Tasks.org dual-authority import.
- * Fixes the classic SQL NULL trap (DELETED = 0 drops NULL rows!) and preserves ALL overdue tasks.
+ * Slice 4.6 fix:
+ * - Zero bare `deleted` column reference (`Task_View` filters `_deleted=0` internally and has no bare column).
+ * - Resolves columns dynamically from `cursor.columnNames` via [resolveColumnIndex].
+ * - Zero `due >= todayStart` filter so ALL overdue tasks import cleanly.
  */
 object TasksOrgQuerySpec {
     const val AUTH_TASKS_PROVIDER = "org.tasks.tasksprovider"
     const val AUTH_OPENTASKS = "org.tasks.opentasks"
 
-    /** NULL-safe selection for OpenTasks — ZERO `due >= todayStart` filter so ALL overdue tasks import! */
-    fun openTasksSelection(): String =
-        "(deleted IS NULL OR deleted = 0) AND (status IS NULL OR status NOT IN (2, 3))"
+    /**
+     * NULL-safe selection for OpenTasks — excludes only terminal statuses (2 = completed, 3 = cancelled).
+     * Includes `_deleted` clause ONLY if the provider schema actually exposes `_deleted`.
+     */
+    fun openTasksSelection(hasUnderscoreDeleted: Boolean = false): String = buildList {
+        if (hasUnderscoreDeleted) add("(_deleted IS NULL OR _deleted = 0)")
+        add("(status IS NULL OR status NOT IN (2, 3))")
+    }.joinToString(" AND ")
 
-    /** NULL-safe selection for Tasks.org native provider — ZERO `due >= todayStart` filter! */
-    fun tasksProviderSelection(): String =
-        "(deleted IS NULL OR deleted = 0)"
+    /**
+     * Safe selection for Tasks.org native provider — Task_View already filters `_deleted=0` internally.
+     * Pass `hasUnderscoreDeleted = true` only when schema inspection confirms the column exists.
+     */
+    fun tasksProviderSelection(hasUnderscoreDeleted: Boolean = false): String? =
+        if (hasUnderscoreDeleted) "(_deleted IS NULL OR _deleted = 0)" else null
 
-    /** Explicit non-null column maps per authority (supports both lower & upper case column probes). */
+    /**
+     * Explicit minimal non-null base projection guaranteed across Tasks.org / OpenTasks versions.
+     * Optional columns (notes, due, priority, status, `_deleted`) are probed safely via [resolveColumnIndex].
+     */
+    fun minimalProjection(): Array<String> = arrayOf("_id", "title")
+
+    /**
+     * Preferred explicit non-null column maps per authority — zero bare `deleted` column!
+     * Fallback reader inspects `cursor.columnNames` before querying extended fields.
+     */
     fun projectionFor(authority: String): Array<String> =
         if (authority == AUTH_OPENTASKS) {
-            arrayOf("_id", "title", "description", "due", "dtstart", "priority", "status", "deleted", "is_allday", "list_id", "parent_id")
+            arrayOf("_id", "title", "description", "due", "dtstart", "priority", "status", "is_allday", "list_id", "parent_id")
         } else {
-            arrayOf("_id", "title", "notes", "dueDate", "importance", "completed", "deleted")
+            arrayOf("_id", "title", "notes", "dueDate", "importance", "completed")
         }
+
+    /** Finds the first matching column index case-insensitively across schema variants. */
+    fun resolveColumnIndex(columnNames: Array<String>, vararg candidates: String): Int {
+        for (candidate in candidates) {
+            val exact = columnNames.indexOf(candidate)
+            if (exact >= 0) return exact
+            val ci = columnNames.indexOfFirst { it.equals(candidate, ignoreCase = true) }
+            if (ci >= 0) return ci
+        }
+        return -1
+    }
+
+    /** Filters [requested] columns down to only those actually present in [available]. */
+    fun filterAvailableColumns(requested: Array<String>, available: Set<String>): Array<String> {
+        val lower = available.map { it.lowercase() }.toSet()
+        return requested.filter { it.lowercase() in lower }.toTypedArray().ifEmpty { minimalProjection() }
+    }
 
     /**
      * Normalizes Tasks.org/OpenTasks timestamps safely:

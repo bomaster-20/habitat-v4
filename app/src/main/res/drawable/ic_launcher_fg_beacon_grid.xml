@@ -4,8 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Beacon Grid: 3x3 grid with 1 luminous amber tile -->
-    <path android:fillColor="#3A524A" android:pathData="M31,31h12v12h-12z M48,31h12v12h-12z M65,31h12v12h-12z M31,48h12v12h-12z M48,48h12v12h-12z M31,65h12v12h-12z M48,65h12v12h-12z M65,65h12v12h-12z" />
-    <path android:fillColor="#7CE0B5" android:pathData="M48,48h12v12h-12z" />
-    <path android:fillColor="#D99B38" android:pathData="M65,48h12v12h-12z" />
+    <!-- Round 3 Beacon Grid: layered 3x3 precision tile matrix with central illuminated beacon -->
+    <path android:fillColor="#24473B" android:pathData="M31,31h12v12h-12z M48,31h12v12h-12z M65,31h12v12h-12z M31,48h12v12h-12z M65,48h12v12h-12z M31,65h12v12h-12z M48,65h12v12h-12z M65,65h12v12h-12z" />
+    <path android:fillColor="#7CE0B5" android:pathData="M33,33h8v8h-8z M67,33h8v8h-8z M33,67h8v8h-8z M67,67h8v8h-8z" />
+    <path android:fillColor="#48B88E" android:pathData="M50,33h8v8h-8z M33,50h8v8h-8z M67,50h8v8h-8z M50,67h8v8h-8z" />
+    <path android:fillColor="#E9B85B" android:pathData="M48,48h12v12h-12z" />
+    <path android:fillColor="#F0FAF5" android:pathData="M54,54m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
 </vector>

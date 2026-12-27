@@ -120,8 +120,10 @@ tasks.register("habitatCheck") {
         val rawColorRegex = Regex("""\bColor\s*\(\s*0x|\bColor\.(Black|White)\b""")
         val motionAllocRegex = Regex("""\b(tween|spring)\s*\(|\bSpring\.""")
         val rawClockRegex = Regex("""\b(System\.currentTimeMillis|LocalDate\.now)\s*\(""")
-        val parallelFileRegex = Regex("""(V2|New|Legacy|Overhaul)\.kt$""")
-        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku|SYNC_DATA)\b|projection\s*=\s*null""")
+        val parallelFileRegex = Regex("""(V2|New|Legacy|Overhaul|Temp)\.kt$""")
+        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku|SYNC_DATA|SnackbarHost|SnackbarHostState|showSnackbar)\b|projection\s*=\s*null""")
+        val bareDeletedRegex = Regex(""""[^"]*\bdeleted\b[^"]*"""")
+        val onDrawShapeAllocRegex = Regex("""\b(RoundedPolygon|Morph)\s*\(""")
         val silentCatchRegex = Regex("""catch\s*\([^)]*\)\s*\{\s*(emptyList\(\)|emptySet\(\)|null)?\s*\}""")
         val barePhase1WidgetRegex = Regex("""(?<!HabitatMorph)(?<!Habitat)\b(Icon|IconButton|Button|TextButton|FilterChip)\s*\(""")
         val androidImportRegex = Regex("""^import\s+android\.""")
@@ -153,9 +155,18 @@ tasks.register("habitatCheck") {
             val blockCommentRegex = Regex("""/\*[\s\S]*?\*/""")
             val strippedText = blockCommentRegex.replace(lines.joinToString("\n")) { m -> "\n".repeat(m.value.count { it == '\n' }) }
             val strippedLines = strippedText.split("\n")
+            var inDrawBlock = false
+            var drawBraceDepth = 0
             strippedLines.forEachIndexed { idx, rawLine ->
                 val line = rawLine.substringBefore("//")
                 val trimmed = line.trim()
+                if (!inDrawBlock && Regex("""\b(onDraw|drawBehind|drawWithContent)\s*\{""").containsMatchIn(line)) {
+                    inDrawBlock = true
+                    drawBraceDepth = 0
+                }
+                if (inDrawBlock) {
+                    drawBraceDepth += line.count { it == '{' } - line.count { it == '}' }
+                }
                 if (trimmed.isNotEmpty()) {
                     if (!inPalette && rawColorRegex.containsMatchIn(line)) {
                         violations += "RAW_COLOR: $rel:${idx + 1}: $trimmed"
@@ -168,6 +179,12 @@ tasks.register("habitatCheck") {
                     }
                     if (bannedApiRegex.containsMatchIn(line)) {
                         violations += "BANNED_API: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (f.name.startsWith("TasksOrg") && bareDeletedRegex.containsMatchIn(line)) {
+                        violations += "TASKS_ORG_BARE_DELETED: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (inDrawBlock && onDrawShapeAllocRegex.containsMatchIn(line)) {
+                        violations += "ONDRAW_SHAPE_ALLOC: $rel:${idx + 1}: $trimmed"
                     }
                     if ((inIntegration || inData) && silentCatchRegex.containsMatchIn(line)) {
                         violations += "SILENT_CATCH: $rel:${idx + 1}: $trimmed"
@@ -184,6 +201,9 @@ tasks.register("habitatCheck") {
                             violations += "CROSS_FEATURE_IMPORT: $rel:${idx + 1}: imports feature.${m.groupValues[1]}"
                         }
                     }
+                }
+                if (inDrawBlock && drawBraceDepth <= 0) {
+                    inDrawBlock = false
                 }
             }
         }
@@ -251,6 +271,9 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
+    implementation(libs.androidx.camera.compose)
+    implementation(libs.androidx.graphics.shapes)
+    implementation(libs.reorderable)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

@@ -4,9 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Horizon Gate: Stepped arches & rising sun dot -->
-    <path android:strokeColor="#D99B38" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M28,72A26,26 0,0 1,80 72" />
-    <path android:strokeColor="#7CE0B5" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M39,72A15,15 0,0 1,69 72" />
-    <path android:fillColor="#E9F5EF" android:pathData="M54,49a5,5 0,1 1,-0.01 0z" />
-    <path android:strokeColor="#E9F5EF" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M26,72L82,72" />
+    <!-- Round 3 Horizon Gate: layered arch portals with rising amber dawn node -->
+    <path android:fillColor="#24473B" android:pathData="M28,68a26,26 0,0 1,52 0v8h-52z" />
+    <path android:fillColor="#48B88E" android:pathData="M34,68a20,20 0,0 1,40 0v8h-40z" />
+    <path android:fillColor="#11201B" android:pathData="M42,68a12,12 0,0 1,24 0v8h-24z" />
+    <path android:fillColor="#E9B85B" android:pathData="M54,56m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+    <path android:fillColor="#F0FAF5" android:pathData="M28,67h52v4.5h-52z" />
 </vector>

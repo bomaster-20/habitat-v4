@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatProgressBar
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
-import com.habitat.companion.v4.core.design.components.LiveCountdownText
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
@@ -57,11 +56,7 @@ import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.copy.PersonalityCopy
 import com.habitat.companion.v4.core.domain.focus.FocusDialMath
 
-/**
- * Full-screen morphing Focus Dial (default 5..90m, configurable cap/ticks),
- * connected quick chips, squircle group chip, Pomodoro stepper, wavy Earn preview,
- * and single-line Lock In CTA with lock morph trigger.
- */
+/** Full-screen morphing Focus Dial (core math & haptics preserved). */
 @Composable
 fun FocusDialScreen(
     viewModel: FocusViewModel,
@@ -88,43 +83,22 @@ fun FocusDialScreen(
 
     Box(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .widthIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize().widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 HabitatIconButton(
-                    onClick = onBack,
-                    idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back",
-                    motionKind = IconMotionKind.ARROW_NUDGE,
-                    forwardArrow = false,
-                    modifier = Modifier.testTag("focus_dial_back"),
+                    onClick = onBack, idleIcon = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back",
+                    motionKind = IconMotionKind.ARROW_NUDGE, forwardArrow = false, modifier = Modifier.testTag("focus_dial_back"),
                 )
                 Text("Focus Dial", style = MaterialTheme.typography.titleLarge)
                 Box {
                     Surface(
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (state.curbox.focusGroups.isNotEmpty()) groupMenuOpen = true },
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant),
                     ) {
-                        Text(
-                            selectedGroup?.name?.take(12) ?: "No group",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        )
+                        Text(selectedGroup?.name?.take(12) ?: "No group", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                     }
                     DropdownMenu(expanded = groupMenuOpen, onDismissRequest = { groupMenuOpen = false }) {
                         state.curbox.focusGroups.forEach { g ->
@@ -135,56 +109,19 @@ fun FocusDialScreen(
             }
 
             if (focusActive && focusEndsAt != null) {
-                HabitatSurfaceCard(modifier = Modifier.fillMaxWidth(), useContainerHigh = true) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "LOCKED IN · ${focusState.groupName.ifBlank { "CURBOX" }}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.9.sp),
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        LiveCountdownText(
-                            endsAtEpochMs = focusEndsAt,
-                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 48.sp, fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        HabitatProgressBar(progress = 0.6f, height = 8.dp)
-                        if (activeGroup?.exitable == true) {
-                            OutlinedButton(onClick = viewModel::stopFocusIfExitable, modifier = Modifier.fillMaxWidth()) {
-                                Text("Stop Exitable Session", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
-                            }
-                        } else {
-                            Text("Unbreakable lock active — wait until timer completes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
+                FocusDialLockCard(focusState.groupName, focusEndsAt, activeGroup?.exitable == true, viewModel::stopFocusIfExitable)
             } else {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                    Text(FocusDialMath.formatDurationLabel(selectedMinutes), style = MaterialTheme.typography.headlineLarge.copy(fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold).tabular(), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("focus_dial_duration_text"))
                     Text(
-                        FocusDialMath.formatDurationLabel(selectedMinutes),
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 52.sp, lineHeight = 56.sp, fontWeight = FontWeight.Bold).tabular(),
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.testTag("focus_dial_duration_text"),
-                    )
-                    Text(
-                        if (state.pomodoroEnabled) "${state.pomodoroRounds} rounds · ${state.pomodoroBreakMinutes}m break"
-                        else "Drag arc · haptic tick every ${tickStep}m · max ${cap}m",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        if (state.pomodoroEnabled) "${state.pomodoroRounds} rounds · ${state.pomodoroBreakMinutes}m break" else "Drag arc · haptic tick every ${tickStep}m · max ${cap}m",
+                        style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(6.dp))
-                    HabitatWigglyDialCanvas(
-                        selectedMinutes = selectedMinutes,
-                        maxMinutes = cap,
-                        tickStepMinutes = tickStep,
-                        onMinutesChange = viewModel::selectDuration,
-                        modifier = Modifier.testTag("focus_wiggly_dial"),
-                    )
+                    HabitatWigglyDialCanvas(selectedMinutes, cap, tickStep, viewModel::selectDuration, Modifier.testTag("focus_wiggly_dial"))
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
                     quickChips.forEach { mins ->
                         val selected = selectedMinutes == mins
                         Surface(
@@ -193,14 +130,7 @@ fun FocusDialScreen(
                             color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
                             border = BorderStroke(tokens.hairlineWidth, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
                         ) {
-                            Text(
-                                FocusDialMath.formatDurationLabel(mins),
-                                style = MaterialTheme.typography.labelMedium.tabular(),
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                            )
+                            Text(FocusDialMath.formatDurationLabel(mins), style = MaterialTheme.typography.labelMedium.tabular(), color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                         }
                     }
                 }
@@ -212,10 +142,7 @@ fun FocusDialScreen(
                         Text("Estimated Earn", style = MaterialTheme.typography.labelLarge)
                         Text("+${earnPreview}m Bum Time", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold).tabular(), color = MaterialTheme.colorScheme.primary)
                     }
-                    HabitatProgressBar(
-                        progress = FocusDialMath.minutesToFraction(selectedMinutes, cap),
-                        height = 8.dp,
-                    )
+                    HabitatProgressBar(progress = FocusDialMath.minutesToFraction(selectedMinutes, cap), height = 8.dp)
                 }
             }
 
@@ -237,18 +164,9 @@ fun FocusDialScreen(
                             }
                         }
                     }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                if (selectedGroup?.exitable == false) "Unbreakable Group" else "Exitable Group",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                "Controlled by selected Curbox Focus Group (${selectedGroup?.name ?: "none"}).",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    Column {
+                        Text(if (selectedGroup?.exitable == false) "Unbreakable Group" else "Exitable Group", style = MaterialTheme.typography.titleMedium)
+                        Text("Controlled by selected Curbox Focus Group (${selectedGroup?.name ?: "none"}).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -257,31 +175,13 @@ fun FocusDialScreen(
                 Text(state.feedbackMessage!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             }
 
-            Button(
-                onClick = {
-                    lockTrigger++
-                    viewModel.startFocus()
-                },
-                modifier = Modifier.fillMaxWidth().height(54.dp).testTag("focus_lock_in_button"),
-            ) {
+            Button(onClick = { lockTrigger++; viewModel.startFocus() }, modifier = Modifier.fillMaxWidth().height(54.dp).testTag("focus_lock_in_button")) {
                 HabitatMorphIcon(
-                    idleIcon = Icons.Outlined.LockOpen,
-                    activeIcon = Icons.Filled.Lock,
-                    active = focusActive || lockTrigger > 0,
-                    trigger = lockTrigger,
-                    motionKind = IconMotionKind.PULSE_LOCK,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    contentDescription = null,
-                    iconSize = 18.dp,
+                    idleIcon = Icons.Outlined.LockOpen, activeIcon = Icons.Filled.Lock, active = focusActive || lockTrigger > 0,
+                    trigger = lockTrigger, motionKind = IconMotionKind.PULSE_LOCK, tint = MaterialTheme.colorScheme.onPrimary, contentDescription = null, iconSize = 18.dp,
                 )
                 Spacer(Modifier.padding(horizontal = 4.dp))
-                Text(
-                    copy.focusCtaLabel(selectedMinutes),
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(copy.focusCtaLabel(selectedMinutes), style = MaterialTheme.typography.titleMedium.tabular(), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(12.dp))
         }

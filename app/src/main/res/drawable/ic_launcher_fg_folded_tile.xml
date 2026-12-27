@@ -4,8 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Folded Tile: Isometric folded tonal facets -->
-    <path android:fillColor="#7CE0B5" android:pathData="M54,28L78,42L54,56L30,42Z" />
-    <path android:fillColor="#48A883" android:pathData="M30,42L54,56L54,82L30,68Z" />
-    <path android:fillColor="#D99B38" android:pathData="M78,42L78,68L54,82L54,56Z" />
+    <!-- Round 3 Folded Tile: crisp isometric ribbon fold -->
+    <path android:fillColor="#24473B" android:pathData="M54,28l24,14v24l-24,14l-24,-14v-24z" />
+    <path android:fillColor="#7CE0B5" android:pathData="M54,28l24,14l-24,14l-24,-14z" />
+    <path android:fillColor="#48B88E" android:pathData="M30,42l24,14v24l-24,-14z" />
+    <path android:fillColor="#F0FAF5" android:pathData="M54,56l24,-14v24l-24,14z" />
+    <path android:fillColor="#E9B85B" android:pathData="M54,48l7,4l-7,4l-7,-4z" />
 </vector>

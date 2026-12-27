@@ -61,3 +61,10 @@
 - **Inner loop (every slice):** `./gradlew :app:compileDebugKotlin` + hygiene check (line counts, banned colors outside `HabitatPalette.kt`) + targeted `--tests` ONLY for changed parsers/math.
 - **Milestone gates (Slice 3 & Slice 6):** full `:app:testDebugUnitTest`, `:app:lintDebug`, and R8 `:app:assembleRelease` (single-DEX check: `classes*.dex == 1`).
 - **End every slice with 4 sections:** `Changed` (files + line counts), `How & Why`, `Auto-Fixed`, `Verify` (2–3 preview taps + grep result). Update `RELEASE_NOTES.md` and 4-column `CHANGELOG.md` (`Feature | Code Written | Visible & Tappable | Tested on Device`). Never mark "Tested on Device" yourself.
+
+## 9. Standing Slice 4.6+ Hygiene Laws
+- **Tasks.org SQL Safety:** Never reference bare `deleted` inside `TasksOrg*` query projections or `WHERE` clauses (`Task_View` filters `_deleted=0` internally). Resolve columns dynamically via `cursor.columnNames` and return typed `HabitatResult`.
+- **Zero Bottom Snackbars:** Zero `SnackbarHost`, `Snackbar`, or `showSnackbar` calls anywhere in the app. Use in-place morphing pill feedback (`HabitatInlinePillFeedback` / `HabitatUndoHost` pill overlay, ~1.8s auto-dismiss).
+- **Precomputed Shape Morphs:** Never allocate `RoundedPolygon(` or `Morph(` inside `onDraw`/`drawBehind`/`drawWithContent` — cache in `ShapeMorphCache` / `remember(...)`.
+- **Refactor In Place:** Zero parallel `*V2`/`*New`/`*Legacy`/`*Overhaul`/`*Temp` files. Keep `habitat.db` on explicit migrations and zero new `<uses-permission>` entries unless explicitly requested.
+
