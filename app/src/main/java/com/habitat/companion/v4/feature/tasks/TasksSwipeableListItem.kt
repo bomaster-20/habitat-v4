@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
@@ -24,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
@@ -34,6 +35,11 @@ internal fun SwipeableTaskRow(
     onOpenDetail: () -> Unit,
     onToggleTaskDone: () -> Unit,
     onSnoozeTomorrow: () -> Unit,
+    onToggleSubtask: (String) -> Unit = {},
+    onOpenProofCamera: () -> Unit = onOpenDetail,
+    onScheduleTask: (() -> Unit)? = null,
+    collapseDelayMs: Int = 600,
+    celebrationMode: com.habitat.companion.v4.core.domain.model.TaskCelebrationMode = com.habitat.companion.v4.core.domain.model.TaskCelebrationMode.CARD_PULSE,
     modifier: Modifier = Modifier,
 ) {
     val swipeState = rememberSwipeToDismissBoxState(
@@ -67,10 +73,11 @@ internal fun SwipeableTaskRow(
                 horizontalArrangement = if (isComplete) Arrangement.Start else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (isComplete) Icons.Outlined.CheckCircle else Icons.Outlined.Schedule,
-                    contentDescription = null,
+                HabitatMorphIcon(
+                    actionId = if (isComplete) HabitatActionId.COMPLETE_TASK else HabitatActionId.SCHEDULE_TASK,
+                    active = isComplete,
                     tint = fg,
+                    contentDescription = null,
                 )
                 Text(
                     text = if (isComplete) "  Done" else "Tomorrow  ",
@@ -84,6 +91,11 @@ internal fun SwipeableTaskRow(
             task = task,
             onOpenDetail = onOpenDetail,
             onToggleTaskDone = onToggleTaskDone,
+            onToggleSubtask = onToggleSubtask,
+            onOpenProofCamera = onOpenProofCamera,
+            onScheduleTask = onScheduleTask,
+            collapseDelayMs = collapseDelayMs,
+            celebrationMode = celebrationMode,
         )
     }
 }

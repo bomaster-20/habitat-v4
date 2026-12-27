@@ -17,13 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -44,10 +38,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
 import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
-import com.habitat.companion.v4.core.design.motion.HabitatIconButton
-import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
-import com.habitat.companion.v4.core.design.motion.IconMotionKind
+import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.copy.PersonalityCopy
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
@@ -60,6 +54,8 @@ fun TasksScreen(
     onOpenProofsTab: () -> Unit,
     onOpenFocusDial: () -> Unit,
     onOpenProofCamera: (TaskItem) -> Unit,
+    onScheduleTask: ((TaskItem) -> Unit)? = null,
+    todayAgendaSlot: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,6 +63,19 @@ fun TasksScreen(
     val copy = remember(state.settings.personality) { PersonalityCopy.forTone(state.settings.personality) }
     val snackbarHostState = remember { SnackbarHostState() }
     var voiceYapOpen by remember { mutableStateOf(false) }
+    val chromeCommand = com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand.current
+    LaunchedEffect(chromeCommand.seq) {
+        if (chromeCommand.seq > 0) {
+            when (chromeCommand.action) {
+                com.habitat.companion.v4.core.domain.model.TabGestureAction.VOICE_YAP -> voiceYapOpen = true
+                com.habitat.companion.v4.core.domain.model.TabGestureAction.JUMP_TO_FROG -> {
+                    viewModel.onFilterSelected(TaskFilter.TODAY)
+                    state.filteredTasks.firstOrNull { it.isFrog }?.let(viewModel::openTaskDetail)
+                }
+                else -> Unit
+            }
+        }
+    }
 
     LaunchedEffect(state.feedbackMessage, state.undoCandidate) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
@@ -78,7 +87,7 @@ fun TasksScreen(
     }
 
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.fillMaxSize().widthIn(max = 720.dp)) {
+        Column(modifier = Modifier.fillMaxSize().widthIn(max = 920.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.screenHorizontalPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -89,26 +98,9 @@ fun TasksScreen(
                     HabitatInlineStatusCluster(showBankPill = false)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HabitatIconButton(
-                        onClick = { voiceYapOpen = true },
-                        idleIcon = Icons.Outlined.Mic,
-                        contentDescription = "Voice Yap Window",
-                        motionKind = IconMotionKind.SPRING_POP,
-                        modifier = Modifier.testTag("tasks_yap_btn"),
-                    )
-                    HabitatIconButton(
-                        onClick = viewModel::openImportSheet,
-                        idleIcon = Icons.Outlined.CloudDownload,
-                        contentDescription = "Import from Tasks.org",
-                        motionKind = IconMotionKind.SPRING_POP,
-                        modifier = Modifier.testTag("tasks_import_btn"),
-                    )
-                    HabitatIconButton(
-                        onClick = viewModel::toggleSearchOpen,
-                        idleIcon = Icons.Outlined.Search,
-                        contentDescription = "Search tasks",
-                        motionKind = IconMotionKind.LENS_CLICK,
-                    )
+                    HabitatMorphIconButton(actionId = HabitatActionId.VOICE_YAP, onClick = { voiceYapOpen = true }, contentDescription = "Voice Yap Window", modifier = Modifier.testTag("tasks_yap_btn"))
+                    HabitatMorphIconButton(actionId = HabitatActionId.IMPORT_TASKS, onClick = viewModel::openImportSheet, contentDescription = "Import from Tasks.org", modifier = Modifier.testTag("tasks_import_btn"))
+                    HabitatMorphIconButton(actionId = HabitatActionId.SEARCH_OPEN, onClick = viewModel::toggleSearchOpen, contentDescription = "Search tasks")
                 }
             }
 
@@ -119,7 +111,7 @@ fun TasksScreen(
                     placeholder = { Text("Search tasks, categories, #tags...") },
                     singleLine = true,
                     trailingIcon = {
-                        HabitatIconButton(onClick = viewModel::toggleSearchOpen, idleIcon = Icons.Outlined.Close, contentDescription = "Close search", motionKind = IconMotionKind.SPRING_POP)
+                        HabitatMorphIconButton(actionId = HabitatActionId.CLOSE_SHEET, onClick = viewModel::toggleSearchOpen, contentDescription = "Close search")
                     },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.screenHorizontalPadding).padding(bottom = 8.dp),
                 )
@@ -157,6 +149,9 @@ fun TasksScreen(
                 contentPadding = PaddingValues(start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 128.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                if (todayAgendaSlot != null && state.activeFilter == TaskFilter.TODAY) {
+                    item(key = "today_agenda_slot") { todayAgendaSlot() }
+                }
                 if (state.filteredTasks.isEmpty()) {
                     item(key = "tasks_empty", contentType = "empty") {
                         HabitatEmptyStateCard(
@@ -173,6 +168,14 @@ fun TasksScreen(
                             onOpenDetail = { viewModel.openTaskDetail(task) },
                             onToggleTaskDone = { viewModel.toggleTaskDone(task) },
                             onSnoozeTomorrow = { viewModel.snoozeToTomorrow(task) },
+                            onToggleSubtask = { subId ->
+                                val nextDone = task.subtasks.firstOrNull { it.id == subId }?.isDone?.not() ?: true
+                                viewModel.toggleSubtask(subId, nextDone)
+                            },
+                            onOpenProofCamera = { onOpenProofCamera(task) },
+                            onScheduleTask = onScheduleTask?.let { fn -> { fn(task) } },
+                            collapseDelayMs = state.settings.themeConfig.taskCollapseDelayMs,
+                            celebrationMode = state.settings.themeConfig.taskCelebrationMode,
                             modifier = Modifier.animateItem(),
                         )
                     }
@@ -180,14 +183,11 @@ fun TasksScreen(
             }
         }
 
-        FloatingActionButton(
+        HabitatMorphFab(
+            actionId = HabitatActionId.ADD_TASK,
             onClick = viewModel::openDumpSheet,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 104.dp).testTag("tasks_fab_dump"),
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            HabitatMorphIcon(idleIcon = Icons.Outlined.Add, contentDescription = "Quick dump task", tint = MaterialTheme.colorScheme.onPrimaryContainer, motionKind = IconMotionKind.SPRING_POP)
-        }
+        )
 
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
 
@@ -255,6 +255,7 @@ fun TasksScreen(
             onToggleSubtask = viewModel::toggleSubtask,
             onDeleteSubtask = viewModel::deleteSubtask,
             onDelete = { viewModel.deleteTask(t.id) },
+            onScheduleTask = onScheduleTask?.let { fn -> { task -> viewModel.dismissTaskDetail(); fn(task) } },
         )
     }
 }

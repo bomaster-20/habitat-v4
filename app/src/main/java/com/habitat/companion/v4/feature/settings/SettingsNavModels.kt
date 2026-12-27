@@ -1,48 +1,45 @@
 package com.habitat.companion.v4.feature.settings
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.Extension
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.ui.graphics.vector.ImageVector
 
+/** Exact 5-row Settings Hub structure (Slice 3.8b consolidation). */
 enum class SettingsRoute(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
+    val isFooter: Boolean = false,
 ) {
-    APPEARANCE(
-        title = "Appearance & Feel",
-        subtitle = "Theme Studio, color wheel, density, fonts & backdrop",
+    STUDIO(
+        title = "Customization Studio",
+        subtitle = "Themes, fonts, backdrop, gestures, morphs & haptics",
         icon = Icons.Outlined.Palette,
     ),
-    MOTION(
-        title = "Gestures & Motion",
-        subtitle = "Page transitions, icon morphs, nav pill & haptics",
-        icon = Icons.Outlined.Gesture,
+    INTEGRATIONS(
+        title = "Integrations",
+        subtitle = "Curbox, Gemini BYOK, Tasks.org, rates & daily caps",
+        icon = Icons.Outlined.Hub,
     ),
-    LOCKDOWN(
-        title = "Lockdown & Curbox",
-        subtitle = "Option C binding, unlock gatekeeper & permissions",
-        icon = Icons.Outlined.Shield,
-    ),
-    STUDY_AI(
-        title = "Study, Tasks & AI",
-        subtitle = "Gemini BYOK, payouts, daily caps & Tasks.org",
-        icon = Icons.Outlined.AutoAwesome,
+    FEATURES(
+        title = "Features",
+        subtitle = "Module toggles, Ledger tab, Voice Yap & roadmap",
+        icon = Icons.Outlined.Extension,
     ),
     BACKUPS(
         title = "Data & Backups",
-        subtitle = "Non-secret JSON export, import & clipboard editor",
+        subtitle = "Non-secret JSON schema v2 export & restore",
         icon = Icons.Outlined.Backup,
     ),
-    WIZARD(
-        title = "Setup Wizard & Roadmap",
-        subtitle = "5-step guided check, module toggles & upcoming slices",
-        icon = Icons.Outlined.Explore,
+    HELP(
+        title = "Setup & Help",
+        subtitle = "5-step guided check & system honesty notes",
+        icon = Icons.AutoMirrored.Outlined.HelpOutline,
+        isFooter = true,
     ),
 }
 
@@ -54,25 +51,19 @@ data class SettingsSearchEntry(
 
 object SettingsSearchIndex {
     val entries: List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry("Theme Studio & Color Wheel", "hex seed wheel harmony reroll lock undo curated amoled", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Animated Gradient Backdrop", "drift wash intensity background", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Base Mode & Color Scope", "system light dark amoled unified per tab", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Corner, Density & Fonts", "sharp balanced pill compact cozy spacious typography", SettingsRoute.APPEARANCE),
-        SettingsSearchEntry("Smart Auto-Hide Chrome", "scroll tuck status strip pill", SettingsRoute.MOTION),
-        SettingsSearchEntry("Page Transitions", "shared axis depth slide fade scale", SettingsRoute.MOTION),
-        SettingsSearchEntry("Navigation Bar Style", "detached floating pill docked side rail", SettingsRoute.MOTION),
-        SettingsSearchEntry("Motion Scale, Simple Mode & Haptics", "0x snap vibration celebration mascot burst", SettingsRoute.MOTION),
-        SettingsSearchEntry("Icon Morph Playground", "morph passive status animations", SettingsRoute.MOTION),
-        SettingsSearchEntry("Curbox Option C Connection", "discover bind dual install permission unlock condition", SettingsRoute.LOCKDOWN),
-        SettingsSearchEntry("Camera & Notification Permissions", "camerax post_notifications tamper watch", SettingsRoute.LOCKDOWN),
-        SettingsSearchEntry("Companion Hosting & Auto-DND", "host_companion set_dnd early relock snap-back", SettingsRoute.LOCKDOWN),
-        SettingsSearchEntry("Gemini BYOK API Key & Model", "secret vault keystore ping flash lite custom model", SettingsRoute.STUDY_AI),
-        SettingsSearchEntry("Proof Payouts & Strictness", "quick deep heavy fail strict lenient economy mode", SettingsRoute.STUDY_AI),
-        SettingsSearchEntry("Daily Earning Caps", "labs lectures tasks anki cap friction", SettingsRoute.STUDY_AI),
-        SettingsSearchEntry("Tasks.org & Voice Dump", "org.tasks sync ai refine subtask micro payout", SettingsRoute.STUDY_AI),
-        SettingsSearchEntry("Export / Import Settings JSON", "backup restore saf clipboard schema", SettingsRoute.BACKUPS),
-        SettingsSearchEntry("Setup Wizard & System Check", "onboarding nodes permissions walkthrough", SettingsRoute.WIZARD),
-        SettingsSearchEntry("Module Registry & Roadmap", "enable disable calendar anki finance health rpg", SettingsRoute.WIZARD),
+        SettingsSearchEntry("24 Curated Themes & Color Wheel", "theme gallery hex seed wheel harmony reroll lock undo amoled", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Corner Mesh, Aurora & Seasonal Corners", "backdrop gradient opacity snow leaves petals sparks", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Bundled Fonts & Home Hero Preset", "inter newsreader jetbrains jakarta space lora ttf otf vault ticket bento", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Navigation, Gestures & Status Contractions", "pill rail gear double-tap long-press cb gm tk camera flip", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Icon Morph Curve, Boat-Tilt & Haptics", "skew elastic mechanical dial tilt whisper vibration test pad", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Celebrations, Collapse Delay & Snapshots", "tier pulse kinetic burst personality vibe code reset", SettingsRoute.STUDIO),
+        SettingsSearchEntry("Curbox Option C & Permissions", "discover bind unlock condition camera mic notifications", SettingsRoute.INTEGRATIONS),
+        SettingsSearchEntry("Gemini BYOK API Key & Model", "secret vault keystore ping flash lite custom model", SettingsRoute.INTEGRATIONS),
+        SettingsSearchEntry("Tasks.org Dual-Provider Sync", "org.tasks opentasks google tasks conflict winner", SettingsRoute.INTEGRATIONS),
+        SettingsSearchEntry("Economy Mode, Rates & Daily Caps", "exam bottleneck normal release proof payout labs lectures anki", SettingsRoute.INTEGRATIONS),
+        SettingsSearchEntry("Show Ledger Tab & Module Toggles", "ledger hide tab voice yap language roadmap rpg", SettingsRoute.FEATURES),
+        SettingsSearchEntry("Export / Import Settings JSON", "backup restore saf clipboard schema v2", SettingsRoute.BACKUPS),
+        SettingsSearchEntry("Guided Setup Wizard & Help", "onboarding nodes permissions walkthrough", SettingsRoute.HELP),
     )
 
     fun filter(query: String): List<SettingsSearchEntry> {

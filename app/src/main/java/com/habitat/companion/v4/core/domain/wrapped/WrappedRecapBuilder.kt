@@ -28,7 +28,7 @@ object WrappedRecapBuilder {
         proofs: List<ProofRecord>,
         entries: List<TimeBankEntry>,
         weekendDays: Set<HabitatWeekday>,
-        celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
+        celebrationStyle: CelebrationStyle = CelebrationStyle.KINETIC_RIBBONS,
         nowEpochMs: Long,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): WrappedRecap {
@@ -178,7 +178,7 @@ object WrappedRecapBuilder {
             "Clean slate. Zero receipts yet." to
                 "Snap one real proof to start filling the collage vault."
         passRate >= 85 && earned >= spent ->
-            if (style == CelebrationStyle.EXPRESSIVE_MASCOT) {
+            if (style == CelebrationStyle.KINETIC_RIBBONS) {
                 "Certified Non-Bum Era." to "You led with $topCategory and actually kept the receipts."
             } else {
                 "Signal over noise." to "$topCategory carried the window with a $passRate% pass rate."

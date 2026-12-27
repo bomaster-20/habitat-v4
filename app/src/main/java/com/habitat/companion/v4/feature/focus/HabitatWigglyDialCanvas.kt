@@ -90,7 +90,7 @@ fun HabitatWigglyDialCanvas(
         val next = FocusDialMath.touchOffsetToMinutes(pos.x - cx, pos.y - cy, maxMinutes = maxMinutes, stepMinutes = tickStepMinutes)
         if (next != lastHapticMinutes) {
             lastHapticMinutes = next
-            haptics.tick()
+            if (FocusDialMath.isMilestoneTick(next)) haptics.milestone() else haptics.tick()
             onMinutesChange(next)
         }
     }

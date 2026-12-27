@@ -39,14 +39,16 @@ interface SettingsRepository {
     suspend fun setCelebrationStyle(style: CelebrationStyle) = updateTheme { it.copy(celebrationStyle = style) }
     suspend fun setHapticsEnabled(enabled: Boolean) = updateTheme { it.copy(hapticsEnabled = enabled) }
     suspend fun setPageTransitionStyle(style: PageTransitionStyle) = updateTheme { it.copy(pageTransitionStyle = style) }
-    suspend fun setIconAnimationsEnabled(enabled: Boolean) = updateTheme { it.copy(iconAnimationsEnabled = enabled) }
     suspend fun setPassiveStatusMorphEnabled(enabled: Boolean) = updateTheme { it.copy(passiveStatusMorphEnabled = enabled) }
     suspend fun setCustomSeedHex(hex: String?) = updateTheme { it.copy(customSeedHex = hex?.trim()?.takeIf(String::isNotEmpty)) }
     suspend fun setHarmonyStyle(style: HarmonyStyle) = updateTheme { it.copy(harmonyStyle = style) }
     suspend fun setThemeLocked(locked: Boolean) = updateTheme { it.copy(themeLocked = locked) }
     suspend fun setThemeRotationMode(mode: ThemeRotationMode) = updateTheme { it.copy(themeRotationMode = mode) }
-    suspend fun setAnimatedGradientEnabled(enabled: Boolean) = updateTheme { it.copy(animatedGradientEnabled = enabled) }
-    suspend fun setGradientIntensity(intensity: Float) = updateTheme { it.copy(gradientIntensity = intensity.coerceIn(0f, 1f)) }
+    suspend fun setAnimatedGradientEnabled(enabled: Boolean) = updateTheme { it.copy(cornerMeshEnabled = enabled, auroraEnabled = enabled) }
+    suspend fun setGradientIntensity(intensity: Float) = updateTheme {
+        val v = intensity.coerceIn(0f, 1f)
+        it.copy(cornerMeshIntensity = v, auroraIntensity = (v * 0.85f).coerceIn(0f, 1f))
+    }
     suspend fun setSmartChromeAutoHide(enabled: Boolean) = updateTheme { it.copy(smartChromeAutoHide = enabled) }
     suspend fun setEconomyMode(mode: EconomyMode) = updateSettings { it.copy(economyMode = mode) }
     suspend fun setPersonality(personality: HabitatPersonality) = updateSettings { it.copy(personality = personality) }
@@ -79,5 +81,16 @@ interface SettingsRepository {
     suspend fun setCapLecturesMinutes(minutes: Int) = updateSettings { it.copy(capLecturesMinutes = minutes.coerceIn(10, 240)) }
     suspend fun setCapTasksMinutes(minutes: Int) = updateSettings { it.copy(capTasksMinutes = minutes.coerceIn(10, 240)) }
     suspend fun setCapAnkiMinutes(minutes: Int) = updateSettings { it.copy(capAnkiMinutes = minutes.coerceIn(10, 240)) }
+    suspend fun setCalendarEnabled(enabled: Boolean) = updateSettings { it.copy(calendarEnabled = enabled) }
+    suspend fun setSelectedReadCalendarIds(ids: Set<Long>) = updateSettings { it.copy(selectedReadCalendarIds = ids) }
+    suspend fun setDefaultWriteCalendarId(id: Long?) = updateSettings { it.copy(defaultWriteCalendarId = id) }
+    suspend fun setFocusLogCalendarId(id: Long?) = updateSettings { it.copy(focusLogCalendarId = id) }
+    suspend fun setTaskListCalendarRoutes(routes: Map<String, Long>) = updateSettings { it.copy(taskListCalendarRoutes = routes) }
+    suspend fun setCalendarHorizonDays(days: Int) = updateSettings { it.copy(calendarHorizonDays = days) }
+    suspend fun setShowAllDayEvents(show: Boolean) = updateSettings { it.copy(showAllDayEvents = show) }
+    suspend fun setShowCalendarOnHome(show: Boolean) = updateSettings { it.copy(showCalendarOnHome = show) }
+    suspend fun setAutoLogFocusSessionsToCalendar(enabled: Boolean) = updateSettings { it.copy(autoLogFocusSessionsToCalendar = enabled) }
+    suspend fun setSelectedAppIconId(aliasId: String) = updateSettings { it.copy(selectedAppIconId = aliasId) }
+    suspend fun dismissWrappedOccasion(key: String) = updateSettings { it.copy(dismissedWrappedKeys = it.dismissedWrappedKeys + key) }
     suspend fun replaceAll(settings: AppSettings)
 }

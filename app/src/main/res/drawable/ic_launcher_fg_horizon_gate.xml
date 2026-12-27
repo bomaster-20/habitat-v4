@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Horizon Gate: Stepped arches & rising sun dot -->
+    <path android:strokeColor="#D99B38" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M28,72A26,26 0,0 1,80 72" />
+    <path android:strokeColor="#7CE0B5" android:strokeWidth="5" android:strokeLineCap="round" android:fillColor="#00000000" android:pathData="M39,72A15,15 0,0 1,69 72" />
+    <path android:fillColor="#E9F5EF" android:pathData="M54,49a5,5 0,1 1,-0.01 0z" />
+    <path android:strokeColor="#E9F5EF" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M26,72L82,72" />
+</vector>

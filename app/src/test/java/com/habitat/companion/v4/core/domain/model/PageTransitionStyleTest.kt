@@ -36,7 +36,6 @@ class PageTransitionStyleTest {
         val legacyJson = """{"schemaVersion":1,"baseMode":"DARK"}"""
         val payload = json.decodeFromString<BackupPayload>(legacyJson)
         assertEquals(PageTransitionStyle.SHARED_AXIS_DEPTH.name, payload.pageTransitionStyle)
-        assertEquals(true, payload.iconAnimationsEnabled)
         assertEquals(true, payload.passiveStatusMorphEnabled)
     }
 }

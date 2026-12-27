@@ -63,7 +63,6 @@ internal object AppSettingsPrefsCodec {
     val K_HAPTICS = booleanPreferencesKey("theme_haptics_enabled")
     val K_HAPTIC_STRENGTH = stringPreferencesKey("theme_haptic_strength")
     val K_PAGE_TRANSITION = stringPreferencesKey("theme_page_transition_style")
-    val K_ICON_ANIM = booleanPreferencesKey("theme_icon_animations_enabled")
     val K_PASSIVE_MORPH = booleanPreferencesKey("theme_passive_status_morph_enabled")
     val K_SEED_HEX = stringPreferencesKey("theme_custom_seed_hex")
     val K_HARMONY = stringPreferencesKey("theme_harmony_style")
@@ -143,7 +142,7 @@ internal object AppSettingsPrefsCodec {
         p[K_CELEBRATION_STYLE] = t.celebrationStyle.name
         p[K_HAPTICS] = t.hapticsEnabled; p[K_HAPTIC_STRENGTH] = t.hapticStrength.name
         p[K_PAGE_TRANSITION] = t.pageTransitionStyle.name
-        p[K_ICON_ANIM] = t.iconAnimationsEnabled; p[K_PASSIVE_MORPH] = t.passiveStatusMorphEnabled
+        p[K_PASSIVE_MORPH] = t.passiveStatusMorphEnabled
         setOrRemove(p, K_SEED_HEX, t.customSeedHex)
         p[K_HARMONY] = t.harmonyStyle.name; p[K_THEME_LOCKED] = t.themeLocked
         p[K_THEME_ROTATION] = t.themeRotationMode.name
@@ -154,6 +153,7 @@ internal object AppSettingsPrefsCodec {
         p[K_AUTO_HIDE_STATUS] = t.autoHideStatusCluster
         p[K_AUTO_HIDE_NAV] = t.autoHideBottomNav
         p[K_VIBE_SNAPSHOTS] = encodeSnapshots(t.vibeSnapshots)
+        AppSettingsThemeExtCodec.write(p, t)
         p[K_ECONOMY_MODE] = settings.economyMode.name
         p[K_PERSONALITY] = settings.personality.name
         p[K_WEEKEND_DAYS] = settings.weekendDays.map { it.name }.toSet()
@@ -187,6 +187,7 @@ internal object AppSettingsPrefsCodec {
         setOrRemove(p, K_CURBOX_PKG, settings.selectedCurboxPackage)
         setOrRemove(p, K_EARLY_GROUP, settings.earlyRelockFocusGroupId)
         p[K_MODULES] = settings.enabledModules.map { it.name }.toSet()
+        AppSettingsCalendarExtCodec.write(p, settings)
     }
 
     fun decode(prefs: Preferences): AppSettings {
@@ -196,8 +197,7 @@ internal object AppSettingsPrefsCodec {
             ?.mapNotNull { n -> HabitatWeekday.entries.firstOrNull { it.name == n } }
             ?.toSet()?.ifEmpty { AppSettings.DEFAULT_WEEKEND_DAYS }
             ?: AppSettings.DEFAULT_WEEKEND_DAYS
-        return AppSettings(
-            themeConfig = HabitatThemeConfig(
+        val baseTheme = HabitatThemeConfig(
                 baseMode = safeEnumValueOf(prefs[K_BASE_MODE], HabitatBaseMode.AMOLED_DARK),
                 colorScope = safeEnumValueOf(prefs[K_COLOR_SCOPE], HabitatColorScope.UNIFIED),
                 presetId = safeEnumValueOf(prefs[K_PRESET_ID], HabitatPresetId.FOREST_SAGE),
@@ -211,28 +211,26 @@ internal object AppSettingsPrefsCodec {
                 customFontPath = prefs[K_CUSTOM_FONT_PATH]?.takeIf { it.isNotBlank() },
                 motionScale = safeMotion,
                 simpleMode = prefs[K_SIMPLE_MODE] ?: false,
-                navBarStyle = safeEnumValueOf(prefs[K_NAV_BAR_STYLE], HabitatNavBarStyle.DETACHED_FLOATING_PILL),
+                navBarStyle = safeEnumValueOf(prefs[K_NAV_BAR_STYLE], HabitatNavBarStyle.AUTO_RAIL_PILL),
                 showLedgerTab = prefs[K_SHOW_LEDGER_TAB] ?: false,
-                gearGesture = safeEnumValueOf(prefs[K_GEAR_GESTURE], GearGesture.DOUBLE_TAP_SEARCH),
+                gearGesture = safeEnumValueOf(prefs[K_GEAR_GESTURE], GearGesture.LONG_PRESS_SEARCH),
                 progressStyle = safeEnumValueOf(prefs[K_PROGRESS_STYLE], HabitatProgressStyle.WAVY_EXPRESSIVE),
-                celebrationStyle = safeEnumValueOf(prefs[K_CELEBRATION_STYLE], CelebrationStyle.EXPRESSIVE_MASCOT),
+                celebrationStyle = safeEnumValueOf(prefs[K_CELEBRATION_STYLE], CelebrationStyle.KINETIC_RIBBONS),
                 hapticsEnabled = prefs[K_HAPTICS] ?: true,
                 hapticStrength = safeEnumValueOf(prefs[K_HAPTIC_STRENGTH], HapticStrength.MEDIUM),
                 pageTransitionStyle = PageTransitionStyle.fromStored(prefs[K_PAGE_TRANSITION]),
-                iconAnimationsEnabled = prefs[K_ICON_ANIM] ?: true,
                 passiveStatusMorphEnabled = prefs[K_PASSIVE_MORPH] ?: true,
                 customSeedHex = prefs[K_SEED_HEX]?.takeIf { it.isNotBlank() },
                 harmonyStyle = safeEnumValueOf(prefs[K_HARMONY], HarmonyStyle.SAGE_V2),
                 themeLocked = prefs[K_THEME_LOCKED] ?: false,
                 themeRotationMode = safeEnumValueOf(prefs[K_THEME_ROTATION], ThemeRotationMode.LOCKED_CUSTOM),
-                animatedGradientEnabled = prefs[K_ANIM_GRADIENT] ?: true,
-                gradientIntensity = (prefs[K_GRADIENT_INTENSITY] ?: 0.65f).coerceIn(0f, 1f),
-                backdropPattern = safeEnumValueOf(prefs[K_BACKDROP_PATTERN], BackdropPattern.RADIAL_ORBS),
                 smartChromeAutoHide = prefs[K_SMART_CHROME] ?: true,
                 autoHideStatusCluster = prefs[K_AUTO_HIDE_STATUS] ?: true,
                 autoHideBottomNav = prefs[K_AUTO_HIDE_NAV] ?: true,
                 vibeSnapshots = decodeSnapshots(prefs[K_VIBE_SNAPSHOTS]),
-            ),
+        )
+        return AppSettings(
+            themeConfig = AppSettingsThemeExtCodec.applyTo(baseTheme, prefs),
             economyMode = safeEnumValueOf(prefs[K_ECONOMY_MODE], EconomyMode.NORMAL),
             personality = safeEnumValueOf(prefs[K_PERSONALITY], HabitatPersonality.PLAYFUL_BUM_TIME),
             weekendDays = weekend,
@@ -266,6 +264,6 @@ internal object AppSettingsPrefsCodec {
             capTasksMinutes = (prefs[K_CAP_TASKS] ?: AppSettings.DEFAULT_CAP_TASKS_MINUTES).coerceIn(10, 240),
             capAnkiMinutes = (prefs[K_CAP_ANKI] ?: AppSettings.DEFAULT_CAP_ANKI_MINUTES).coerceIn(10, 240),
             enabledModules = parseModules(prefs[K_MODULES]),
-        )
+        ).let { AppSettingsCalendarExtCodec.applyTo(it, prefs) }
     }
 }

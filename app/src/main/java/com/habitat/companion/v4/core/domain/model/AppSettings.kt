@@ -72,6 +72,17 @@ data class AppSettings(
     val capTasksMinutes: Int = DEFAULT_CAP_TASKS_MINUTES,
     val capAnkiMinutes: Int = DEFAULT_CAP_ANKI_MINUTES,
     val enabledModules: Set<ModuleId> = ModuleRegistry.defaultEnabledIds(),
+    val calendarEnabled: Boolean = true,
+    val selectedReadCalendarIds: Set<Long> = emptySet(),
+    val defaultWriteCalendarId: Long? = null,
+    val focusLogCalendarId: Long? = null,
+    val taskListCalendarRoutes: Map<String, Long> = emptyMap(),
+    val calendarHorizonDays: Int = DEFAULT_CALENDAR_HORIZON_DAYS,
+    val showAllDayEvents: Boolean = true,
+    val showCalendarOnHome: Boolean = true,
+    val autoLogFocusSessionsToCalendar: Boolean = false,
+    val selectedAppIconId: String = DEFAULT_APP_ICON_ID,
+    val dismissedWrappedKeys: Set<String> = emptySet(),
 ) {
     val proofPayoutConfig: ProofPayoutConfig
         get() = ProofPayoutConfig(
@@ -91,6 +102,9 @@ data class AppSettings(
         const val DEFAULT_CAP_ANKI_MINUTES = 45
         const val DEFAULT_DIAL_CAP_MINUTES = 90
         const val DEFAULT_DIAL_TICK_STEP = 5
+        const val DEFAULT_CALENDAR_HORIZON_DAYS = 7
+        const val DEFAULT_APP_ICON_ID = "H_MATRIX"
+        val SUPPORTED_CALENDAR_HORIZONS: List<Int> = listOf(1, 3, 7, 14)
         val DEFAULT_WEEKEND_DAYS: Set<HabitatWeekday> =
             setOf(HabitatWeekday.FRIDAY, HabitatWeekday.SATURDAY)
     }

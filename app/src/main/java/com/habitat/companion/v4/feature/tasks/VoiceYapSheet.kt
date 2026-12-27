@@ -18,15 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -45,7 +41,12 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatProgressBar
-import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChip
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
+import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
@@ -93,6 +94,7 @@ fun VoiceYapSheet(
     ModalBottomSheet(
         onDismissRequest = { controller.stop(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { HabitatMorphSheetHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -108,21 +110,20 @@ fun VoiceYapSheet(
                     Text("Voice Yap Window", style = MaterialTheme.typography.titleLarge)
                     Text(hintText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                HabitatIconButton(
+                HabitatMorphIconButton(
+                    actionId = HabitatActionId.CLOSE_SHEET,
                     onClick = { controller.stop(); onDismiss() },
-                    idleIcon = Icons.Outlined.Close,
                     contentDescription = "Close yap window",
-                    motionKind = IconMotionKind.SPRING_POP,
                 )
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SpeechLanguageMode.entries.forEach { mode ->
-                    FilterChip(
+                    HabitatMorphChip(
+                        label = mode.label,
                         selected = language == mode,
                         onClick = { language = mode },
-                        label = { Text(mode.label, maxLines = 1, softWrap = false) },
-                        modifier = Modifier.testTag("yap_lang_${mode.name.lowercase()}"),
+                        testTag = "yap_lang_${mode.name.lowercase()}",
                     )
                 }
             }
@@ -176,11 +177,13 @@ fun VoiceYapSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Auto-restart after pauses", style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = autoRestart, onCheckedChange = { autoRestart = it })
+                HabitatMorphSwitch(checked = autoRestart, onCheckedChange = { autoRestart = it })
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                HabitatMorphButton(
+                    actionId = HabitatActionId.VOICE_YAP,
+                    outlined = true,
                     onClick = {
                         if (state.isListening) {
                             micTrigger++
@@ -195,12 +198,12 @@ fun VoiceYapSheet(
                             }
                         }
                     },
-                    shape = CircleShape,
                     modifier = Modifier.weight(1f).testTag("yap_toggle_listen"),
                 ) {
                     Text(if (state.isListening) "Stop" else "Listen", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
-                Button(
+                HabitatMorphButton(
+                    actionId = HabitatActionId.COMPLETE_TASK,
                     onClick = {
                         val finalText = state.combinedTranscript.trim()
                         controller.stop()
@@ -209,7 +212,6 @@ fun VoiceYapSheet(
                         onDismiss()
                     },
                     enabled = state.combinedTranscript.isNotBlank(),
-                    shape = CircleShape,
                     modifier = Modifier.weight(1f).testTag("yap_apply_btn"),
                 ) {
                     Text("Use Text", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)

@@ -7,9 +7,9 @@ import androidx.compose.ui.graphics.PathMeasure
 
 /**
  * Zero-allocation scratchpad reused across hot Canvas onDraw passes.
- * Callers rewind() Paths instead of allocating new instances per frame.
+ * Pre-allocates primitive arrays and reusable Paths so 0 objects are allocated per frame.
  */
-class HabitatDrawCache(maxParticles: Int = 36) {
+class HabitatDrawCache(maxParticles: Int = 40) {
     val scratchPath = Path()
     val segmentPath = Path()
     val pathMeasure = PathMeasure()
@@ -20,8 +20,11 @@ class HabitatDrawCache(maxParticles: Int = 36) {
     val particleSize = FloatArray(maxParticles)
     val particleAlpha = FloatArray(maxParticles)
     val particleSeed = FloatArray(maxParticles)
+    val particleAngle = FloatArray(maxParticles)
+    val particleSpin = FloatArray(maxParticles)
+    val particleColorIdx = IntArray(maxParticles)
 }
 
 @Composable
-fun rememberHabitatDrawCache(maxParticles: Int = 36): HabitatDrawCache =
+fun rememberHabitatDrawCache(maxParticles: Int = 40): HabitatDrawCache =
     remember(maxParticles) { HabitatDrawCache(maxParticles) }

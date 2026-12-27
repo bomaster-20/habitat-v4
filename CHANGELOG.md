@@ -1,8 +1,78 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.2-dev` (Slices `0` – `3.8`)  
+**Build Line:** `v0.1.6-dev` (Slices `0` – `4`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 4 — 20-Hack Synced Architecture, Phase 1 Morph Engine, Full R/W Calendar, Activity Heatmap, 9 Icons Round 2 & 7 Screenshot Fixes
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| 20-Hack Sync Spine (`HabitatResult`, `HabitatMviHost`, `HabitatDomainEventBus`, `HabitatUndoHost`, `HabitatLayoutProfile`) | `[x]` | `[x]` | `[ ]` |
+| Shared Morph Kit (`HabitatMorphButton`, `HabitatMorphIconButton`, `HabitatMorphChipRow`, `HabitatMorphFab`, `HabitatMorphSwitch`, `HabitatMorphDragMenu`) | `[x]` | `[x]` | `[ ]` |
+| **Phase 1 Morph Migration:** `Calendar` + `Tasks` 100% migrated (zero bare `Icon`/`IconButton`/`Button`/`TextButton`/`FilterChip`) | `[x]` | `[x]` | `[ ]` |
+| Full Read/Write `Calendar` Tab (`Agenda`, `Day`, `Week`, `Month`, recurring prompt, UTC all-day, `DTEND`-only, swipe reschedule/undo) | `[x]` | `[x]` | `[ ]` |
+| `calendar_event_links` Room `v5 -> v6` (`6.json` exported) & Focus Dial auto-log subscriber | `[x]` | `[x]` | `[ ]` |
+| Single Zero-Alloc `Canvas` Activity Heatmap (`ActivityHeatmapSheet`: `Month/Year`, metric chips, cell breakdown, streaks) | `[x]` | `[x]` | `[ ]` |
+| 9 Minimal-Geometric Adaptive Launcher Icons (Round 2: `H-Matrix` default + 8 marks, `<monochrome>`, enable-first/disable-8-second switcher) | `[x]` | `[x]` | `[ ]` |
+| Studio Workbench (`<= 240` lines/file, 7-tab Deck Rail, 9-Icon Picker, adaptive 2-pane, sticky dock) | `[x]` | `[x]` | `[ ]` |
+| Overhauled `BumTimeBankSheet` (Hero Wallet, wavy gauge, piggy bank, friction-gated caps) & `SettingsIntegrationsScreen` (incl. `Kvaesitso` Upcoming) | `[x]` | `[x]` | `[ ]` |
+| Special-Occasion `Wrapped` Gating (`Dec 26–Jan 3`, last 2 days of month, streaks 30/100, proofs 50/100) | `[x]` | `[x]` | `[ ]` |
+| 7 Screenshot Fixes (Root `LocalContentColor`, friction badges/gates, backdrop glow boost, CameraX chrome slots, inline V2 cluster order, Boat-Tilt `Initial` pass, Dual Gear Morph) | `[x]` | `[x]` | `[ ]` |
+
+### 3-Phase Animated & Morphing M3E Roadmap
+- **Phase 1 (Slice 4):** `Calendar` + `Tasks` + Shared Morph Kit — `[x]` Code Written · `[ ]` Tested on Device
+- **Phase 2 (Next):** `Home` + `Proofs` — `[ ]` Not Started
+- **Phase 3 (Later):** `Settings` + `Focus Dial` — `[ ]` Not Started
+
+### Security & Privacy
+- Added `android.permission.READ_CALENDAR` and `android.permission.WRITE_CALENDAR` (explicit user runtime request on Calendar tab / Integrations; zero cloud sync).
+- Retained `INTERNET`, `POST_NOTIFICATIONS`, `CAMERA`, `RECORD_AUDIO`, `VIBRATE`, `org.tasks.permission.READ_TASKS`, `org.tasks.permission.WRITE_TASKS`.
+- Zero `SYNC_DATA` writes, zero `projection = null`, zero storage perms (`READ_MEDIA_*`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`), zero `QUERY_ALL_PACKAGES`, zero `PickVisualMedia`/`TakePicture`, zero Shizuku.
+
+### Migrations & Schemas
+- Explicit Room migration `MIGRATION_5_6` adding `calendar_event_links` with unique index `(entityType, entityId)` and exported `6.json` (`1.json`–`5.json` untouched; zero destructive fallback).
+
+---
+
+## Slice 3.8b — V2 Studio Overhaul, Permanent Morph + Skew Engine, Hardware Haptics, Boat-Tilt, Adaptive Tablet Shell & Bundled Fonts
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Permanent Icon Morph + Skew Engine (`IconMorphCurve`, `iconMorphSkewStrength`, `NAV_TAB_POP`) | `[x]` | `[x]` | `[ ]` |
+| Real Canvas Geometric Morphs (`HabitatGearSearchGlyph`, `HabitatCameraFlipGlyph`, `HabitatLockMorphGlyph`, `HabitatChevronMorphGlyph`) | `[x]` | `[x]` | `[ ]` |
+| Hardware Haptics (`VIBRATE`, `startComposition()` primitives, 6 channels, Diagnostic Card, 6-Button Test Pad) | `[x]` | `[x]` | `[ ]` |
+| GPU-Only 3D Boat-Tilt (`BoatTiltMath`, `WHISPER` default `2.2°`, `0.985f` sink) | `[x]` | `[x]` | `[ ]` |
+| V2 Adaptive Phone/Tablet Shell (`>= 600dp` `NavigationRail`, 2-col Home cockpit, 2-pane Settings) | `[x]` | `[x]` | `[ ]` |
+| Header Contractions (`CB`/`CB!` · `GM`/`GM!` · `TK`/`TK!`) & All-Tab Double-Tap / Long-Press Gestures | `[x]` | `[x]` | `[ ]` |
+| Exact 5-Row Settings Hub & Keyed `LazyColumn` Customization Studio (6 collapsed sections, 24-Vibe `AA` Gallery Sheet, pinned hideable Preview) | `[x]` | `[x]` | `[ ]` |
+| Dynamic Drag-Height 1:1 CameraX Proof Window (`COMPACT` / `SQUARE_1_1` / `FULL` + double-tap lens flip) | `[x]` | `[x]` | `[ ]` |
+| 3-Preset `TodayHeroCard` (`Living Vault Arc`, `Editorial Serif Ticket`, `Compact Split Bento`) | `[x]` | `[x]` | `[ ]` |
+| TaskCard Choreography (`HabitatCheckStrokeGlyph`, glow rim, customizable hold delay, true subtask accordion) | `[x]` | `[x]` | `[ ]` |
+| Honest Tiered Celebrations (Tier 1 card pulse, Tier 2 zero-alloc kinetic burst, zero fake mascot toggles) | `[x]` | `[x]` | `[ ]` |
+| 6 Bundled Open-Source `.ttf` Fonts (`inter`, `newsreader`, `jetbrains_mono`, `plus_jakarta_sans`, `space_grotesk`, `lora`) | `[x]` | `[x]` | `[ ]` |
+| Animated Backdrop Fix & `HabitatSeasonalCorners` (`OFF`, `AUTO_BY_MONTH`, 4 seasonal motifs) | `[x]` | `[x]` | `[ ]` |
+
+### Fixed
+- Eliminated animated backdrop hot-frame allocations and recompositions via deferred `Canvas` drift reads + precomputed unit brushes with `withTransform`.
+- Eliminated Studio lag/nested-scroll risk by moving `ThemeStudioScreen` to a keyed `LazyColumn` outside `verticalScroll`.
+- Replaced stoplight header dots with honest `CB`/`GM`/`TK` contractions (zero Shizuku/`SZ`).
+- Removed fake icon-morph ON/OFF toggle and mascot celebration toggles so every visible control produces a real visual/physical difference.
+- Reconciled `SettingSpecRegistry` (8 sections: 6 Studio + `ECONOMY` + `INTEGRATIONS`) and updated enum fallback tests.
+
+### Removed
+- Deleted superseded studio files in place: `StudioVibeGallerySection.kt`, `StudioColorTypographySection.kt`, `StudioBackdropNavMotionSection.kt`, `StudioPlaygroundsSection.kt`, `StudioBehaviorSnapshotsSection.kt`.
+
+### Security & Privacy
+- Added silent normal permission `android.permission.VIBRATE` (required for `VibrationEffect.startComposition()` primitives).
+- Retained `INTERNET`, `POST_NOTIFICATIONS`, `CAMERA`, `RECORD_AUDIO`, `org.tasks.permission.READ_TASKS`, `org.tasks.permission.WRITE_TASKS`.
+- Zero storage permissions (`READ_MEDIA_*`, `READ_EXTERNAL_STORAGE`, `WRITE_EXTERNAL_STORAGE`), zero `QUERY_ALL_PACKAGES`, zero `PickVisualMedia`, zero external `TakePicture`, zero Shizuku.
+
+### Migrations & Schemas
+- No Room DB schema change (`habitat.db` remains at schema `v5`; `1.json`–`5.json` untouched).
+- `BackupPayload` supports `v2` Slice 3.8b customization fields with backward-compatible `v1` decoding defaults.
 
 ---
 

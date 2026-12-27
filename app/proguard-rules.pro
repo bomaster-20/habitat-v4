@@ -135,6 +135,24 @@
     public static ** valueOf(java.lang.String);
 }
 
+-keepclassmembers class com.habitat.companion.v4.core.domain.calendar.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.calendar.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.calendar.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.calendar.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.calendar.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+-keepclassmembers class com.habitat.companion.v4.core.domain.icon.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.core.domain.icon.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.core.domain.icon.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.icon.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.icon.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
 # Preserve source file/line numbers for readable stack traces
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

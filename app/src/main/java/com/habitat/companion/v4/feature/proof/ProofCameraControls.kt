@@ -94,6 +94,7 @@ internal fun ProofCameraControlsBar(
     onToggleTorch: () -> Unit,
     onShutter: () -> Unit,
     onSwitchLens: () -> Unit,
+    lensFlipped: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -145,15 +146,20 @@ internal fun ProofCameraControlsBar(
             }
         }
 
-        HabitatIconButton(
+        androidx.compose.material3.Surface(
             onClick = onSwitchLens,
             enabled = canSwitchLens,
-            idleIcon = Icons.Outlined.Cameraswitch,
-            contentDescription = "Switch camera lens",
-            motionKind = IconMotionKind.LENS_CLICK,
-            tint = MaterialTheme.colorScheme.onSurface,
-            badgeColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
-            modifier = Modifier.testTag("proof_camerax_flip"),
-        )
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+            modifier = Modifier.size(48.dp).testTag("proof_camerax_flip"),
+        ) {
+            androidx.compose.foundation.layout.Box(contentAlignment = Alignment.Center) {
+                com.habitat.companion.v4.core.design.motion.HabitatCameraFlipGlyph(
+                    flipTrigger = if (lensFlipped) 1 else 0,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    size = 24.dp,
+                )
+            }
+        }
     }
 }

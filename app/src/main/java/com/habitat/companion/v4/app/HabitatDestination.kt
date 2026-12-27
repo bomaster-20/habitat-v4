@@ -2,11 +2,13 @@ package com.habitat.companion.v4.app
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -42,6 +44,15 @@ enum class HabitatDestination(
         accentSlot = HabitatAccentSlot.TASKS,
         testTag = "nav_tab_tasks",
         motionKind = IconMotionKind.HINGE_FLIP,
+    ),
+    CALENDAR(
+        route = "calendar",
+        label = "Calendar",
+        selectedIcon = Icons.Filled.CalendarMonth,
+        unselectedIcon = Icons.Outlined.CalendarMonth,
+        accentSlot = HabitatAccentSlot.CALENDAR,
+        testTag = "nav_tab_calendar",
+        motionKind = IconMotionKind.SPRING_POP,
     ),
     PROOFS(
         route = "proofs",
@@ -82,8 +93,8 @@ enum class HabitatDestination(
     )
 
     companion object {
-        val pillTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS)
-        val allTabs: List<HabitatDestination> = listOf(HOME, TASKS, PROOFS, LEDGER)
+        val pillTabs: List<HabitatDestination> = listOf(HOME, TASKS, CALENDAR, PROOFS)
+        val allTabs: List<HabitatDestination> = listOf(HOME, TASKS, CALENDAR, PROOFS, LEDGER)
 
         fun visibleTabs(showLedgerTab: Boolean): List<HabitatDestination> =
             if (showLedgerTab) allTabs else pillTabs

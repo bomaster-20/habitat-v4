@@ -72,6 +72,7 @@ fun HabitatCommandSearchSheet(
         buildList {
             add(HabitatSearchItem("tab_home", SearchResultKind.ACTION, "Home", "Bum Time Bank, focus status & frog task", listOf("bank", "today"), false, "home"))
             add(HabitatSearchItem("tab_tasks", SearchResultKind.ACTION, "Tasks", "Today, upcoming, subtasks & Tasks.org", listOf("todo", "dump"), false, "tasks"))
+            add(HabitatSearchItem("tab_calendar", SearchResultKind.ACTION, "Calendar", "Agenda, Day, Week, Month & R/W device sync", listOf("events", "schedule", "exams", "labs"), false, "calendar"))
             add(HabitatSearchItem("tab_proofs", SearchResultKind.ACTION, "Proofs", "CameraX Vault, verdicts & Wrapped", listOf("camera", "vault"), false, "proofs"))
             add(HabitatSearchItem("tab_ledger", SearchResultKind.ACTION, "Ledger", "Earned, spent, expired & verified history", listOf("history", "timebank"), false, "ledger"))
             add(HabitatSearchItem("act_focus", SearchResultKind.ACTION, "Start Focus Dial", "180° dial lock-in with Curbox Option C", listOf("lock", "timer", "pomodoro"), false, "focus_dial"))

@@ -5,6 +5,7 @@ import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
+import com.habitat.companion.v4.core.domain.wrapped.WrappedOccasion
 
 data class TodayUiState(
     val settings: AppSettings = AppSettings(),
@@ -21,6 +22,7 @@ data class TodayUiState(
     val frogTask: TaskItem? = null,
     val upNextTasks: List<TaskItem> = emptyList(),
     val activeTaskCount: Int = 0,
+    val activeWrappedOccasion: WrappedOccasion? = null,
     val badgeTapCount: Int = 0,
     val secretReaction: String? = null,
     val feedbackMessage: String? = null,

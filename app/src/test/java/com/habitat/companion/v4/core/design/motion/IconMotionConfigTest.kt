@@ -7,23 +7,34 @@ import org.junit.Test
 
 class IconMotionConfigTest {
     @Test
-    fun allTenMotionKindsPresent() {
-        assertEquals(10, IconMotionKind.entries.size)
+    fun allElevenMotionKindsPresent() {
+        assertEquals(11, IconMotionKind.entries.size)
     }
 
     @Test
     fun reducedMotionOrZeroScaleDisablesIcons() {
-        assertFalse(IconMotionConfig.isEffectivelyEnabled(globalIconAnimationsEnabled = true, reducedMotion = true, motionScale = 1f))
-        assertFalse(IconMotionConfig.isEffectivelyEnabled(globalIconAnimationsEnabled = true, reducedMotion = false, motionScale = 0f))
-        assertFalse(IconMotionConfig.isEffectivelyEnabled(globalIconAnimationsEnabled = false, reducedMotion = false, motionScale = 1f))
-        assertTrue(IconMotionConfig.isEffectivelyEnabled(globalIconAnimationsEnabled = true, reducedMotion = false, motionScale = 1f))
+        assertFalse(IconMotionConfig.isEffectivelyEnabled(reducedMotion = true, motionScale = 1f))
+        assertFalse(IconMotionConfig.isEffectivelyEnabled(reducedMotion = false, motionScale = 0f))
+        assertFalse(IconMotionConfig.isEffectivelyEnabled(reducedMotion = false, motionScale = 1f, localEnabled = false))
+        assertTrue(IconMotionConfig.isEffectivelyEnabled(reducedMotion = false, motionScale = 1f))
     }
 
     @Test
-    fun passiveMorphRequiresBothGlobalAndPassiveToggles() {
-        assertFalse(IconMotionConfig.isPassiveEnabled(true, false, false, 1f))
-        assertFalse(IconMotionConfig.isPassiveEnabled(false, true, false, 1f))
-        assertFalse(IconMotionConfig.isPassiveEnabled(true, true, true, 1f))
-        assertTrue(IconMotionConfig.isPassiveEnabled(true, true, false, 1f))
+    fun passiveMorphRequiresPassiveToggleAndActiveMotion() {
+        assertFalse(IconMotionConfig.isPassiveEnabled(false, false, 1f))
+        assertFalse(IconMotionConfig.isPassiveEnabled(true, true, 1f))
+        assertFalse(IconMotionConfig.isPassiveEnabled(true, false, 0f))
+        assertTrue(IconMotionConfig.isPassiveEnabled(true, false, 1f))
+    }
+
+    @Test
+    fun skewStrengthClampsAndScalesDeterministically() {
+        assertEquals(0f, IconMotionConfig.computeSkewDegrees(IconMotionKind.NAV_TAB_POP, 0.25f, 0f), 0.001f)
+        val normal = IconMotionConfig.computeSkewDegrees(IconMotionKind.NAV_TAB_POP, 0.25f, 1f)
+        val maxClamped = IconMotionConfig.computeSkewDegrees(IconMotionKind.NAV_TAB_POP, 0.25f, 9f)
+        assertEquals(normal * 1.5f, maxClamped, 0.01f)
+        assertTrue(IconMotionConfig.navPopScale(0.22f) < 0.90f)
+        assertTrue(IconMotionConfig.navPopScale(0.62f) > 1.08f)
+        assertEquals(1.0f, IconMotionConfig.navPopScale(1.0f), 0.001f)
     }
 }

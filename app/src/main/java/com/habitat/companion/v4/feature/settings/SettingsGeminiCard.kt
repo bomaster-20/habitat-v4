@@ -189,9 +189,12 @@ fun SettingsGeminiCard(
         Spacer(Modifier.height(12.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(10.dp))
-        Text("Proof Payouts & Friction", style = MaterialTheme.typography.titleSmall)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Proof Payouts & Friction", style = MaterialTheme.typography.titleSmall)
+            com.habitat.companion.v4.core.design.components.HabitatFrictionBadge(com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry.PROOF_PAYOUT)
+        }
         Text(
-            text = "Tightening applies immediately. Loosening triggers a blunt warning dialog.",
+            text = "Tightening applies immediately. Loosening triggers the bold 30s -> 0s countdown.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

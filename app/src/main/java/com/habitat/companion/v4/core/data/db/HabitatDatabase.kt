@@ -7,6 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.room.withTransaction
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.habitat.companion.v4.core.data.db.calendar.CalendarEventLinkDao
+import com.habitat.companion.v4.core.data.db.calendar.CalendarEventLinkEntity
 import com.habitat.companion.v4.core.data.db.curbox.CurboxBaselineDao
 import com.habitat.companion.v4.core.data.db.curbox.CurboxBaselineEntity
 import com.habitat.companion.v4.core.data.db.curbox.CurboxTamperDao
@@ -34,8 +36,9 @@ import com.habitat.companion.v4.core.data.db.timebank.TimeBankLedgerEntity
         ProofRecordEntity::class,
         TaskEntity::class,
         SubtaskEntity::class,
+        CalendarEventLinkEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class HabitatDatabase : RoomDatabase() {
@@ -46,6 +49,7 @@ abstract class HabitatDatabase : RoomDatabase() {
     abstract fun proofDao(): ProofDao
     abstract fun taskDao(): TaskDao
     abstract fun subtaskDao(): SubtaskDao
+    abstract fun calendarEventLinkDao(): CalendarEventLinkDao
 
     suspend fun <T> runInHabitatTransaction(block: suspend () -> T): T = withTransaction(block)
 
@@ -173,13 +177,37 @@ abstract class HabitatDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `calendar_event_links` (
+                        `linkId` TEXT NOT NULL,
+                        `entityType` TEXT NOT NULL,
+                        `entityId` TEXT NOT NULL,
+                        `calendarId` INTEGER NOT NULL,
+                        `eventId` INTEGER NOT NULL,
+                        `lastScheduledStartMs` INTEGER NOT NULL,
+                        `lastScheduledEndMs` INTEGER NOT NULL,
+                        `lastHash` TEXT NOT NULL,
+                        `updatedAtMs` INTEGER NOT NULL,
+                        PRIMARY KEY(`linkId`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_calendar_event_links_entityType_entityId` ON `calendar_event_links` (`entityType`, `entityId`)",
+                )
+            }
+        }
+
         fun create(context: Context): HabitatDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 HabitatDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

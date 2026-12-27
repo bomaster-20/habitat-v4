@@ -65,7 +65,7 @@ fun ProofGallerySheet(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
     val visibleItems = state.proofs.filter { it.status == state.selectedTab }
-    val rootMod = if (onBack != null) modifier.fillMaxSize().statusBarsPadding() else modifier.fillMaxSize()
+    val rootMod = modifier.fillMaxSize().statusBarsPadding()
 
     Column(
         modifier = rootMod.padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
@@ -87,17 +87,9 @@ fun ProofGallerySheet(
                         modifier = Modifier.testTag("proof_gallery_back"),
                     )
                 }
-                Text("Proofs", style = MaterialTheme.typography.headlineMedium)
-                HabitatInlineStatusCluster(showBankPill = false)
+                Text("Proofs", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                HabitatIconButton(
-                    onClick = onOpenWrapped,
-                    idleIcon = Icons.Outlined.AutoStories,
-                    contentDescription = "Habitat Wrapped",
-                    motionKind = IconMotionKind.HINGE_FLIP,
-                    modifier = Modifier.testTag("proof_gallery_open_wrapped"),
-                )
                 HabitatIconButton(
                     onClick = viewModel::toggleFolderExpanded,
                     idleIcon = Icons.Outlined.ExpandMore,

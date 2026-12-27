@@ -5,8 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="org.tasks.permission.READ_TASKS" />
     <uses-permission android:name="org.tasks.permission.WRITE_TASKS" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <queries>
@@ -26,20 +29,71 @@
         android:name=".app.HabitatApplication"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_h_matrix"
         android:label="@string/app_name"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:roundIcon="@mipmap/ic_launcher_h_matrix"
         android:supportsRtl="true"
         android:theme="@style/Theme.HabitatV4">
         <activity
             android:name=".app.MainActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- 9 Minimal-Geometric Adaptive Launcher Icon Aliases (Round 2: AliasHMatrix default enabled) -->
+        <activity-alias android:name=".AliasHMatrix" android:targetActivity=".app.MainActivity" android:enabled="true" android:exported="true" android:icon="@mipmap/ic_launcher_h_matrix" android:roundIcon="@mipmap/ic_launcher_h_matrix" android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias android:name=".AliasSplitPillar" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_split_pillar" android:roundIcon="@mipmap/ic_launcher_split_pillar" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasPulseNode" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_pulse_node" android:roundIcon="@mipmap/ic_launcher_pulse_node" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasHorizonGate" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_horizon_gate" android:roundIcon="@mipmap/ic_launcher_horizon_gate" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasOrbitCross" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_orbit_cross" android:roundIcon="@mipmap/ic_launcher_orbit_cross" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasFoldedTile" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_folded_tile" android:roundIcon="@mipmap/ic_launcher_folded_tile" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasStackedStrata" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_stacked_strata" android:roundIcon="@mipmap/ic_launcher_stacked_strata" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasHexDial" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_hex_dial" android:roundIcon="@mipmap/ic_launcher_hex_dial" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AliasBeaconGrid" android:targetActivity=".app.MainActivity" android:enabled="false" android:exported="true" android:icon="@mipmap/ic_launcher_beacon_grid" android:roundIcon="@mipmap/ic_launcher_beacon_grid" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Lane 1 Curbox unlock requirement check activity: exported, enabled, default launch mode, NO permission -->
         <activity

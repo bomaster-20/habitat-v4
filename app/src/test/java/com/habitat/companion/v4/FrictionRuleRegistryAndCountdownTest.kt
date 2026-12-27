@@ -13,7 +13,7 @@ class FrictionRuleRegistryAndCountdownTest {
 
     @Test
     fun directionalGatingProtectsLooseningAndLeavesBumTimeFree() {
-        assertEquals(12, FrictionRuleRegistry.count())
+        assertEquals(14, FrictionRuleRegistry.count())
         assertTrue(FrictionRuleRegistry.requiresGate(FrictionRuleRegistry.DAILY_CAP, FrictionDirection.LOOSENING))
         assertFalse(FrictionRuleRegistry.requiresGate(FrictionRuleRegistry.DAILY_CAP, FrictionDirection.TIGHTENING))
         assertFalse(FrictionRuleRegistry.requiresGate(FrictionRuleRegistry.BUM_TIME_SPEND, FrictionDirection.LOOSENING))

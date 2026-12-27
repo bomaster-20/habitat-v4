@@ -81,10 +81,16 @@ object HabitatModuleManifest {
         HabitatModuleManifestEntry(
             id = "calendar",
             title = "Calendar & Agenda",
-            subtitle = "Big blocks only: exams, labs, lectures, breaks",
-            availability = ModuleAvailability.UPCOMING,
-            targetSliceLabel = "Slice 4",
-            honestyNote = "Planned import for .ics / .csv / .json capped at 2,000 events.",
+            subtitle = "Read/write events, schedule blocks & focus auto-log",
+            availability = ModuleAvailability.LIVE,
+            setupChecklist = listOf(
+                "Grant READ_CALENDAR & WRITE_CALENDAR",
+                "Select calendars to display",
+                "Pick default writable target calendar",
+                "Optionally route task lists or auto-log Focus sessions",
+            ),
+            targetSliceLabel = "Live",
+            honestyNote = "Uses public CalendarContract only (DTEND-only, UTC all-day, no sync-adapter columns).",
         ),
         HabitatModuleManifestEntry(
             id = "ankidroid",
@@ -95,12 +101,12 @@ object HabitatModuleManifest {
             honestyNote = "Will require READ_WRITE_DATABASE even for read-only deck access.",
         ),
         HabitatModuleManifestEntry(
-            id = "kavitsu",
-            title = "Kavitsu",
-            subtitle = "Reading & study companion hook",
+            id = "kvaesitso",
+            title = "Kvaesitso",
+            subtitle = "Search-Based Android Launcher plugin",
             availability = ModuleAvailability.UPCOMING,
             targetSliceLabel = "Upcoming",
-            honestyNote = "Not wired yet. Shown as roadmap preview only.",
+            honestyNote = "Not coded yet. Planned quick-search provider hook for Habitat tasks & events.",
         ),
         HabitatModuleManifestEntry(
             id = "health_opengym",

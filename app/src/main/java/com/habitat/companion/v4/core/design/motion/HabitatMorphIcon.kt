@@ -32,10 +32,10 @@ import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 
 /**
- * 3-Layer Global Icon Morph wrapper (Slice 3.6):
+ * 3-Layer Global Icon Morph wrapper (permanently ON; obeys LocalReducedMotion):
  *   Layer 1 — Tonal backing container morphing between circle and rounded squircle on press/active.
  *   Layer 2 — AnimatedContent semantic ImageVector swap (supports auto-reverting confirmIcon ~1.2s).
- *   Layer 3 — Simultaneous GPU-only IconMotionKind physics on tap or passive state change.
+ *   Layer 3 — Simultaneous GPU-only IconMotionKind physics + velocity-coupled skewX.
  */
 @Composable
 fun HabitatMorphIcon(
@@ -60,7 +60,7 @@ fun HabitatMorphIcon(
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
-    val animEnabled = IconMotionConfig.isEffectivelyEnabled(tokens.iconAnimationsEnabled, reduced, tokens.motionScale)
+    val animEnabled = IconMotionConfig.isEffectivelyEnabled(reduced, tokens.motionScale)
 
     var showingConfirm by remember { mutableStateOf(false) }
     LaunchedEffect(confirmTrigger, confirmIcon) {
@@ -131,9 +131,7 @@ fun HabitatMorphIcon(
     }
 }
 
-/**
- * Drop-in accessible (48.dp minimum touch target) icon button powered by HabitatMorphIcon.
- */
+/** Accessible (48.dp minimum touch target) icon button powered by HabitatMorphIcon. */
 @Composable
 fun HabitatIconButton(
     onClick: () -> Unit,
@@ -204,9 +202,6 @@ fun HabitatIconButton(
     }
 }
 
-/**
- * Leading circular-to-squircle icon badge for Settings rows, cards, and headers.
- */
 @Composable
 fun HabitatLeadingIconBadge(
     icon: ImageVector,

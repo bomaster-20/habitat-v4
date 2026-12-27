@@ -42,50 +42,11 @@ data class SeedPaletteArgb(
     val primaryContrastRatio: Double,
 )
 
-data class CuratedThemeSpec(
-    val id: String,
-    val label: String,
-    val seedHex: String,
-    val harmony: HarmonyStyle,
-    val family: String,
-    val fontPairing: HabitatFontPairing = HabitatFontPairing.STANDARD,
-    val cornerStyle: HabitatCornerStyle = HabitatCornerStyle.BALANCED,
-    val density: HabitatDensity = HabitatDensity.COZY,
-    val progressStyle: HabitatProgressStyle = HabitatProgressStyle.WAVY_EXPRESSIVE,
-    val gradientIntensity: Float = 0.65f,
-    val presetId: HabitatPresetId? = null,
-)
-
 object HabitatSeedPaletteGenerator {
     val DEFAULT_SAGE_V2_HEX: String = "#76B08E"
 
     /** 24 curated Full-Vibe presets bundling seed, harmony, font, corners, density & progress style. */
-    val curatedThemes: List<CuratedThemeSpec> = listOf(
-        CuratedThemeSpec("pine_sage", "Pine Sage", "#76B08E", HarmonyStyle.SAGE_V2, "Calm", HabitatFontPairing.STANDARD, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.68f, HabitatPresetId.FOREST_SAGE),
-        CuratedThemeSpec("slate_teal", "Slate Teal", "#38BDF8", HarmonyStyle.NEUTRAL, "Tech", HabitatFontPairing.HUMANIST, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.PILL_SOLID, 0.60f, HabitatPresetId.SLATE_TEAL),
-        CuratedThemeSpec("ocean_cobalt", "Ocean Cobalt", "#5B8DEF", HarmonyStyle.VIBRANT, "Tech", HabitatFontPairing.CONDENSED_HUD, HabitatCornerStyle.BALANCED, HabitatDensity.COMPACT, HabitatProgressStyle.GLOW_ENERGY, 0.72f, HabitatPresetId.ROYAL_INDIGO),
-        CuratedThemeSpec("solar_amber", "Solar Amber", "#F0A842", HarmonyStyle.EXPRESSIVE, "Warm", HabitatFontPairing.EDITORIAL, HabitatCornerStyle.PILL, HabitatDensity.COZY, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.75f, HabitatPresetId.WARM_AMBER),
-        CuratedThemeSpec("berry_rose", "Berry Rose", "#EC6D98", HarmonyStyle.EXPRESSIVE, "Vibrant", HabitatFontPairing.BOLD_POSTER, HabitatCornerStyle.PILL, HabitatDensity.COZY, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.72f),
-        CuratedThemeSpec("mono_graphite", "Graphite", "#94A3B8", HarmonyStyle.MONOCHROME, "Mono", HabitatFontPairing.TECH_TERMINAL, HabitatCornerStyle.SHARP, HabitatDensity.COMPACT, HabitatProgressStyle.SLIM_HAIRLINE, 0.25f),
-        CuratedThemeSpec("violet_dusk", "Violet Dusk", "#9C7CF2", HarmonyStyle.EXPRESSIVE, "Vibrant", HabitatFontPairing.EDITORIAL, HabitatCornerStyle.PILL, HabitatDensity.SPACIOUS, HabitatProgressStyle.GLOW_ENERGY, 0.80f),
-        CuratedThemeSpec("cairo_sand", "Cairo Sand", "#D4A373", HarmonyStyle.NEUTRAL, "Warm", HabitatFontPairing.CLASSIC_BOOK, HabitatCornerStyle.BALANCED, HabitatDensity.SPACIOUS, HabitatProgressStyle.SEGMENTED_TICK, 0.58f),
-        CuratedThemeSpec("mint_glass", "Mint Glass", "#34D399", HarmonyStyle.VIBRANT, "Calm", HabitatFontPairing.HUMANIST, HabitatCornerStyle.PILL, HabitatDensity.COZY, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.74f),
-        CuratedThemeSpec("ember_crimson", "Ember", "#EF6C6C", HarmonyStyle.VIBRANT, "Warm", HabitatFontPairing.BOLD_POSTER, HabitatCornerStyle.SHARP, HabitatDensity.COMPACT, HabitatProgressStyle.SEGMENTED_TICK, 0.70f),
-        CuratedThemeSpec("nord_ice", "Nord Ice", "#7DD3FC", HarmonyStyle.SAGE_V2, "Calm", HabitatFontPairing.MONO_ACCENT, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.SLIM_HAIRLINE, 0.56f),
-        CuratedThemeSpec("matcha_olive", "Matcha", "#A3BE8C", HarmonyStyle.SAGE_V2, "Calm", HabitatFontPairing.CLASSIC_BOOK, HabitatCornerStyle.BALANCED, HabitatDensity.SPACIOUS, HabitatProgressStyle.STEPPED_DOTS, 0.52f),
-        CuratedThemeSpec("cyber_lime", "Cyber Lime", "#A3E635", HarmonyStyle.VIBRANT, "Tech", HabitatFontPairing.TECH_TERMINAL, HabitatCornerStyle.SHARP, HabitatDensity.COMPACT, HabitatProgressStyle.SEGMENTED_TICK, 0.68f),
-        CuratedThemeSpec("deep_teal", "Deep Fjord", "#2DD4BF", HarmonyStyle.SAGE_V2, "Calm", HabitatFontPairing.STANDARD, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.GLOW_ENERGY, 0.70f),
-        CuratedThemeSpec("copper_clay", "Terracotta", "#E07A5F", HarmonyStyle.EXPRESSIVE, "Warm", HabitatFontPairing.EDITORIAL, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.PILL_SOLID, 0.66f),
-        CuratedThemeSpec("orchid_bloom", "Orchid", "#C084FC", HarmonyStyle.EXPRESSIVE, "Vibrant", HabitatFontPairing.HUMANIST, HabitatCornerStyle.PILL, HabitatDensity.SPACIOUS, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.78f),
-        CuratedThemeSpec("arctic_slate", "Arctic Slate", "#64748B", HarmonyStyle.MONOCHROME, "Mono", HabitatFontPairing.CONDENSED_HUD, HabitatCornerStyle.SHARP, HabitatDensity.COMPACT, HabitatProgressStyle.SLIM_HAIRLINE, 0.30f),
-        CuratedThemeSpec("paper_ink", "Paper & Ink", "#475569", HarmonyStyle.MONOCHROME, "Mono", HabitatFontPairing.CLASSIC_BOOK, HabitatCornerStyle.SHARP, HabitatDensity.SPACIOUS, HabitatProgressStyle.STEPPED_DOTS, 0.18f),
-        CuratedThemeSpec("electric_cyan", "Neon Cyan", "#22D3EE", HarmonyStyle.VIBRANT, "Tech", HabitatFontPairing.MONO_ACCENT, HabitatCornerStyle.SHARP, HabitatDensity.COMPACT, HabitatProgressStyle.GLOW_ENERGY, 0.82f),
-        CuratedThemeSpec("honey_gold", "Honey Gold", "#FBBF24", HarmonyStyle.VIBRANT, "Warm", HabitatFontPairing.BOLD_POSTER, HabitatCornerStyle.PILL, HabitatDensity.COZY, HabitatProgressStyle.STEPPED_DOTS, 0.70f),
-        CuratedThemeSpec("moss_forest", "Moss Grove", "#4ADE80", HarmonyStyle.SAGE_V2, "Calm", HabitatFontPairing.HUMANIST, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.PILL_SOLID, 0.62f),
-        CuratedThemeSpec("rosewood", "Rosewood", "#FB7185", HarmonyStyle.EXPRESSIVE, "Warm", HabitatFontPairing.EDITORIAL, HabitatCornerStyle.BALANCED, HabitatDensity.COZY, HabitatProgressStyle.WAVY_EXPRESSIVE, 0.68f),
-        CuratedThemeSpec("indigo_night", "Midnight", "#818CF8", HarmonyStyle.EXPRESSIVE, "Tech", HabitatFontPairing.MONO_ACCENT, HabitatCornerStyle.BALANCED, HabitatDensity.COMPACT, HabitatProgressStyle.GLOW_ENERGY, 0.76f),
-        CuratedThemeSpec("sandstone", "Sandstone", "#C8A986", HarmonyStyle.NEUTRAL, "Mono", HabitatFontPairing.CLASSIC_BOOK, HabitatCornerStyle.BALANCED, HabitatDensity.SPACIOUS, HabitatProgressStyle.PILL_SOLID, 0.44f),
-    )
+    val curatedThemes: List<CuratedThemeSpec> get() = HabitatCuratedThemes.all
 
     fun presetSeedHex(presetId: HabitatPresetId): String =
         curatedThemes.firstOrNull { it.presetId == presetId }?.seedHex ?: DEFAULT_SAGE_V2_HEX

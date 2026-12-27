@@ -18,14 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,9 +37,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
+import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
-import com.habitat.companion.v4.core.design.motion.HabitatIconButton
-import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
@@ -64,6 +64,7 @@ internal fun TaskDetailSheet(
     onToggleSubtask: (String, Boolean) -> Unit,
     onDeleteSubtask: (String) -> Unit,
     onDelete: () -> Unit,
+    onScheduleTask: ((TaskItem) -> Unit)? = null,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     var editing by remember(task.id) { mutableStateOf(false) }
@@ -77,6 +78,7 @@ internal fun TaskDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { HabitatMorphSheetHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -91,7 +93,7 @@ internal fun TaskDetailSheet(
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant)) {
                     Text("${task.sourceList} · ${task.priority.label}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
-                HabitatIconButton(onClick = onDismiss, idleIcon = Icons.Outlined.Close, contentDescription = "Close", motionKind = IconMotionKind.SPRING_POP)
+                HabitatMorphIconButton(actionId = HabitatActionId.CLOSE_SHEET, onClick = onDismiss, contentDescription = "Close")
             }
 
             if (editing) {
@@ -109,8 +111,8 @@ internal fun TaskDetailSheet(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { onSaveEdit(title, notes, category, priority); editing = false }, modifier = Modifier.weight(1f)) { Text("Save") }
-                    OutlinedButton(onClick = { editing = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
+                    HabitatMorphButton(actionId = HabitatActionId.COMPLETE_TASK, onClick = { onSaveEdit(title, notes, category, priority); editing = false }, modifier = Modifier.weight(1f)) { Text("Save") }
+                    HabitatMorphButton(actionId = HabitatActionId.CLOSE_SHEET, outlined = true, onClick = { editing = false }, modifier = Modifier.weight(1f)) { Text("Cancel") }
                 }
             } else {
                 Text(task.title, style = MaterialTheme.typography.headlineSmall)
@@ -118,14 +120,17 @@ internal fun TaskDetailSheet(
                     Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onStartFocus, modifier = Modifier.testTag("detail_start_focus")) { Text("Start Focus") }
-                    OutlinedButton(onClick = { onSnapProof(task) }, modifier = Modifier.testTag("detail_snap_proof")) { Text("Verify Proof") }
-                    OutlinedButton(onClick = onToggleDone) { Text(if (task.status == TaskStatus.DONE) "Reopen" else "Complete") }
+                    HabitatMorphButton(actionId = HabitatActionId.ADD_TASK, onClick = onStartFocus, modifier = Modifier.testTag("detail_start_focus")) { Text("Start Focus") }
+                    HabitatMorphButton(actionId = HabitatActionId.PROOF_CAMERA, outlined = true, onClick = { onSnapProof(task) }, modifier = Modifier.testTag("detail_snap_proof")) { Text("Verify Proof") }
+                    HabitatMorphButton(actionId = HabitatActionId.COMPLETE_TASK, outlined = true, onClick = onToggleDone) { Text(if (task.status == TaskStatus.DONE) "Reopen" else "Complete") }
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { editing = true }) { Text("Edit") }
-                    OutlinedButton(onClick = onSnoozeTomorrow) { Text("Tomorrow") }
-                    OutlinedButton(onClick = onSetFrog) { Text(if (task.isFrog) "Unpin Frog" else "Set as Frog") }
+                    if (onScheduleTask != null) {
+                        HabitatMorphButton(actionId = HabitatActionId.SCHEDULE_TASK, tonal = true, onClick = { onScheduleTask(task) }, modifier = Modifier.testTag("detail_schedule_task")) { Text("Schedule") }
+                    }
+                    HabitatMorphButton(actionId = HabitatActionId.EDIT_ITEM, outlined = true, onClick = { editing = true }) { Text("Edit") }
+                    HabitatMorphButton(actionId = HabitatActionId.JUMP_TODAY, outlined = true, onClick = onSnoozeTomorrow) { Text("Tomorrow") }
+                    HabitatMorphButton(actionId = HabitatActionId.PIN_FROG, outlined = true, onClick = onSetFrog) { Text(if (task.isFrog) "Unpin Frog" else "Set as Frog") }
                 }
             }
 
@@ -134,7 +139,7 @@ internal fun TaskDetailSheet(
                     Text("AI Proof Verification", style = MaterialTheme.typography.titleSmall)
                     Text("Require Gemini camera proof for Time Bank credit", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(
+                HabitatMorphSwitch(
                     checked = task.aiProofRequired,
                     onCheckedChange = { next -> if (!next) confirmDisableAiProof = true else onSetAiProof(true) },
                 )
@@ -155,19 +160,25 @@ internal fun TaskDetailSheet(
                         style = MaterialTheme.typography.bodyMedium.copy(textDecoration = if (sub.isDone) TextDecoration.LineThrough else TextDecoration.None),
                         modifier = Modifier.weight(1f),
                     )
-                    HabitatIconButton(onClick = { onDeleteSubtask(sub.id) }, idleIcon = Icons.Outlined.DeleteOutline, contentDescription = "Delete subtask", iconSize = 18.dp)
+                    HabitatMorphIconButton(actionId = HabitatActionId.DELETE_ITEM, onClick = { onDeleteSubtask(sub.id) }, contentDescription = "Delete subtask", iconSize = 18.dp)
                 }
             }
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = subtaskDraft, onValueChange = { subtaskDraft = it }, placeholder = { Text("Add subtask...") }, singleLine = true, modifier = Modifier.weight(1f))
-                HabitatIconButton(
+                HabitatMorphIconButton(
+                    actionId = HabitatActionId.ADD_TASK,
                     onClick = { if (subtaskDraft.isNotBlank()) { onAddSubtask(subtaskDraft); subtaskDraft = "" } },
-                    idleIcon = Icons.Outlined.Add,
                     contentDescription = "Add subtask",
                 )
             }
 
-            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth().testTag("detail_delete_task")) {
+            HabitatMorphButton(
+                actionId = HabitatActionId.DELETE_ITEM,
+                outlined = true,
+                onClick = onDelete,
+                contentColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth().testTag("detail_delete_task"),
+            ) {
                 Text("Delete Task", color = MaterialTheme.colorScheme.error)
             }
             Spacer(Modifier.height(4.dp))

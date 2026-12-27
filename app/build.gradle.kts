@@ -118,17 +118,23 @@ tasks.register("habitatCheck") {
         val manifestFile = file("src/main/AndroidManifest.xml")
         val violations = mutableListOf<String>()
         val rawColorRegex = Regex("""\bColor\s*\(\s*0x|\bColor\.(Black|White)\b""")
-        val motionAllocRegex = Regex("""\b(tween|spring|Spring\.)\b""")
+        val motionAllocRegex = Regex("""\b(tween|spring)\s*\(|\bSpring\.""")
         val rawClockRegex = Regex("""\b(System\.currentTimeMillis|LocalDate\.now)\s*\(""")
         val parallelFileRegex = Regex("""(V2|New|Legacy|Overhaul)\.kt$""")
-        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku)\b|projection\s*=\s*null""")
+        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku|SYNC_DATA)\b|projection\s*=\s*null""")
+        val silentCatchRegex = Regex("""catch\s*\([^)]*\)\s*\{\s*(emptyList\(\)|emptySet\(\)|null)?\s*\}""")
+        val barePhase1WidgetRegex = Regex("""(?<!HabitatMorph)(?<!Habitat)\b(Icon|IconButton|Button|TextButton|FilterChip)\s*\(""")
         val androidImportRegex = Regex("""^import\s+android\.""")
         val featureImportRegex = Regex("""^import\s+com\.habitat\.companion\.v4\.feature\.([a-zA-Z0-9_]+)\.""")
 
         srcRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { f ->
             val rel = f.relativeTo(srcRoot).invariantSeparatorsPath
             val lines = f.readLines()
-            val maxLines = if (rel == "app/AppNavHost.kt") 120 else 300
+            val maxLines = when {
+                rel == "app/AppNavHost.kt" -> 120
+                rel.startsWith("feature/settings/studio/") -> 240
+                else -> 300
+            }
             if (lines.size > maxLines) {
                 violations += "LINE_CAP: $rel has ${lines.size} lines (max $maxLines)"
             }
@@ -139,6 +145,8 @@ tasks.register("habitatCheck") {
             val inMotion = rel.startsWith("core/design/motion/")
             val inDomain = rel.startsWith("core/domain/")
             val inData = rel.startsWith("core/data/")
+            val inIntegration = rel.startsWith("integration/")
+            val inPhase1Morph = rel.startsWith("feature/calendar/") || rel.startsWith("feature/tasks/")
             val isSystemClock = rel == "core/data/time/SystemHabitatClock.kt"
             val currentFeature = if (rel.startsWith("feature/")) rel.split("/").getOrNull(1) else null
 
@@ -157,6 +165,12 @@ tasks.register("habitatCheck") {
                     }
                     if (bannedApiRegex.containsMatchIn(line)) {
                         violations += "BANNED_API: $rel:${idx + 1}: $trimmed"
+                    }
+                    if ((inIntegration || inData) && silentCatchRegex.containsMatchIn(line)) {
+                        violations += "SILENT_CATCH: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (inPhase1Morph && barePhase1WidgetRegex.containsMatchIn(line)) {
+                        violations += "PHASE1_BARE_WIDGET: $rel:${idx + 1}: $trimmed"
                     }
                     if (inDomain && androidImportRegex.containsMatchIn(trimmed)) {
                         violations += "DOMAIN_ANDROID_IMPORT: $rel:${idx + 1}: $trimmed"
@@ -185,8 +199,14 @@ tasks.register("habitatCheck") {
                     violations += "BANNED_PERMISSION: AndroidManifest.xml declares $perm"
                 }
             }
-            if (!manifestText.contains("android.permission.RECORD_AUDIO")) {
-                violations += "MISSING_PERMISSION: AndroidManifest.xml must declare RECORD_AUDIO"
+            listOf(
+                "android.permission.RECORD_AUDIO",
+                "android.permission.READ_CALENDAR",
+                "android.permission.WRITE_CALENDAR",
+            ).forEach { req ->
+                if (!manifestText.contains(req)) {
+                    violations += "MISSING_PERMISSION: AndroidManifest.xml must declare $req"
+                }
             }
         }
 

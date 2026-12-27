@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Folded Tile: Isometric folded tonal facets -->
+    <path android:fillColor="#7CE0B5" android:pathData="M54,28L78,42L54,56L30,42Z" />
+    <path android:fillColor="#48A883" android:pathData="M30,42L54,56L54,82L30,68Z" />
+    <path android:fillColor="#D99B38" android:pathData="M78,42L78,68L54,82L54,56Z" />
+</vector>

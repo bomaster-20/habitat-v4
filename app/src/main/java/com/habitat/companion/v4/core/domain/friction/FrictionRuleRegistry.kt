@@ -40,6 +40,8 @@ object FrictionRuleRegistry {
     const val FRICTION_POLICY = "friction_policy"
     const val DESTRUCTIVE_WIPE = "destructive_wipe"
     const val CURBOX_REMOVE_CONDITION = "curbox_remove_condition"
+    const val BULK_CALENDAR_DELETE = "bulk_calendar_delete"
+    const val DISABLE_AUTO_FOCUS_CALENDAR_LOG = "disable_auto_focus_calendar_log"
     const val BUM_TIME_SPEND = "bum_time_spend"
 
     val allRules: List<FrictionRule> = listOf(
@@ -54,6 +56,8 @@ object FrictionRuleRegistry {
         FrictionRule(LOCKDOWN_POLICY, "Hard focus lockdown", "Focus", "Weakening lock settings makes exiting focus easier."),
         FrictionRule(FRICTION_POLICY, "Friction cooldown policy", "Safety", "Weakening cooldowns compromises self-commitment."),
         FrictionRule(CURBOX_REMOVE_CONDITION, "Remove Curbox gate", "Safety", "Removing unlock condition breaks Time Bank enforcement."),
+        FrictionRule(BULK_CALENDAR_DELETE, "Bulk calendar delete", "Calendar", "Removing multiple linked calendar blocks cannot be undone in bulk.", alwaysConfirm = true),
+        FrictionRule(DISABLE_AUTO_FOCUS_CALENDAR_LOG, "Disable focus auto-log", "Calendar", "Turning off automatic focus logging stops accountability records."),
         FrictionRule(DESTRUCTIVE_WIPE, "Destructive reset / wipe", "Safety", "Erasing local settings or records cannot be undone.", alwaysConfirm = true),
     )
 

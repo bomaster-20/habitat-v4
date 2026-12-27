@@ -6,7 +6,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -36,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -50,10 +47,7 @@ import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus
 
-/**
- * Clean 6-row V2 Settings Hub with live Search Bar, colored readiness dots
- * (Curbox, Tasks.org, Gemini, Camera), and single hairline container.
- */
+/** Exact 5-row V2 Settings Hub with live search, CB/GM/TK/CAM contractions, and Setup & Help footer. */
 @Composable
 internal fun SettingsHomeScreen(
     state: SettingsUiState,
@@ -64,6 +58,7 @@ internal fun SettingsHomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
+    val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
     val curboxReady = state.curbox.connection.status == CurboxConnectionStatus.CONNECTED
     val cameraReady = remember(context) {
@@ -75,18 +70,20 @@ internal fun SettingsHomeScreen(
     val geminiReady = state.hasApiKey
 
     val summaries = remember(state.settings, state.hasApiKey, curboxReady) {
+        val cfg = state.settings.themeConfig
         mapOf(
-            SettingsRoute.APPEARANCE to "${state.settings.themeConfig.baseMode.label} • ${state.settings.themeConfig.customSeedHex} • ${state.settings.themeConfig.harmonyStyle.label}",
-            SettingsRoute.MOTION to "${state.settings.themeConfig.pageTransitionStyle.label} • ${state.settings.themeConfig.navBarStyle.label}",
-            SettingsRoute.LOCKDOWN to if (curboxReady) "Curbox v${state.curbox.connection.apiVersion} linked" else "Curbox Option C • Permissions",
-            SettingsRoute.STUDY_AI to "${if (geminiReady) "Key saved" else "No key"} • ${state.settings.economyMode.label}",
-            SettingsRoute.BACKUPS to "Non-secret JSON schema v1",
-            SettingsRoute.WIZARD to "${state.settings.enabledModules.size} modules • 5-step walkthrough",
+            SettingsRoute.STUDIO to "${cfg.baseMode.label} · ${cfg.fontPairing.label} · ${cfg.heroCardPreset.label}",
+            SettingsRoute.INTEGRATIONS to "${if (curboxReady) "CB ok" else "CB!"} · ${if (geminiReady) "GM ok" else "GM!"} · ${state.settings.economyMode.label}",
+            SettingsRoute.FEATURES to "${state.settings.enabledModules.size} live · Ledger ${if (cfg.showLedgerTab) "ON" else "Hidden"}",
+            SettingsRoute.BACKUPS to "Non-secret JSON schema v2",
+            SettingsRoute.HELP to "5-step guided check & notes",
         )
     }
     val searchHits = remember(searchQuery) {
         if (searchQuery.isBlank()) emptyList() else SettingsSearchIndex.filter(searchQuery)
     }
+    val mainRoutes = remember { SettingsRoute.entries.filterNot { it.isFooter } }
+    val footerRoute = remember { SettingsRoute.entries.first { it.isFooter } }
 
     Column(
         modifier = modifier
@@ -96,108 +93,99 @@ internal fun SettingsHomeScreen(
             .padding(horizontal = tokens.screenHorizontalPadding, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.headlineMedium)
+        Text("Settings", style = MaterialTheme.typography.headlineMedium, color = cs.onBackground)
 
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("Search theme, Curbox, Gemini, caps...") },
+            placeholder = { Text("Search theme, haptics, Curbox, Gemini...") },
             singleLine = true,
             shape = CircleShape,
-            leadingIcon = {
-                HabitatMorphIcon(idleIcon = Icons.Outlined.Search, contentDescription = null, iconSize = 20.dp)
-            },
+            leadingIcon = { HabitatMorphIcon(idleIcon = Icons.Outlined.Search, contentDescription = null, iconSize = 20.dp) },
             trailingIcon = if (searchQuery.isNotEmpty()) {
-                {
-                    HabitatIconButton(
-                        onClick = { onSearchChange("") },
-                        idleIcon = Icons.Outlined.Close,
-                        contentDescription = "Clear search",
-                        motionKind = IconMotionKind.SPRING_POP,
-                    )
-                }
+                { HabitatIconButton(onClick = { onSearchChange("") }, idleIcon = Icons.Outlined.Close, contentDescription = "Clear search", motionKind = IconMotionKind.SPRING_POP) }
             } else null,
             modifier = Modifier.fillMaxWidth().testTag("settings_search_input"),
         )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            StatusDotChip("Curbox", curboxReady, Modifier.weight(1f))
-            StatusDotChip("Tasks.org", tasksReady, Modifier.weight(1f))
-            StatusDotChip("Gemini", geminiReady, Modifier.weight(1f))
-            StatusDotChip("Camera", cameraReady, Modifier.weight(1f))
+        val calReady = remember(context) {
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ReadinessBadge(if (curboxReady) "CB" else "CB!", "Curbox", curboxReady, Modifier.weight(1f))
+            ReadinessBadge(if (geminiReady) "GM" else "GM!", "Gemini", geminiReady, Modifier.weight(1f))
+            ReadinessBadge(if (tasksReady) "TK" else "TK!", "Tasks", tasksReady, Modifier.weight(1f))
+            ReadinessBadge(if (calReady) "CL" else "CL!", "Cal", calReady, Modifier.weight(1f))
+            ReadinessBadge(if (cameraReady) "CM" else "CM!", "Cam", cameraReady, Modifier.weight(1f))
         }
 
         Surface(
             shape = RoundedCornerShape(tokens.cardCornerRadius),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+            color = cs.surfaceContainerLow.copy(alpha = tokens.cardOpacity),
+            border = BorderStroke(tokens.hairlineWidth, cs.outlineVariant.copy(alpha = 0.7f)),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column {
                 if (searchQuery.isNotBlank()) {
                     if (searchHits.isEmpty()) {
                         Text(
-                            text = "No matching settings for \"$searchQuery\".",
+                            "No matching settings for \"$searchQuery\".",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = cs.onSurfaceVariant,
                             modifier = Modifier.padding(16.dp),
                         )
                     } else {
                         searchHits.forEachIndexed { idx, hit ->
-                            if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                            SettingsIndexRow(
-                                title = hit.label,
-                                subtitle = hit.route.title,
-                                icon = hit.route.icon,
-                                highlighted = selectedRouteForTablet == hit.route,
-                                testTag = "settings_search_hit_${hit.route.name.lowercase()}",
-                                onClick = { onOpenRoute(hit.route) },
-                            )
+                            if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
+                            SettingsIndexRow(hit.label, hit.route.title, hit.route.icon, selectedRouteForTablet == hit.route, "settings_search_hit_${hit.route.name.lowercase()}") { onOpenRoute(hit.route) }
                         }
                     }
                 } else {
-                    SettingsRoute.entries.forEachIndexed { idx, route ->
-                        if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                        SettingsIndexRow(
-                            title = route.title,
-                            subtitle = summaries[route].orEmpty(),
-                            icon = route.icon,
-                            highlighted = selectedRouteForTablet == route,
-                            testTag = "settings_row_${route.name.lowercase()}",
-                            onClick = { onOpenRoute(route) },
-                        )
+                    mainRoutes.forEachIndexed { idx, route ->
+                        if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
+                        SettingsIndexRow(route.title, summaries[route].orEmpty(), route.icon, selectedRouteForTablet == route, "settings_row_${route.name.lowercase()}") { onOpenRoute(route) }
                     }
                 }
             }
+        }
+
+        // Dedicated Setup & Help footer row (row #5)
+        Surface(
+            shape = RoundedCornerShape(tokens.cardCornerRadius),
+            color = cs.surfaceContainerLow.copy(alpha = tokens.cardOpacity),
+            border = BorderStroke(tokens.hairlineWidth, cs.outlineVariant.copy(alpha = 0.7f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            SettingsIndexRow(
+                title = footerRoute.title,
+                subtitle = summaries[footerRoute].orEmpty(),
+                icon = footerRoute.icon,
+                highlighted = selectedRouteForTablet == footerRoute,
+                testTag = "settings_row_${footerRoute.name.lowercase()}",
+                onClick = { onOpenRoute(footerRoute) },
+            )
         }
         Spacer(Modifier.height(104.dp))
     }
 }
 
 @Composable
-private fun StatusDotChip(label: String, ready: Boolean, modifier: Modifier = Modifier) {
+private fun ReadinessBadge(token: String, label: String, ready: Boolean, modifier: Modifier = Modifier) {
     val tokens = LocalHabitatDesignTokens.current
+    val cs = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(tokens.hairlineWidth, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        color = if (ready) cs.primaryContainer.copy(alpha = 0.6f) else cs.errorContainer.copy(alpha = 0.6f),
+        border = BorderStroke(tokens.hairlineWidth, if (ready) cs.primary.copy(alpha = 0.4f) else cs.error.copy(alpha = 0.4f)),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(if (ready) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error.copy(alpha = 0.7f)),
-            )
-            Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(token, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = if (ready) cs.onPrimaryContainer else cs.onErrorContainer, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -211,10 +199,11 @@ private fun SettingsIndexRow(
     testTag: String,
     onClick: () -> Unit,
 ) {
+    val cs = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(if (highlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceContainerLow)
+            .background(if (highlighted) cs.primaryContainer.copy(alpha = 0.45f) else cs.surface.copy(alpha = 0f))
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag(testTag),
@@ -222,34 +211,22 @@ private fun SettingsIndexRow(
     ) {
         HabitatLeadingIconBadge(
             icon = icon,
-            tint = if (highlighted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSecondaryContainer,
-            containerColor = if (highlighted) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.secondaryContainer,
+            tint = if (highlighted) cs.primary else cs.onSecondaryContainer,
+            containerColor = if (highlighted) cs.surfaceContainerLowest else cs.secondaryContainer,
             active = highlighted,
             motionKind = IconMotionKind.SPRING_POP,
         )
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         HabitatMorphIcon(
             idleIcon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             active = highlighted,
             motionKind = IconMotionKind.ARROW_NUDGE,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = cs.onSurfaceVariant,
         )
     }
 }

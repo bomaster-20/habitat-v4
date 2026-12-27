@@ -67,6 +67,13 @@ class TodayViewModel(
         val cal = Calendar.getInstance()
         val greeting = MidnightOilGreeting.forHourMinute(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE))
         val activeGroup = ui.selectedGroupId ?: base.settings.earlyRelockFocusGroupId ?: base.curbox.focusGroups.firstOrNull()?.id
+        val todayLocal = java.time.Instant.ofEpochMilli(cal.timeInMillis).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        val occasion = com.habitat.companion.v4.core.domain.wrapped.WrappedOccasionPolicy.evaluate(
+            today = todayLocal,
+            currentStreakDays = 0,
+            totalPassedProofs = base.savedCount,
+            dismissedKeys = base.settings.dismissedWrappedKeys,
+        )
         TodayUiState(
             settings = base.settings,
             greeting = greeting,
@@ -78,12 +85,17 @@ class TodayViewModel(
             frogTask = base.frog,
             upNextTasks = base.upNext,
             activeTaskCount = base.activeCount,
+            activeWrappedOccasion = occasion,
             badgeTapCount = ui.badgeTaps,
             secretReaction = ui.reaction,
             feedbackMessage = ui.feedback,
             celebrationTrigger = ui.celebrationTrigger,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUiState())
+
+    fun dismissWrappedOccasion(key: String) {
+        viewModelScope.launch { settingsRepository.dismissWrappedOccasion(key) }
+    }
 
     fun selectFocusGroup(groupId: String) {
         local.update { it.copy(selectedGroupId = groupId) }

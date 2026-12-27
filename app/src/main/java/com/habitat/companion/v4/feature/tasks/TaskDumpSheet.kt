@@ -14,11 +14,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,8 +28,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatIndeterminateBar
-import com.habitat.companion.v4.core.design.motion.HabitatIconButton
-import com.habitat.companion.v4.core.design.motion.IconMotionKind
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSheetHandle
+import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -50,6 +50,7 @@ internal fun TaskDumpSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = { HabitatMorphSheetHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
         Column(
@@ -58,7 +59,7 @@ internal fun TaskDumpSheet(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Quick Task Dump", style = MaterialTheme.typography.titleLarge)
-                HabitatIconButton(onClick = onDismiss, idleIcon = Icons.Outlined.Close, contentDescription = "Close", motionKind = IconMotionKind.SPRING_POP)
+                HabitatMorphIconButton(actionId = HabitatActionId.CLOSE_SHEET, onClick = onDismiss, contentDescription = "Close")
             }
 
             OutlinedTextField(
@@ -67,11 +68,10 @@ internal fun TaskDumpSheet(
                 modifier = Modifier.fillMaxWidth().testTag("task_dump_input"),
                 placeholder = { Text("e.g. Finish circuits lab tomorrow !high #labs") },
                 trailingIcon = {
-                    HabitatIconButton(
+                    HabitatMorphIconButton(
+                        actionId = HabitatActionId.VOICE_YAP,
                         onClick = onOpenVoiceYap,
-                        idleIcon = Icons.Outlined.Mic,
                         contentDescription = "Open Voice Yap Window",
-                        motionKind = IconMotionKind.SPRING_POP,
                         modifier = Modifier.testTag("task_dump_mic"),
                     )
                 },
@@ -95,7 +95,10 @@ internal fun TaskDumpSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (aiEnabled) {
-                    OutlinedButton(
+                    HabitatMorphButton(
+                        actionId = HabitatActionId.AI_TAG_REFINE,
+                        outlined = true,
+                        busy = refiningWithAi,
                         onClick = onRefineWithAi,
                         enabled = draft.isNotBlank() && !refiningWithAi,
                         modifier = Modifier.weight(1f).testTag("task_dump_refine"),
@@ -103,7 +106,8 @@ internal fun TaskDumpSheet(
                         Text(if (refiningWithAi) "Refining..." else "Refine AI", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                Button(
+                HabitatMorphButton(
+                    actionId = HabitatActionId.ADD_TASK,
                     onClick = onSave,
                     enabled = draft.isNotBlank(),
                     modifier = Modifier.weight(1f).testTag("task_dump_save"),

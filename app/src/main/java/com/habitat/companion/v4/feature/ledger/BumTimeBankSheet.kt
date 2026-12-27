@@ -3,6 +3,7 @@ package com.habitat.companion.v4.feature.ledger
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,11 +15,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Savings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,19 +37,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.FrictionGateSheet
-import com.habitat.companion.v4.core.design.components.FrictionWarningDialog
+import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
 import com.habitat.companion.v4.core.design.components.HabitatProgressBar
+import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LiveCountdownText
+import com.habitat.companion.v4.core.design.components.LocalFrictionGate
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
+import com.habitat.companion.v4.core.design.motion.HabitatMorphIcon
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
+import com.habitat.companion.v4.core.design.motion.habitatBoatTilt
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
+import com.habitat.companion.v4.core.domain.model.HabitatProgressStyle
 import com.habitat.companion.v4.core.domain.timebank.BumTimeCategory
+import kotlin.math.roundToInt
 
+/** Overhauled Bum Time Bank Wallet / Exchange sheet with Slider, Before->After, Fri–Sat Piggy Bank, and wavy caps. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BumTimeBankSheet(
@@ -56,14 +68,21 @@ fun BumTimeBankSheet(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
-    var pendingUnlockMinutes by remember { mutableIntStateOf(10) }
+    val cs = MaterialTheme.colorScheme
+    val gate = LocalFrictionGate.current
+    var pendingUnlockMinutes by remember { mutableIntStateOf(15) }
     var frictionUnlockOpen by remember { mutableStateOf(false) }
-    var capToLoosen by remember { mutableStateOf<Pair<BumTimeCategory, Int>?>(null) }
+
+    val available = state.summary.balanceMinutes
+    val remainingAfter = (available - pendingUnlockMinutes).coerceAtLeast(0)
+    val totalEarnedToday = state.categoryCaps.sumOf { it.earnedTodayMinutes }
+    val totalCapToday = state.categoryCaps.sumOf { it.capMinutes }.coerceAtLeast(1)
+    val piggyProgress = (state.summary.piggyBankMinutes / 180f).coerceIn(0f, 1f)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = cs.surfaceContainerLow,
     ) {
         Column(
             modifier = Modifier
@@ -75,8 +94,8 @@ fun BumTimeBankSheet(
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Bum Time Bank", style = MaterialTheme.typography.titleLarge)
-                    Text("Fri–Sat Egypt weekend piggy bank + daily caps", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Bum Time Wallet", style = MaterialTheme.typography.titleLarge, color = cs.onSurface)
+                    Text("Earn from deep work · spend cleanly · zero free printing", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = onOpenHistory, modifier = Modifier.testTag("bank_history_btn")) {
@@ -86,79 +105,136 @@ fun BumTimeBankSheet(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BankStat("Today Available", "${state.summary.balanceMinutes}m", Modifier.weight(1f))
-                BankStat("Weekend Piggy", "${state.summary.piggyBankMinutes}m", Modifier.weight(1f))
+            // Hero Wallet Card (Boat-Tilt + wavy daily progress gauge + Today delta)
+            HabitatSurfaceCard(
+                useContainerHigh = true,
+                modifier = Modifier.fillMaxWidth().habitatBoatTilt(strengthOverride = tokens.boatTiltStrength),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HabitatMorphIcon(Icons.Outlined.Lock, contentDescription = null, tint = cs.primary, iconSize = 16.dp)
+                            Text("AVAILABLE BALANCE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary)
+                        }
+                        Text("Today +${totalEarnedToday}m", style = MaterialTheme.typography.labelSmall.tabular(), color = cs.primary)
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
+                        Text("${available}m", style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold).tabular(), color = cs.onSurface)
+                        Text("${(totalEarnedToday * 100 / totalCapToday)}% daily cap", style = MaterialTheme.typography.labelSmall.tabular(), color = cs.onSurfaceVariant)
+                    }
+                    HabitatProgressBar(progress = totalEarnedToday.toFloat() / totalCapToday.toFloat(), styleOverride = HabitatProgressStyle.WAVY_EXPRESSIVE, height = 8.dp)
+                }
             }
 
+            // Active unlock OR Quick Exchange Slider + crisp 5/15/30/60 pills + Before->After
             state.summary.activeSession?.let { active ->
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
+                Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = cs.primaryContainer) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("ACTIVE UNLOCK SESSION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        LiveCountdownText(endsAtEpochMs = active.endsAtEpochMs, prefix = "Time left: ", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                        Text("ACTIVE UNLOCK SESSION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.onPrimaryContainer)
+                        LiveCountdownText(endsAtEpochMs = active.endsAtEpochMs, prefix = "Time left: ", style = MaterialTheme.typography.headlineMedium, color = cs.onPrimaryContainer)
                         Button(onClick = viewModel::earlyRelock, modifier = Modifier.fillMaxWidth().testTag("bank_early_relock_btn")) {
-                            Text("Early Re-Lock & Refund Unused")
+                            Text("Early Re-Lock & Refund Unused", maxLines = 1)
                         }
                     }
                 }
             } ?: run {
-                Text("Quick Unlock", style = MaterialTheme.typography.titleMedium)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(10, 20, 30).forEach { mins ->
-                        val selected = pendingUnlockMinutes == mins
-                        Surface(
-                            modifier = Modifier.weight(1f).clip(CircleShape).clickable { pendingUnlockMinutes = mins }.testTag("bank_chip_$mins"),
+                HabitatSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Exchange for Unlock", style = MaterialTheme.typography.titleMedium)
+                            Text("${available}m → ${remainingAfter}m", style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.Bold), color = if (available >= pendingUnlockMinutes) cs.primary else cs.error)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(5, 15, 30, 60).forEach { mins ->
+                                val selected = pendingUnlockMinutes == mins
+                                Surface(
+                                    modifier = Modifier.weight(1f).clip(CircleShape).clickable { pendingUnlockMinutes = mins }.testTag("bank_chip_$mins"),
+                                    shape = CircleShape,
+                                    color = if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
+                                    border = BorderStroke(tokens.hairlineWidth, if (selected) cs.primary else cs.outlineVariant),
+                                ) {
+                                    Box(modifier = Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                                        Text("${mins}m", style = MaterialTheme.typography.labelLarge.tabular().copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium), color = if (selected) cs.onPrimaryContainer else cs.onSurface, textAlign = TextAlign.Center, maxLines = 1, softWrap = false)
+                                    }
+                                }
+                            }
+                        }
+                        Slider(
+                            value = pendingUnlockMinutes.toFloat(),
+                            onValueChange = { pendingUnlockMinutes = ((it / 5f).roundToInt() * 5).coerceIn(5, 120) },
+                            valueRange = 5f..120f,
+                            steps = 22,
+                            modifier = Modifier.fillMaxWidth().testTag("bank_unlock_slider"),
+                        )
+                        Button(
+                            onClick = { frictionUnlockOpen = true },
+                            enabled = available >= pendingUnlockMinutes,
                             shape = CircleShape,
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = BorderStroke(tokens.hairlineWidth, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth().testTag("bank_unlock_confirm_btn"),
                         ) {
-                            Text("${mins}m", style = MaterialTheme.typography.labelLarge.tabular(), modifier = Modifier.padding(vertical = 10.dp), color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface)
+                            Text(
+                                if (available >= pendingUnlockMinutes) "Unlock Now · ${pendingUnlockMinutes}m"
+                                else "Need ${pendingUnlockMinutes - available}m More",
+                                maxLines = 1, softWrap = false,
+                            )
                         }
                     }
                 }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { pendingUnlockMinutes = (pendingUnlockMinutes - 5).coerceAtLeast(5) }) { Text("-5m") }
-                    Text("${pendingUnlockMinutes}m selected", style = MaterialTheme.typography.titleMedium.tabular())
-                    OutlinedButton(onClick = { pendingUnlockMinutes = (pendingUnlockMinutes + 5).coerceAtMost(120) }) { Text("+5m") }
-                }
-                Button(
-                    onClick = { frictionUnlockOpen = true },
-                    enabled = state.summary.balanceMinutes >= pendingUnlockMinutes,
-                    modifier = Modifier.fillMaxWidth().testTag("bank_unlock_confirm_btn"),
-                ) {
-                    Text(
-                        if (state.summary.balanceMinutes >= pendingUnlockMinutes) "Unlock ${pendingUnlockMinutes}m"
-                        else "Need ${pendingUnlockMinutes - state.summary.balanceMinutes}m more",
-                    )
+            }
+
+            // Liquid-fill Fri–Sat Egypt Weekend Piggy Bank
+            HabitatSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            HabitatMorphIcon(Icons.Outlined.Savings, contentDescription = null, tint = cs.tertiary, iconSize = 18.dp)
+                            Text("Weekend Piggy Bank", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        }
+                        Text("${state.summary.piggyBankMinutes}m", style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.Bold), color = cs.tertiary)
+                    }
+                    HabitatProgressBar(progress = piggyProgress, color = cs.tertiary, styleOverride = HabitatProgressStyle.WAVY_EXPRESSIVE, height = 8.dp)
+                    Text("Protected Fri–Sat Egypt weekend rollover buffer.", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
                 }
             }
 
             if (!state.feedbackMessage.isNullOrBlank()) {
-                Text(state.feedbackMessage!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                Text(state.feedbackMessage!!, style = MaterialTheme.typography.bodySmall, color = cs.primary)
             }
 
-            Text("Daily Category Caps (0:00 reset)", style = MaterialTheme.typography.titleMedium)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Daily Category Caps", style = MaterialTheme.typography.titleMedium)
+                HabitatFrictionBadge(FrictionRuleRegistry.DAILY_CAP)
+            }
             state.categoryCaps.forEach { cap ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("${cap.category.label}: ${cap.earnedTodayMinutes}/${cap.capMinutes}m", style = MaterialTheme.typography.bodySmall.tabular())
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("−15", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clip(CircleShape).clickable { viewModel.updateCategoryCap(cap.category, cap.capMinutes - 15) }.padding(horizontal = 8.dp, vertical = 4.dp))
-                            Text("+15", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.clip(CircleShape).clickable { capToLoosen = cap.category to (cap.capMinutes + 15) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                            Text("−15", style = MaterialTheme.typography.labelSmall, color = cs.primary, modifier = Modifier.clip(CircleShape).clickable { viewModel.updateCategoryCap(cap.category, cap.capMinutes - 15) }.padding(horizontal = 8.dp, vertical = 4.dp))
+                            Text(
+                                "+15",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = cs.error,
+                                modifier = Modifier.clip(CircleShape).clickable {
+                                    val nextCap = cap.capMinutes + 15
+                                    val dir = FrictionRuleRegistry.classifyNumericIncrease(cap.capMinutes, nextCap)
+                                    if (gate != null) {
+                                        gate.request(FrictionRuleRegistry.DAILY_CAP, dir, "${cap.category.label} ${cap.capMinutes}m", "${cap.category.label} ${nextCap}m") {
+                                            viewModel.updateCategoryCap(cap.category, nextCap)
+                                        }
+                                    } else viewModel.updateCategoryCap(cap.category, nextCap)
+                                }.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
                         }
                     }
-                    HabitatProgressBar(progress = cap.progress, height = 7.dp)
+                    HabitatProgressBar(progress = cap.progress, styleOverride = HabitatProgressStyle.WAVY_EXPRESSIVE, height = 8.dp)
                 }
             }
 
             Text(
                 "Earn Rates: Quick +${state.settings.proofQuickMinutes}m · Deep +${state.settings.proofDeepMinutes}m · Heavy +${state.settings.proofHeavyMinutes}m",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = cs.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
         }
@@ -168,38 +244,9 @@ fun BumTimeBankSheet(
         FrictionGateSheet(
             title = "Confirm ${pendingUnlockMinutes}m Unlock",
             confirmLabel = "Spend ${pendingUnlockMinutes}m & Unlock",
-            seed = pendingUnlockMinutes + state.summary.balanceMinutes,
-            onConfirm = {
-                frictionUnlockOpen = false
-                viewModel.unlockMinutes(pendingUnlockMinutes)
-            },
+            seed = pendingUnlockMinutes + available,
+            onConfirm = { frictionUnlockOpen = false; viewModel.unlockMinutes(pendingUnlockMinutes) },
             onDismiss = { frictionUnlockOpen = false },
         )
-    }
-
-    capToLoosen?.let { (cat, nextCap) ->
-        FrictionWarningDialog(
-            changeSummary = "Raising ${cat.label} daily cap to ${nextCap}m increases how much screen time you can print per day.",
-            seed = cat.ordinal + nextCap,
-            onConfirm = {
-                viewModel.updateCategoryCap(cat, nextCap)
-                capToLoosen = null
-            },
-            onDismiss = { capToLoosen = null },
-        )
-    }
-}
-
-@Composable
-private fun BankStat(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold).tabular(), color = MaterialTheme.colorScheme.primary)
-        }
     }
 }

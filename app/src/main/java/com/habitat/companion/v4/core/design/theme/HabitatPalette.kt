@@ -13,6 +13,7 @@ import com.habitat.companion.v4.core.domain.theme.HabitatSeedPaletteGenerator
 enum class HabitatAccentSlot(val perTabSeedHex: String) {
     HOME("#76B08E"),
     TASKS("#6A8EF0"),
+    CALENDAR("#4BA3E3"),
     PROOFS("#F0A842"),
     LEDGER("#5EC4B6"),
     SETTINGS("#94A3B8"),

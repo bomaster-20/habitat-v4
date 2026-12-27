@@ -12,6 +12,7 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -36,12 +38,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.habitat.companion.v4.core.data.media.ProofPhotoStore
+import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 
-/**
- * Live embedded CameraX viewfinder writing straight to filesDir/proofs/ (zero gallery uploads).
- * Controls extracted to [ProofCameraControls.kt] to keep this file compact.
- */
+/** Live embedded CameraX viewfinder with zero-overlap top/bottom overlay slots & double-tap lens flip. */
 @Composable
 internal fun ProofCameraView(
     photoStore: ProofPhotoStore,
@@ -49,32 +49,29 @@ internal fun ProofCameraView(
     onSwapChallenge: () -> Unit,
     onCaptured: (String) -> Unit,
     onCaptureError: (String) -> Unit,
+    doubleTapFlipEnabled: Boolean = true,
     modifier: Modifier = Modifier,
     fullscreen: Boolean = false,
+    topChromeOverlay: (@Composable () -> Unit)? = null,
+    bottomBannerOverlay: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED)
     }
     var permissionDenied by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasPermission = granted
-        permissionDenied = !granted
+        hasPermission = granted; permissionDenied = !granted
     }
 
     if (!hasPermission) {
-        ProofCameraPermissionCard(
-            permissionDenied = permissionDenied,
-            onRequestPermission = { launcher.launch(Manifest.permission.CAMERA) },
-            modifier = modifier,
-        )
+        ProofCameraPermissionCard(permissionDenied, { launcher.launch(Manifest.permission.CAMERA) }, modifier)
         return
     }
-
-    LiveCameraXPreview(photoStore, antiCheatChallenge, onSwapChallenge, onCaptured, onCaptureError, modifier, fullscreen)
+    LiveCameraXPreview(
+        photoStore, antiCheatChallenge, onSwapChallenge, onCaptured, onCaptureError,
+        doubleTapFlipEnabled, modifier, fullscreen, topChromeOverlay, bottomBannerOverlay,
+    )
 }
 
 @Composable
@@ -84,12 +81,16 @@ private fun LiveCameraXPreview(
     onSwapChallenge: () -> Unit,
     onCaptured: (String) -> Unit,
     onCaptureError: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    fullscreen: Boolean = false,
+    doubleTapFlipEnabled: Boolean,
+    modifier: Modifier,
+    fullscreen: Boolean,
+    topChromeOverlay: (@Composable () -> Unit)?,
+    bottomBannerOverlay: (@Composable () -> Unit)?,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val tokens = LocalHabitatDesignTokens.current
+    val haptics = rememberHabitatHaptics()
     val executor = remember(context) { ContextCompat.getMainExecutor(context) }
     val previewView = remember(context) { PreviewView(context).apply { scaleType = PreviewView.ScaleType.FILL_CENTER } }
     val imageCapture = remember { ImageCapture.Builder().setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY).build() }
@@ -101,6 +102,13 @@ private fun LiveCameraXPreview(
     var canSwitchLens by remember { mutableStateOf(false) }
     var boundCamera by remember { mutableStateOf<Camera?>(null) }
     var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+
+    val flipLens = {
+        if (canSwitchLens) {
+            haptics.cameraSnap()
+            lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+        }
+    }
 
     LaunchedEffect(lensFacing, lifecycleOwner) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -123,9 +131,7 @@ private fun LiveCameraXPreview(
                 boundCamera = cam
                 hasFlash = cam.cameraInfo.hasFlashUnit()
                 torchEnabled = false
-            }.onFailure { err ->
-                onCaptureError("Camera unavailable: ${err.message ?: "unknown error"}")
-            }
+            }.onFailure { err -> onCaptureError("Camera unavailable: ${err.message ?: "unknown error"}") }
         }, executor)
     }
 
@@ -136,59 +142,45 @@ private fun LiveCameraXPreview(
         }
     }
 
-    val boxModifier = if (fullscreen) {
-        modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .testTag("proof_camerax_viewfinder")
+    val boxModifier = (if (fullscreen) {
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)
     } else {
-        modifier
-            .fillMaxWidth()
-            .height(280.dp)
-            .clip(RoundedCornerShape(tokens.cardCornerRadius))
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            .testTag("proof_camerax_viewfinder")
-    }
+        modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(tokens.cardCornerRadius)).background(MaterialTheme.colorScheme.surfaceContainerHighest)
+    })
+        .pointerInput(doubleTapFlipEnabled, canSwitchLens) {
+            if (doubleTapFlipEnabled) {
+                detectTapGestures(onDoubleTap = { flipLens() })
+            }
+        }
+        .testTag("proof_camerax_viewfinder")
 
     Box(modifier = boxModifier) {
         AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-        ProofChallengeBanner(
-            antiCheatChallenge = antiCheatChallenge,
-            onSwapChallenge = onSwapChallenge,
-            modifier = Modifier.align(Alignment.TopCenter),
-        )
-        ProofCameraControlsBar(
-            torchEnabled = torchEnabled,
-            hasFlash = hasFlash,
-            capturing = capturing,
-            canSwitchLens = canSwitchLens,
-            onToggleTorch = {
-                val next = !torchEnabled
-                boundCamera?.cameraControl?.enableTorch(next)
-                torchEnabled = next
-            },
-            onShutter = {
-                val target = photoStore.createProofFile()
-                val options = ImageCapture.OutputFileOptions.Builder(target).build()
-                capturing = true
-                imageCapture.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
-                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                        capturing = false
-                        onCaptured(target.absolutePath)
-                    }
-                    override fun onError(exc: ImageCaptureException) {
-                        capturing = false
-                        photoStore.deletePhoto(target.absolutePath)
-                        onCaptureError("Capture failed: ${exc.message ?: "try again"}")
-                    }
-                })
-            },
-            onSwitchLens = {
-                lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
-                    CameraSelector.LENS_FACING_FRONT
-                } else CameraSelector.LENS_FACING_BACK
-            },
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        androidx.compose.foundation.layout.Column(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            topChromeOverlay?.invoke()
+            ProofChallengeBanner(antiCheatChallenge, onSwapChallenge, Modifier.fillMaxWidth())
+        }
+        androidx.compose.foundation.layout.Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            bottomBannerOverlay?.invoke()
+            ProofCameraControlsBar(
+                torchEnabled = torchEnabled,
+                hasFlash = hasFlash,
+                capturing = capturing,
+                canSwitchLens = canSwitchLens,
+                lensFlipped = lensFacing == CameraSelector.LENS_FACING_FRONT,
+                onToggleTorch = { val next = !torchEnabled; boundCamera?.cameraControl?.enableTorch(next); torchEnabled = next },
+                onShutter = {
+                    val target = photoStore.createProofFile()
+                    val options = ImageCapture.OutputFileOptions.Builder(target).build()
+                    capturing = true
+                    imageCapture.takePicture(options, executor, object : ImageCapture.OnImageSavedCallback {
+                        override fun onImageSaved(output: ImageCapture.OutputFileResults) { capturing = false; onCaptured(target.absolutePath) }
+                        override fun onError(exc: ImageCaptureException) { capturing = false; photoStore.deletePhoto(target.absolutePath); onCaptureError("Capture failed: ${exc.message ?: "try again"}") }
+                    })
+                },
+                onSwitchLens = flipLens,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }

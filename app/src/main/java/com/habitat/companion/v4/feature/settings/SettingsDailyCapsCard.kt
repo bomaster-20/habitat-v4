@@ -24,9 +24,12 @@ internal fun SettingsDailyCapsCard(
     onRequestCapChange: (BumTimeCategory, Int) -> Unit,
 ) {
     HabitatSurfaceCard {
-        Text("Daily Earning Caps", style = MaterialTheme.typography.titleMedium)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Daily Earning Caps", style = MaterialTheme.typography.titleMedium)
+            com.habitat.companion.v4.core.design.components.HabitatFrictionBadge(com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry.DAILY_CAP)
+        }
         Text(
-            text = "Prevents grinding one easy bucket. Raising a cap requires friction confirmation.",
+            text = "Prevents grinding one easy bucket. Raising a cap triggers the 30s countdown.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

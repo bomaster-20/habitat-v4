@@ -1,6 +1,8 @@
 package com.habitat.companion.v4.feature.settings
 
 import com.habitat.companion.v4.core.domain.model.BackdropPattern
+import com.habitat.companion.v4.core.domain.model.BoatTiltStrength
+import com.habitat.companion.v4.core.domain.model.CameraSnapDetent
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
 import com.habitat.companion.v4.core.domain.model.GearGesture
 import com.habitat.companion.v4.core.domain.model.HabitatBaseMode
@@ -12,9 +14,16 @@ import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.HabitatPresetId
 import com.habitat.companion.v4.core.domain.model.HabitatProgressStyle
 import com.habitat.companion.v4.core.domain.model.HabitatThemeConfig
+import com.habitat.companion.v4.core.domain.model.HapticChannelConfig
 import com.habitat.companion.v4.core.domain.model.HapticStrength
 import com.habitat.companion.v4.core.domain.model.HarmonyStyle
+import com.habitat.companion.v4.core.domain.model.HeroCardPreset
+import com.habitat.companion.v4.core.domain.model.IconMorphCurve
 import com.habitat.companion.v4.core.domain.model.PageTransitionStyle
+import com.habitat.companion.v4.core.domain.model.SeasonalEffectMode
+import com.habitat.companion.v4.core.domain.model.StatusClusterMode
+import com.habitat.companion.v4.core.domain.model.TabGestureMap
+import com.habitat.companion.v4.core.domain.model.TaskCelebrationMode
 import com.habitat.companion.v4.core.domain.model.ThemeRotationMode
 import com.habitat.companion.v4.core.domain.model.ThemeVibeSnapshot
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
@@ -50,25 +59,55 @@ class SettingsStudioDelegate(
     fun setBoldHeadings(enabled: Boolean) = mutate { it.copy(boldHeadings = enabled) }
     fun setHighContrastText(enabled: Boolean) = mutate { it.copy(highContrastText = enabled) }
     fun setCustomFontPath(path: String?) = mutate { it.copy(customFontPath = path) }
+    fun setHeroCardPreset(preset: HeroCardPreset) = mutate { it.copy(heroCardPreset = preset) }
     fun setMotionScale(scale: Float) = mutate { it.copy(motionScale = scale) }
     fun setSimpleMode(enabled: Boolean) = mutate { it.copy(simpleMode = enabled) }
+    fun setIconMorphCurve(curve: IconMorphCurve) = mutate { it.copy(iconMorphCurve = curve) }
+    fun setIconMorphSkewStrength(strength: Float) = mutate { it.copy(iconMorphSkewStrength = strength.coerceIn(0f, 1.5f)) }
+    fun setBoatTiltStrength(strength: BoatTiltStrength) = mutate { it.copy(boatTiltStrength = strength) }
     fun setNavBarStyle(style: HabitatNavBarStyle) = mutate { it.copy(navBarStyle = style) }
+    fun setGearOnLeft(left: Boolean) = mutate { it.copy(gearOnLeft = left) }
     fun setShowLedgerTab(show: Boolean) = mutate { it.copy(showLedgerTab = show) }
+    fun setStatusClusterMode(mode: StatusClusterMode) = mutate { it.copy(statusClusterMode = mode) }
     fun setGearGesture(gesture: GearGesture) = mutate { it.copy(gearGesture = gesture) }
+    fun setTabGestures(map: TabGestureMap) = mutate { it.copy(tabGestures = map) }
+    fun setCameraDoubleTapFlipEnabled(enabled: Boolean) = mutate { it.copy(cameraDoubleTapFlipEnabled = enabled) }
+    fun setCameraDefaultDetent(detent: CameraSnapDetent) = mutate { it.copy(cameraDefaultDetent = detent) }
     fun setProgressStyle(style: HabitatProgressStyle) = mutate { it.copy(progressStyle = style) }
+    fun setTaskCelebrationMode(mode: TaskCelebrationMode) = mutate { it.copy(taskCelebrationMode = mode) }
     fun setCelebrationStyle(style: CelebrationStyle) = mutate { it.copy(celebrationStyle = style) }
+    fun setTaskCollapseDelayMs(delayMs: Int) = mutate { it.copy(taskCollapseDelayMs = delayMs.coerceIn(0, 1200)) }
     fun setPageTransitionStyle(style: PageTransitionStyle) = mutate { it.copy(pageTransitionStyle = style) }
-    fun setIconAnimationsEnabled(enabled: Boolean) = mutate { it.copy(iconAnimationsEnabled = enabled) }
     fun setPassiveStatusMorphEnabled(enabled: Boolean) = mutate { it.copy(passiveStatusMorphEnabled = enabled) }
     fun setHapticsEnabled(enabled: Boolean) = mutate { it.copy(hapticsEnabled = enabled) }
     fun setHapticStrength(strength: HapticStrength) = mutate { it.copy(hapticStrength = strength, hapticsEnabled = strength != HapticStrength.OFF) }
+    fun setHapticChannels(channels: HapticChannelConfig) = mutate { it.copy(hapticChannels = channels) }
     fun setThemeRotationMode(mode: ThemeRotationMode) = mutate { it.copy(themeRotationMode = mode) }
-    fun setAnimatedGradientEnabled(enabled: Boolean) = mutate { it.copy(animatedGradientEnabled = enabled) }
-    fun setGradientIntensity(percent: Int) = mutate { it.copy(gradientIntensity = (percent / 100f).coerceIn(0f, 1f)) }
-    fun setBackdropPattern(pattern: BackdropPattern) = mutate { it.copy(backdropPattern = pattern) }
+    fun setCornerMeshEnabled(enabled: Boolean) = mutate { it.copy(cornerMeshEnabled = enabled) }
+    fun setCornerMeshIntensity(value: Float) = mutate { it.copy(cornerMeshIntensity = value.coerceIn(0f, 1f)) }
+    fun setAuroraEnabled(enabled: Boolean) = mutate { it.copy(auroraEnabled = enabled) }
+    fun setAuroraIntensity(value: Float) = mutate { it.copy(auroraIntensity = value.coerceIn(0f, 1f)) }
+    fun setAuroraSpeed(value: Float) = mutate { it.copy(auroraSpeed = value.coerceIn(0.25f, 2.0f)) }
+    fun setCardOpacity(value: Float) = mutate { it.copy(cardOpacity = value.coerceIn(0.55f, 1.0f)) }
+    fun setSeasonalEffectMode(mode: SeasonalEffectMode) = mutate { it.copy(seasonalEffectMode = mode) }
+    fun setSeasonalIntensity(value: Float) = mutate { it.copy(seasonalIntensity = value.coerceIn(0f, 1f)) }
+    fun setAnimatedGradientEnabled(enabled: Boolean) = mutate { it.copy(cornerMeshEnabled = enabled, auroraEnabled = enabled) }
+    fun setGradientIntensity(percent: Int) {
+        val v = (percent / 100f).coerceIn(0f, 1f)
+        mutate { it.copy(cornerMeshIntensity = v, auroraIntensity = (v * 0.85f).coerceIn(0f, 1f)) }
+    }
+    fun setBackdropPattern(pattern: BackdropPattern) = mutate {
+        when (pattern) {
+            BackdropPattern.RADIAL_ORBS -> it.copy(cornerMeshEnabled = true, auroraEnabled = false)
+            BackdropPattern.AURORA_SWEEP -> it.copy(cornerMeshEnabled = false, auroraEnabled = true)
+            BackdropPattern.BLENDED -> it.copy(cornerMeshEnabled = true, auroraEnabled = true)
+            BackdropPattern.FLAT_CLEAN -> it.copy(cornerMeshEnabled = false, auroraEnabled = false)
+        }
+    }
     fun setSmartChromeAutoHide(enabled: Boolean) = mutate { it.copy(smartChromeAutoHide = enabled) }
     fun setAutoHideStatusCluster(enabled: Boolean) = mutate { it.copy(autoHideStatusCluster = enabled) }
     fun setAutoHideBottomNav(enabled: Boolean) = mutate { it.copy(autoHideBottomNav = enabled) }
+    fun setSelectedAppIconId(iconId: String) = scope.launch { settingsRepository.setSelectedAppIconId(iconId) }
     fun toggleThemeLocked() = mutate { it.copy(themeLocked = !it.themeLocked) }
 
     fun applyCuratedVibe(vibe: CuratedThemeSpec) {
@@ -83,7 +122,8 @@ class SettingsStudioDelegate(
                 cornerStyle = vibe.cornerStyle,
                 density = vibe.density,
                 progressStyle = vibe.progressStyle,
-                gradientIntensity = vibe.gradientIntensity,
+                cornerMeshIntensity = vibe.gradientIntensity.coerceIn(0f, 1f),
+                auroraIntensity = (vibe.gradientIntensity * 0.80f).coerceIn(0f, 1f),
                 presetId = vibe.presetId ?: it.presetId,
             )
         }
@@ -159,19 +199,23 @@ class SettingsStudioDelegate(
         onStatus("Studio appearance reset to default.", false)
     }
 
-    fun resetTypography() {
+    fun resetSection(sectionKey: String) {
+        val d = HabitatThemeConfig()
         mutate {
-            it.copy(
-                fontPairing = HabitatFontPairing.STANDARD,
-                textScale = 1.0f,
-                letterSpacingDelta = 0f,
-                boldHeadings = false,
-                highContrastText = false,
-                customFontPath = null,
-            )
+            when (sectionKey) {
+                "theme" -> it.copy(baseMode = d.baseMode, colorScope = d.colorScope, presetId = d.presetId, customSeedHex = d.customSeedHex, harmonyStyle = d.harmonyStyle, themeRotationMode = d.themeRotationMode)
+                "backdrop" -> it.copy(cornerMeshEnabled = d.cornerMeshEnabled, cornerMeshIntensity = d.cornerMeshIntensity, auroraEnabled = d.auroraEnabled, auroraIntensity = d.auroraIntensity, auroraSpeed = d.auroraSpeed, cardOpacity = d.cardOpacity, seasonalEffectMode = d.seasonalEffectMode, seasonalIntensity = d.seasonalIntensity)
+                "typography" -> it.copy(fontPairing = d.fontPairing, textScale = d.textScale, letterSpacingDelta = d.letterSpacingDelta, boldHeadings = d.boldHeadings, highContrastText = d.highContrastText, customFontPath = null, heroCardPreset = d.heroCardPreset, cornerStyle = d.cornerStyle, density = d.density)
+                "navigation" -> it.copy(navBarStyle = d.navBarStyle, gearOnLeft = d.gearOnLeft, showLedgerTab = d.showLedgerTab, statusClusterMode = d.statusClusterMode, gearGesture = d.gearGesture, tabGestures = d.tabGestures, cameraDoubleTapFlipEnabled = d.cameraDoubleTapFlipEnabled, cameraDefaultDetent = d.cameraDefaultDetent, autoHideBottomNav = d.autoHideBottomNav, autoHideStatusCluster = d.autoHideStatusCluster)
+                "motion" -> it.copy(motionScale = d.motionScale, simpleMode = d.simpleMode, iconMorphCurve = d.iconMorphCurve, iconMorphSkewStrength = d.iconMorphSkewStrength, boatTiltStrength = d.boatTiltStrength, progressStyle = d.progressStyle, pageTransitionStyle = d.pageTransitionStyle, hapticsEnabled = d.hapticsEnabled, hapticStrength = d.hapticStrength, hapticChannels = d.hapticChannels)
+                "celebrations" -> it.copy(taskCelebrationMode = d.taskCelebrationMode, celebrationStyle = d.celebrationStyle, taskCollapseDelayMs = d.taskCollapseDelayMs)
+                else -> it
+            }
         }
-        onStatus("Typography reset.", false)
+        onStatus("Reset $sectionKey section.", false)
     }
+
+    fun resetTypography() = resetSection("typography")
 
     private fun mutate(transform: (HabitatThemeConfig) -> HabitatThemeConfig) {
         scope.launch { settingsRepository.updateTheme(transform) }

@@ -40,14 +40,12 @@ enum class HabitatDensity(val label: String) {
 
 @Serializable
 enum class HabitatFontPairing(val label: String, val tagline: String) {
-    STANDARD("Standard", "Crisp sans-serif utility"),
-    EDITORIAL("Editorial", "Serif headlines, clean sans body"),
-    MONO_ACCENT("Mono Accent", "Technical mono display & labels"),
-    HUMANIST("Humanist", "Warm medium-weight sans"),
-    CONDENSED_HUD("HUD Tight", "Compact high-signal dashboard"),
-    CLASSIC_BOOK("Book Serif", "Serif headlines and reading copy"),
-    TECH_TERMINAL("Terminal", "Full monospace focus mode"),
-    BOLD_POSTER("Poster", "Heavy display, crisp body"),
+    STANDARD("Inter Clean", "Inter sans utility across every screen"),
+    EDITORIAL("Newsreader", "Newsreader serif display + Inter body"),
+    MONO_ACCENT("JetBrains Accent", "JetBrains Mono labels + Space Grotesk"),
+    HUMANIST("Jakarta Sans", "Plus Jakarta Sans warm geometric UI"),
+    SPACE_DISPLAY("Space Grotesk", "Expressive geometric display + Inter"),
+    CLASSIC_BOOK("Lora Book", "Lora literary serif headlines & copy"),
 }
 
 @Serializable
@@ -62,22 +60,22 @@ enum class HabitatProgressStyle(val label: String) {
 
 @Serializable
 enum class HabitatNavBarStyle(val label: String) {
+    AUTO_RAIL_PILL("Auto (Rail/Pill)"),
     DETACHED_FLOATING_PILL("Detached pill"),
-    FLOATING_PILL("Floating pill"),
-    DOCKED("Docked"),
-    SIDE_RAIL("Side rail"),
+    FLOATING_PILL("Unified pill"),
+    DOCKED("Docked bar"),
+    SIDE_RAIL("Left rail"),
 }
 
+/** Honest kinetic celebration burst presets (zero fake mascot toggles). */
 @Serializable
 enum class CelebrationStyle(val label: String) {
-    EXPRESSIVE_MASCOT("Mascot burst"),
-    ABSTRACT_M3E_BURST("Abstract burst"),
+    KINETIC_RIBBONS("Kinetic ribbons"),
+    ABSTRACT_M3E_BURST("M3E squircles"),
     STARLIGHT_SPARKS("Starlight sparks"),
     GEOMETRIC_SHARDS("Geo shards"),
     HALO_RIPPLE("Halo ripple"),
-    INK_SPLAT("Ink splat"),
     RETRO_PIXEL("Retro pixel"),
-    SUBTLE_CHECK_GLOW("Subtle glow"),
 }
 
 @Serializable
@@ -92,29 +90,30 @@ enum class HarmonyStyle(val label: String) {
 @Serializable
 enum class ThemeRotationMode(val label: String) {
     LOCKED_CUSTOM("Locked"),
-    PER_TAB("Per-tab"),
-    WEEKLY_REROLL("Weekly"),
-    BOSS_LINKED("Boss (soon)"),
+    PER_TAB("Tab Vibes"),
+    WEEKLY_REROLL("Weekly Reroll"),
+    FOLLOW_MODE("Follow Mode"),
 }
 
 @Serializable
 enum class HapticStrength(val label: String) {
     OFF("Off"),
-    SOFT("Soft"),
+    LIGHT("Light"),
     MEDIUM("Medium"),
-    CRISP("Crisp"),
+    HEAVY("Heavy"),
 }
 
 @Serializable
 enum class GearGesture(val label: String) {
-    DOUBLE_TAP_SEARCH("Double-tap"),
     LONG_PRESS_SEARCH("Long-press"),
+    DOUBLE_TAP_SEARCH("Double-tap"),
 }
 
 @Serializable
 enum class BackdropPattern(val label: String) {
-    RADIAL_ORBS("Orbs"),
-    AURORA_SWEEP("Aurora"),
+    RADIAL_ORBS("Corner Mesh"),
+    AURORA_SWEEP("Drifting Aurora"),
+    BLENDED("Mesh + Aurora"),
     FLAT_CLEAN("Flat"),
 }
 
@@ -138,34 +137,61 @@ data class HabitatThemeConfig(
     val boldHeadings: Boolean = false,
     val highContrastText: Boolean = false,
     val customFontPath: String? = null,
+    val heroCardPreset: HeroCardPreset = HeroCardPreset.LIVING_VAULT_ARC,
     val motionScale: Float = 1.0f,
     val simpleMode: Boolean = false,
-    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.DETACHED_FLOATING_PILL,
+    val iconMorphCurve: IconMorphCurve = IconMorphCurve.ELASTIC_EXPRESSIVE,
+    val iconMorphSkewStrength: Float = 1.0f,
+    val boatTiltStrength: BoatTiltStrength = BoatTiltStrength.WHISPER,
+    val navBarStyle: HabitatNavBarStyle = HabitatNavBarStyle.AUTO_RAIL_PILL,
+    val gearOnLeft: Boolean = false,
     val showLedgerTab: Boolean = false,
-    val gearGesture: GearGesture = GearGesture.DOUBLE_TAP_SEARCH,
+    val statusClusterMode: StatusClusterMode = StatusClusterMode.CONTRACTIONS,
+    val gearGesture: GearGesture = GearGesture.LONG_PRESS_SEARCH,
+    val tabGestures: TabGestureMap = TabGestureMap(),
+    val cameraDoubleTapFlipEnabled: Boolean = true,
+    val cameraDefaultDetent: CameraSnapDetent = CameraSnapDetent.SQUARE_1_1,
     val progressStyle: HabitatProgressStyle = HabitatProgressStyle.WAVY_EXPRESSIVE,
-    val celebrationStyle: CelebrationStyle = CelebrationStyle.EXPRESSIVE_MASCOT,
+    val taskCelebrationMode: TaskCelebrationMode = TaskCelebrationMode.CARD_PULSE,
+    val celebrationStyle: CelebrationStyle = CelebrationStyle.KINETIC_RIBBONS,
+    val taskCollapseDelayMs: Int = 600,
     val hapticsEnabled: Boolean = true,
     val hapticStrength: HapticStrength = HapticStrength.MEDIUM,
+    val hapticChannels: HapticChannelConfig = HapticChannelConfig(),
     val pageTransitionStyle: PageTransitionStyle = PageTransitionStyle.SHARED_AXIS_DEPTH,
-    val iconAnimationsEnabled: Boolean = true,
     val passiveStatusMorphEnabled: Boolean = true,
     val customSeedHex: String? = null,
     val harmonyStyle: HarmonyStyle = HarmonyStyle.SAGE_V2,
     val themeLocked: Boolean = false,
     val themeRotationMode: ThemeRotationMode = ThemeRotationMode.LOCKED_CUSTOM,
-    val animatedGradientEnabled: Boolean = true,
-    val gradientIntensity: Float = 0.65f,
-    val backdropPattern: BackdropPattern = BackdropPattern.RADIAL_ORBS,
+    val cornerMeshEnabled: Boolean = true,
+    val cornerMeshIntensity: Float = 0.70f,
+    val auroraEnabled: Boolean = true,
+    val auroraIntensity: Float = 0.55f,
+    val auroraSpeed: Float = 1.0f,
+    val cardOpacity: Float = 0.92f,
+    val seasonalEffectMode: SeasonalEffectMode = SeasonalEffectMode.AUTO_BY_MONTH,
+    val seasonalIntensity: Float = 0.55f,
     val smartChromeAutoHide: Boolean = true,
     val autoHideStatusCluster: Boolean = true,
     val autoHideBottomNav: Boolean = true,
     val vibeSnapshots: List<ThemeVibeSnapshot> = emptyList(),
 ) {
+    // Backward-compatible computed helpers for existing callers.
+    val animatedGradientEnabled: Boolean get() = cornerMeshEnabled || auroraEnabled
+    val gradientIntensity: Float get() = maxOf(if (cornerMeshEnabled) cornerMeshIntensity else 0f, if (auroraEnabled) auroraIntensity else 0f)
+    val backdropPattern: BackdropPattern get() = when {
+        cornerMeshEnabled && auroraEnabled -> BackdropPattern.BLENDED
+        cornerMeshEnabled -> BackdropPattern.RADIAL_ORBS
+        auroraEnabled -> BackdropPattern.AURORA_SWEEP
+        else -> BackdropPattern.FLAT_CLEAN
+    }
+
     companion object {
         val SUPPORTED_MOTION_SCALES: List<Float> = listOf(0f, 0.75f, 1.0f, 1.5f)
         val SUPPORTED_DIAL_CAPS: List<Int> = listOf(60, 90, 120)
         val SUPPORTED_TICK_STEPS: List<Int> = listOf(1, 5, 15)
+        val SUPPORTED_COLLAPSE_DELAYS: List<Int> = listOf(0, 400, 600, 900)
         const val MAX_VIBE_SNAPSHOTS: Int = 8
     }
 }

@@ -1,35 +1,36 @@
 package com.habitat.companion.v4.core.design.components
 
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
+import androidx.lifecycle.repeatOnLifecycle
 import com.habitat.companion.v4.core.design.theme.HabitatPalette
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
-import com.habitat.companion.v4.core.domain.model.BackdropPattern
 import com.habitat.companion.v4.core.domain.model.HabitatBaseMode
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * Ambient drifting OLED-safe radial/aurora backdrop.
- * Pauses completely on ON_STOP and renders flat under LocalReducedMotion, FLAT_CLEAN, or intensity == 0.
- * All screen Scaffolds sit transparently above this layer so ambient gradients show cleanly.
+ * Lag-free OLED-safe ambient backdrop blending BOTH Corner Mesh Glow AND Drifting Aurora.
+ * - Reads driftPhase ONLY inside Canvas onDraw (zero recomposition of content()!)
+ * - Precomputes unit-radius Brushes via withTransform (zero allocations per frame!)
+ * - Automatically pauses on ON_STOP and resumes on ON_START.
  */
 @Composable
 fun HabitatAnimatedBackdrop(
@@ -39,21 +40,30 @@ fun HabitatAnimatedBackdrop(
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    var isStarted by remember { mutableStateOf(true) }
+    val driftState = remember { mutableFloatStateOf(0.35f) }
 
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            isStarted = event.targetState.isAtLeast(Lifecycle.State.STARTED)
+    val meshOn = tokens.cornerMeshEnabled && tokens.cornerMeshIntensity > 0.02f
+    val auroraOn = tokens.auroraEnabled && tokens.auroraIntensity > 0.02f
+    val anyActive = meshOn || auroraOn
+    val shouldAnimate = anyActive && !reduced
+
+    LaunchedEffect(lifecycleOwner, shouldAnimate, tokens.auroraSpeed) {
+        if (!shouldAnimate) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) {
+                        val dt = ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
+                        val speed = 0.24f * tokens.auroraSpeed.coerceIn(0.25f, 2.0f)
+                        driftState.floatValue = (driftState.floatValue + dt * speed) % (2f * PI.toFloat())
+                    }
+                    last = now
+                }
+            }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val intensity = tokens.gradientIntensity.coerceIn(0f, 1f)
-    val patternActive = tokens.animatedGradientEnabled &&
-        tokens.backdropPattern != BackdropPattern.FLAT_CLEAN &&
-        intensity > 0.02f
-    val shouldAnimate = patternActive && !reduced && isStarted
     val baseMode = when {
         tokens.isAmoled -> HabitatBaseMode.AMOLED_DARK
         tokens.isDark -> HabitatBaseMode.DARK
@@ -62,68 +72,79 @@ fun HabitatAnimatedBackdrop(
     val (gradA, gradB) = remember(tokens.activeSeedHex, tokens.harmonyStyle, baseMode, tokens.isDark) {
         HabitatPalette.gradientPair(tokens.activeSeedHex, tokens.harmonyStyle, baseMode, tokens.isDark)
     }
-
     val baseBg = MaterialTheme.colorScheme.background
-    val driftPhase = if (shouldAnimate) {
-        val transition = rememberInfiniteTransition(label = "habitat_ambient_backdrop")
-        val p by transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = HabitatPageTransitions.ambientDriftSpec(periodMs = 14_000),
-            label = "habitat_backdrop_phase",
+
+    // Precompute unit radial & linear brushes once per color/intensity change (zero per-frame allocs).
+    val meshAlphaTop = (if (tokens.isAmoled) 0.58f else 0.64f) * tokens.cornerMeshIntensity.coerceIn(0f, 1f)
+    val meshAlphaBot = (if (tokens.isAmoled) 0.46f else 0.52f) * tokens.cornerMeshIntensity.coerceIn(0f, 1f)
+    val auroraAlpha = (if (tokens.isAmoled) 0.42f else 0.48f) * tokens.auroraIntensity.coerceIn(0f, 1f)
+
+    val unitMeshTop = remember(gradA, meshAlphaTop) {
+        Brush.radialGradient(
+            colors = listOf(gradA.copy(alpha = meshAlphaTop), Color.Transparent),
+            center = Offset.Zero,
+            radius = 1f,
         )
-        p
-    } else 0.35f
+    }
+    val unitMeshBot = remember(gradB, meshAlphaBot) {
+        Brush.radialGradient(
+            colors = listOf(gradB.copy(alpha = meshAlphaBot), Color.Transparent),
+            center = Offset.Zero,
+            radius = 1f,
+        )
+    }
+    val auroraBrush = remember(gradA, gradB, auroraAlpha) {
+        Brush.linearGradient(
+            colors = listOf(
+                gradA.copy(alpha = auroraAlpha),
+                Color.Transparent,
+                gradB.copy(alpha = auroraAlpha * 0.9f),
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(1000f, 1000f),
+        )
+    }
 
     Box(modifier = modifier.fillMaxSize().background(baseBg)) {
-        if (patternActive) {
-            val alphaTop = (if (tokens.isAmoled) 0.42f else 0.48f) * intensity
-            val alphaBottom = (if (tokens.isAmoled) 0.28f else 0.34f) * intensity
-            val topColor = remember(gradA, alphaTop) { gradA.copy(alpha = alphaTop) }
-            val botColor = remember(gradB, alphaBottom) { gradB.copy(alpha = alphaBottom) }
-            val transparent = remember(baseBg) { baseBg.copy(alpha = 0f) }
-
+        if (anyActive) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                when (tokens.backdropPattern) {
-                    BackdropPattern.RADIAL_ORBS -> {
-                        val topCenter = Offset(
-                            x = size.width * (0.20f + 0.58f * driftPhase),
-                            y = size.height * (0.10f + 0.12f * driftPhase),
-                        )
-                        val botCenter = Offset(
-                            x = size.width * (0.82f - 0.54f * driftPhase),
-                            y = size.height * (0.85f - 0.12f * driftPhase),
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(topColor, transparent),
-                                center = topCenter,
-                                radius = size.maxDimension * 0.68f,
-                            ),
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(botColor, transparent),
-                                center = botCenter,
-                                radius = size.maxDimension * 0.60f,
-                            ),
-                        )
+                val p = driftState.floatValue
+                val w = size.width
+                val h = size.height
+                val r = size.maxDimension * 0.72f
+                if (meshOn) {
+                    val tx = w * (0.14f + 0.14f * sin(p))
+                    val ty = h * (0.08f + 0.08f * cos(p * 0.9f))
+                    withTransform({
+                        translate(left = tx, top = ty)
+                        scale(scaleX = r, scaleY = r, pivot = Offset.Zero)
+                    }) {
+                        drawCircle(brush = unitMeshTop, radius = 1f, center = Offset.Zero)
                     }
-                    BackdropPattern.AURORA_SWEEP -> {
-                        val startY = size.height * (0.05f + 0.20f * driftPhase)
-                        val endY = size.height * (0.75f - 0.15f * driftPhase)
-                        drawRect(
-                            brush = Brush.linearGradient(
-                                colors = listOf(topColor, transparent, botColor),
-                                start = Offset(0f, startY),
-                                end = Offset(size.width, endY),
-                            ),
-                        )
+                    val bx = w * (0.86f - 0.14f * cos(p * 0.8f))
+                    val by = h * (0.88f - 0.10f * sin(p))
+                    withTransform({
+                        translate(left = bx, top = by)
+                        scale(scaleX = r * 0.92f, scaleY = r * 0.92f, pivot = Offset.Zero)
+                    }) {
+                        drawCircle(brush = unitMeshBot, radius = 1f, center = Offset.Zero)
                     }
-                    BackdropPattern.FLAT_CLEAN -> Unit
+                }
+                if (auroraOn) {
+                    val sx = w / 1000f
+                    val sy = h / 1000f
+                    val driftX = sin(p * 0.7f) * w * 0.18f
+                    val driftY = cos(p * 0.6f) * h * 0.14f
+                    withTransform({
+                        translate(left = driftX, top = driftY)
+                        scale(scaleX = sx * 1.25f, scaleY = sy * 1.25f, pivot = Offset(500f, 500f))
+                    }) {
+                        drawRect(brush = auroraBrush, size = androidx.compose.ui.geometry.Size(1000f, 1000f))
+                    }
                 }
             }
         }
+        HabitatSeasonalCorners()
         content()
     }
 }

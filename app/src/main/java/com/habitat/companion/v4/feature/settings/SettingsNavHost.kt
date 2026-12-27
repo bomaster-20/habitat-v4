@@ -36,11 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
+import com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
+import com.habitat.companion.v4.feature.settings.studio.ThemeStudioScreen
 
 @Composable
 internal fun SettingsNavHost(
@@ -54,15 +56,25 @@ internal fun SettingsNavHost(
 ) {
     var activeRouteName by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    val chromeCommand = LocalHabitatChromeCommand.current
 
     LaunchedEffect(initialSection) {
-        when (initialSection) {
-            "integrations" -> activeRouteName = SettingsRoute.LOCKDOWN.name
-            "appearance" -> activeRouteName = SettingsRoute.APPEARANCE.name
-            "motion" -> activeRouteName = SettingsRoute.MOTION.name
-            "study_ai" -> activeRouteName = SettingsRoute.STUDY_AI.name
+        when (initialSection?.lowercase()) {
+            "studio", "appearance", "motion" -> activeRouteName = SettingsRoute.STUDIO.name
+            "integrations", "lockdown", "study_ai" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
+            "features" -> activeRouteName = SettingsRoute.FEATURES.name
             "backups" -> activeRouteName = SettingsRoute.BACKUPS.name
-            "wizard" -> activeRouteName = SettingsRoute.WIZARD.name
+            "help", "wizard" -> activeRouteName = SettingsRoute.HELP.name
+        }
+    }
+
+    LaunchedEffect(chromeCommand.settingsSeq) {
+        if (chromeCommand.settingsSeq > 0) {
+            when (chromeCommand.settingsTargetRoute) {
+                "ROOT" -> activeRouteName = null
+                "INTEGRATIONS" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
+                "STUDIO" -> activeRouteName = SettingsRoute.STUDIO.name
+            }
         }
     }
 
@@ -71,9 +83,9 @@ internal fun SettingsNavHost(
     val reduced = LocalReducedMotion.current
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTablet = maxWidth >= 840.dp
-        if (isTablet) {
-            val detailRoute = activeRoute ?: SettingsRoute.APPEARANCE
+        val isTwoPane = maxWidth >= 600.dp
+        if (isTwoPane) {
+            val detailRoute = activeRoute ?: SettingsRoute.STUDIO
             Row(modifier = Modifier.fillMaxSize()) {
                 SettingsHomeScreen(
                     state = state,
@@ -81,7 +93,7 @@ internal fun SettingsNavHost(
                     selectedRouteForTablet = detailRoute,
                     onSearchChange = { searchQuery = it },
                     onOpenRoute = { activeRouteName = it.name },
-                    modifier = Modifier.weight(0.42f).fillMaxHeight(),
+                    modifier = Modifier.weight(0.38f).fillMaxHeight(),
                 )
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsDetailPane(
@@ -93,7 +105,7 @@ internal fun SettingsNavHost(
                     onExportFile = onExportFile,
                     onImportFile = onImportFile,
                     onOpenSetupWizard = onOpenSetupWizard,
-                    modifier = Modifier.weight(0.58f).fillMaxHeight(),
+                    modifier = Modifier.weight(0.62f).fillMaxHeight(),
                 )
             }
         } else {
@@ -101,34 +113,14 @@ internal fun SettingsNavHost(
             AnimatedContent(
                 targetState = activeRoute,
                 transitionSpec = {
-                    HabitatPageTransitions.contentTransform(
-                        style = tokens.pageTransitionStyle,
-                        forward = targetState != null,
-                        reduced = reduced,
-                        motionScale = tokens.motionScale,
-                    )
+                    HabitatPageTransitions.contentTransform(tokens.pageTransitionStyle, targetState != null, reduced, tokens.motionScale)
                 },
                 label = "settings_drilldown",
             ) { route ->
                 if (route == null) {
-                    SettingsHomeScreen(
-                        state = state,
-                        searchQuery = searchQuery,
-                        selectedRouteForTablet = null,
-                        onSearchChange = { searchQuery = it },
-                        onOpenRoute = { activeRouteName = it.name },
-                    )
+                    SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, { activeRouteName = it.name })
                 } else {
-                    SettingsDetailPane(
-                        route = route,
-                        state = state,
-                        viewModel = viewModel,
-                        showBackArrow = true,
-                        onBack = { activeRouteName = null },
-                        onExportFile = onExportFile,
-                        onImportFile = onImportFile,
-                        onOpenSetupWizard = onOpenSetupWizard,
-                    )
+                    SettingsDetailPane(route, state, viewModel, true, { activeRouteName = null }, onExportFile, onImportFile, onOpenSetupWizard)
                 }
             }
         }
@@ -148,58 +140,81 @@ private fun SettingsDetailPane(
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = tokens.screenHorizontalPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (showBackArrow) {
-                HabitatIconButton(
-                    onClick = onBack,
-                    idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
-                    contentDescription = "Back to Settings",
-                    motionKind = IconMotionKind.ARROW_NUDGE,
-                    forwardArrow = false,
-                    modifier = Modifier.testTag("settings_subscreen_back"),
-                )
-                Spacer(Modifier.width(4.dp))
-            }
-            Column {
-                Text(route.title, style = MaterialTheme.typography.headlineSmall)
-                Text(route.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    if (route == SettingsRoute.STUDIO) {
+        // STUDIO owns a keyed LazyColumn + pinned preview (NEVER wrap LazyColumn inside verticalScroll!)
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = tokens.screenHorizontalPadding, vertical = 10.dp),
+        ) {
+            DetailHeader(route, showBackArrow, onBack)
+            Spacer(Modifier.height(8.dp))
+            ThemeStudioScreen(state = state, viewModel = viewModel, modifier = Modifier.weight(1f))
         }
-
-        when (route) {
-            SettingsRoute.APPEARANCE, SettingsRoute.MOTION -> {
-                com.habitat.companion.v4.feature.settings.studio.ThemeStudioScreen(
-                    state = state,
-                    viewModel = viewModel,
-                )
-            }
-            SettingsRoute.LOCKDOWN -> SettingsIntegrationsScreen(state, viewModel)
-            SettingsRoute.STUDY_AI -> SettingsStudyAiRoute(state, viewModel)
-            SettingsRoute.BACKUPS -> SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
-            SettingsRoute.WIZARD -> {
-                HabitatSurfaceCard(useContainerHigh = true) {
-                    Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Inspect all live and upcoming Habitat nodes and run step-by-step checks.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = onOpenSetupWizard, shape = CircleShape, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
-                        Text("Open Setup Wizard")
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = tokens.screenHorizontalPadding, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
+        ) {
+            DetailHeader(route, showBackArrow, onBack)
+            when (route) {
+                SettingsRoute.INTEGRATIONS -> {
+                    SettingsIntegrationsScreen(state, viewModel)
+                    SettingsStudyAiRoute(state, viewModel)
+                }
+                SettingsRoute.FEATURES -> SettingsFeaturesRoute(state, viewModel)
+                SettingsRoute.BACKUPS -> SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
+                SettingsRoute.HELP -> {
+                    HabitatSurfaceCard(useContainerHigh = true) {
+                        Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Inspect all live and upcoming Habitat nodes and run step-by-step checks.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = onOpenSetupWizard, shape = CircleShape, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
+                            Text("Open Setup Wizard")
+                        }
+                    }
+                    HabitatSurfaceCard {
+                        Text("System Honesty & Privacy", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "• API keys stay strictly inside AndroidKeyStore (excluded from backups).\n• No broad storage permissions, no privileged bridges, no package-list scanning.\n• Icon morphing is permanently active; only Reduced Motion / 0x scale snaps it.\n• Room schema v6 preserves 1.json–5.json intact via MIGRATION_5_6.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
-                SettingsDeveloperScreen(state.settings, viewModel::setModuleEnabled)
+                SettingsRoute.STUDIO -> Unit
             }
+            Spacer(Modifier.height(104.dp))
         }
-        Spacer(Modifier.height(104.dp))
+    }
+}
+
+@Composable
+private fun DetailHeader(route: SettingsRoute, showBackArrow: Boolean, onBack: () -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (showBackArrow) {
+            HabitatIconButton(
+                onClick = onBack,
+                idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = "Back to Settings",
+                motionKind = IconMotionKind.ARROW_NUDGE,
+                forwardArrow = false,
+                modifier = Modifier.testTag("settings_subscreen_back"),
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+        Column {
+            Text(route.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+            Text(route.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
