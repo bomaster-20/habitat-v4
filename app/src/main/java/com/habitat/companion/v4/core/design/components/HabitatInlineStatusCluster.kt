@@ -40,9 +40,11 @@ data class HabitatInlineStatusData(
     val tasksOrgReady: Boolean = false,
     val calendarReady: Boolean = false,
     val mode: StatusClusterMode = StatusClusterMode.CONTRACTIONS,
+    val playfulVibesEnabled: Boolean = true,
     val onTapStatus: () -> Unit = {},
     val onTapHeatmap: () -> Unit = {},
     val onTapDots: () -> Unit = {},
+    val onRoastMessage: (String) -> Unit = {},
 )
 
 val LocalHabitatInlineStatus = staticCompositionLocalOf { HabitatInlineStatusData() }

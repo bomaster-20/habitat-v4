@@ -3,6 +3,7 @@ package com.habitat.companion.v4.feature.calendar
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,10 +17,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,43 +31,49 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
 import com.habitat.companion.v4.core.design.components.HabitatResultBanner
 import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChip
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChipRow
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphDragMenu
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphTextButton
-import com.habitat.companion.v4.core.design.components.morph.MorphMenuItem
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.domain.calendar.CalendarViewMode
+import com.habitat.companion.v4.core.domain.vibes.PlayfulVibesCatalog
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * Full R/W Calendar tab (Phase 1 Morph Migration: ZERO bare Icon/IconButton/Button/TextButton/FilterChip).
+ * Full R/W Calendar tab (Slice 4.5):
+ * - ZERO big page header (starts cleanly under transparent floating chrome!)
+ * - ALL Calendar settings moved strictly to Settings -> Integrations -> Calendar
+ * - Single compact control row: Agenda | Day | Week | Month + Calendars (X/Y) ▾ pill
+ * - Swipe Left/Right period shift + Pull-to-refresh + Smart empty state
+ * - 100% HabitatMorph* widgets (ZERO bare Icon/IconButton/Button/TextButton/FilterChip!)
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     viewModel: CalendarViewModel,
-    onOpenCalendarSettings: () -> Unit,
+    onToggleReadCalendar: (Long) -> Unit = {},
+    onSelectAllCalendars: () -> Unit = {},
+    onSelectNoCalendars: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val undoHost = LocalHabitatUndo.current
     val cs = MaterialTheme.colorScheme
     val zoneId = remember { ZoneId.systemDefault() }
-    var menuOpen by remember { mutableStateOf(false) }
+    var pickerOpen by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
@@ -89,67 +98,41 @@ fun CalendarScreen(
             }
             .sortedBy { it.startEpochMs }
     }
+    val activeCalCount = if (state.settings.selectedReadCalendarIds.isEmpty()) state.calendars.size else state.settings.selectedReadCalendarIds.size
 
     Box(modifier = modifier.fillMaxSize().statusBarsPadding()) {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = state.selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                    color = cs.onBackground,
+        Column(modifier = Modifier.fillMaxSize().padding(top = 50.dp, start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                HabitatMorphChipRow(
+                    items = CalendarViewMode.entries,
+                    selectedItem = state.viewMode,
+                    labelOf = { it.label },
+                    onSelect = { viewModel.onIntent(CalendarIntent.SetViewMode(it)) },
+                    actionId = HabitatActionId.CALENDAR_VIEW,
+                    tagOf = { "cal_mode_${it.name.lowercase()}" },
+                    modifier = Modifier.weight(1f),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    HabitatMorphIconButton(actionId = HabitatActionId.JUMP_TODAY, onClick = { viewModel.onIntent(CalendarIntent.JumpToToday) }, contentDescription = "Jump to today")
-                    Box {
-                        HabitatMorphIconButton(actionId = HabitatActionId.SORT_MENU, onClick = { menuOpen = true }, contentDescription = "Calendar options")
-                        HabitatMorphDragMenu(
-                            expanded = menuOpen,
-                            items = listOf(
-                                MorphMenuItem("today", "Jump to Today", HabitatActionId.JUMP_TODAY),
-                                MorphMenuItem("allday", if (state.settings.showAllDayEvents) "Hide All-Day" else "Show All-Day", HabitatActionId.FILTER_CHIP, state.settings.showAllDayEvents),
-                                MorphMenuItem("refresh", "Refresh Calendars", HabitatActionId.SYNC_REFRESH),
-                                MorphMenuItem("settings", "Calendar Settings", HabitatActionId.SETTINGS_OPEN),
-                            ),
-                            onSelect = { id ->
-                                when (id) {
-                                    "today" -> viewModel.onIntent(CalendarIntent.JumpToToday)
-                                    "allday" -> viewModel.onIntent(CalendarIntent.ToggleAllDay(!state.settings.showAllDayEvents))
-                                    "refresh" -> viewModel.onIntent(CalendarIntent.Refresh)
-                                    "settings" -> onOpenCalendarSettings()
-                                }
-                            },
-                            onDismiss = { menuOpen = false },
-                        )
-                    }
-                }
+                HabitatMorphIconButton(
+                    actionId = HabitatActionId.JUMP_TODAY,
+                    onClick = { viewModel.onIntent(CalendarIntent.JumpToToday) },
+                    contentDescription = "Jump to today",
+                    modifier = Modifier.testTag("cal_jump_today"),
+                )
             }
 
-            HabitatInlineStatusCluster(showBankPill = true)
-
-            HabitatMorphChipRow(
-                items = CalendarViewMode.entries,
-                selectedItem = state.viewMode,
-                labelOf = { it.label },
-                onSelect = { viewModel.onIntent(CalendarIntent.SetViewMode(it)) },
-                actionId = HabitatActionId.CALENDAR_VIEW,
-                tagOf = { "cal_mode_${it.name.lowercase()}" },
-            )
-
             if (state.calendars.isNotEmpty() && state.hasReadPermission) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    HabitatMorphChip(
-                        label = "All",
-                        selected = state.activeFilterCalendarId == null,
-                        onClick = { viewModel.onIntent(CalendarIntent.FilterCalendar(null)) },
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = state.selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = cs.onBackground,
                     )
-                    state.calendars.take(4).forEach { cal ->
-                        HabitatMorphChip(
-                            label = cal.displayName.take(12),
-                            selected = state.activeFilterCalendarId == cal.id,
-                            dotColor = if (cal.colorArgb != 0) Color(cal.colorArgb) else cs.primary,
-                            onClick = { viewModel.onIntent(CalendarIntent.FilterCalendar(cal.id)) },
-                        )
-                    }
+                    HabitatMorphChip(
+                        label = "Calendars ($activeCalCount/${state.calendars.size}) ▾",
+                        selected = state.settings.selectedReadCalendarIds.isNotEmpty(),
+                        onClick = { pickerOpen = true },
+                        modifier = Modifier.testTag("cal_picker_pill"),
+                    )
                 }
             }
 
@@ -164,86 +147,95 @@ fun CalendarScreen(
                     Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Calendar Access Needed", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = cs.onSurface)
                         Text(
-                            "Grant Read & Write Calendar permission to view exams, labs, lectures, and schedule Habitat tasks directly onto your real device calendars. Zero cloud sync leaves your phone.",
+                            "Grant Calendar access to view exams, labs, lectures, and schedule Habitat tasks onto your device calendars. Everything stays on your phone.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = cs.onSurfaceVariant,
                         )
                         HabitatMorphButton(
                             actionId = HabitatActionId.CALENDAR_VIEW,
-                            onClick = {
-                                permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR))
-                            },
+                            onClick = { permissionLauncher.launch(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) },
                             modifier = Modifier.testTag("cal_grant_permission_btn"),
-                        ) { Text("Grant Calendar Access") }
+                        ) { Text("Grant Access", maxLines = 1, softWrap = false) }
                     }
                 }
             } else {
-                if (state.viewMode == CalendarViewMode.WEEK || state.viewMode == CalendarViewMode.DAY) {
-                    CalendarWeekStrip(selectedDate = state.selectedDate, today = state.today, onSelectDate = { viewModel.onIntent(CalendarIntent.SelectDate(it)) })
-                }
-                if (state.viewMode == CalendarViewMode.MONTH) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        HabitatMorphTextButton(actionId = HabitatActionId.BACK_NAV, onClick = { viewModel.onIntent(CalendarIntent.ShiftPeriod(-1)) }) { Text("Prev") }
-                        HabitatMorphTextButton(actionId = HabitatActionId.JUMP_TODAY, onClick = { viewModel.onIntent(CalendarIntent.ShiftPeriod(1)) }) { Text("Next") }
-                    }
-                    CalendarMonthGrid(
-                        selectedDate = state.selectedDate,
-                        today = state.today,
-                        events = state.events,
-                        zoneId = zoneId,
-                        onSelectDate = { viewModel.onIntent(CalendarIntent.SelectDate(it)) },
+                val periodSwipeModifier = Modifier.pointerInput(state.viewMode, state.selectedDate) {
+                    var totalDx = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDx = 0f },
+                        onHorizontalDrag = { _, dragAmount -> totalDx += dragAmount },
+                        onDragEnd = {
+                            if (totalDx < -90f) viewModel.onIntent(CalendarIntent.ShiftPeriod(1))
+                            else if (totalDx > 90f) viewModel.onIntent(CalendarIntent.ShiftPeriod(-1))
+                        },
                     )
                 }
 
-                LazyColumn(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 110.dp),
-                ) {
-                    if (state.viewMode == CalendarViewMode.AGENDA) {
-                        state.agendaSections.forEach { section ->
-                            item(key = "hdr_${section.key}") {
-                                Text(section.title.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary, modifier = Modifier.padding(top = 6.dp))
+                if (state.viewMode == CalendarViewMode.WEEK || state.viewMode == CalendarViewMode.DAY) {
+                    Box(modifier = periodSwipeModifier) {
+                        CalendarWeekStrip(selectedDate = state.selectedDate, today = state.today, onSelectDate = { viewModel.onIntent(CalendarIntent.SelectDate(it)) })
+                    }
+                }
+                if (state.viewMode == CalendarViewMode.MONTH) {
+                    Box(modifier = periodSwipeModifier) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                HabitatMorphTextButton(actionId = HabitatActionId.BACK_NAV, onClick = { viewModel.onIntent(CalendarIntent.ShiftPeriod(-1)) }) { Text("Prev", maxLines = 1, softWrap = false) }
+                                HabitatMorphTextButton(actionId = HabitatActionId.JUMP_TODAY, onClick = { viewModel.onIntent(CalendarIntent.ShiftPeriod(1)) }) { Text("Next", maxLines = 1, softWrap = false) }
                             }
-                            items(section.events, key = { it.instanceKey }) { ev ->
-                                if (section.key == "now") {
-                                    CalendarHappeningNowCard(ev, state.nowEpochMs, zoneId, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) })
-                                } else {
-                                    CalendarEventRow(
-                                        event = ev, zoneId = zoneId, canWrite = state.hasWritePermission,
-                                        onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) },
-                                        onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) },
-                                    )
+                            CalendarMonthGrid(state.selectedDate, state.today, state.events, zoneId, onSelectDate = { viewModel.onIntent(CalendarIntent.SelectDate(it)) })
+                        }
+                    }
+                }
+
+                PullToRefreshBox(
+                    isRefreshing = state.isLoading,
+                    onRefresh = { viewModel.onIntent(CalendarIntent.Refresh) },
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(bottom = 110.dp),
+                    ) {
+                        if (state.viewMode == CalendarViewMode.AGENDA) {
+                            state.agendaSections.forEach { section ->
+                                item(key = "hdr_${section.key}", contentType = "header") {
+                                    Text(section.title.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary, modifier = Modifier.padding(top = 6.dp))
+                                }
+                                items(section.events, key = { it.instanceKey }, contentType = { "event" }) { ev ->
+                                    if (section.key == "now") CalendarHappeningNowCard(ev, state.nowEpochMs, zoneId, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) })
+                                    else CalendarEventRow(ev, zoneId, state.hasWritePermission, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) }, onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) })
+                                }
+                            }
+                            if (state.agendaSections.isEmpty() && !state.isLoading) {
+                                item(key = "empty_agenda", contentType = "empty") {
+                                    Column(modifier = Modifier.padding(vertical = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Text(PlayfulVibesCatalog.emptyBoardQuip(state.selectedDate.dayOfYear, state.settings.themeConfig.playfulVibesEnabled), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (state.hasWritePermission) {
+                                                HabitatMorphButton(actionId = HabitatActionId.ADD_EVENT, onClick = { viewModel.onIntent(CalendarIntent.OpenCreate()) }) { Text("+ Event", maxLines = 1, softWrap = false) }
+                                            }
+                                            HabitatMorphButton(actionId = HabitatActionId.FILTER_CHIP, outlined = true, onClick = { pickerOpen = true }) { Text("Check Filters", maxLines = 1, softWrap = false) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            item(key = "day_label", contentType = "header") {
+                                Text(state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d")), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = cs.primary)
+                            }
+                            items(dayEvents, key = { it.instanceKey }, contentType = { "event" }) { ev ->
+                                CalendarEventRow(ev, zoneId, state.hasWritePermission, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) }, onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) })
+                            }
+                            if (dayEvents.isEmpty()) {
+                                item(key = "empty_day", contentType = "empty") {
+                                    Text(PlayfulVibesCatalog.emptyBoardQuip(state.selectedDate.dayOfMonth, state.settings.themeConfig.playfulVibesEnabled), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
                                 }
                             }
                         }
-                        if (state.agendaSections.isEmpty() && !state.isLoading) {
-                            item(key = "empty_agenda") {
-                                Text("Nothing coming up in this window.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 20.dp))
-                            }
-                        }
-                    } else {
-                        item(key = "day_label") {
-                            Text(
-                                state.selectedDate.format(DateTimeFormatter.ofPattern("EEEE, MMM d")),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = cs.primary,
-                            )
-                        }
-                        items(dayEvents, key = { it.instanceKey }) { ev ->
-                            CalendarEventRow(
-                                event = ev, zoneId = zoneId, canWrite = state.hasWritePermission,
-                                onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) },
-                                onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) },
-                            )
-                        }
-                        if (dayEvents.isEmpty()) {
-                            item(key = "empty_day") {
-                                Text("No events on this day.", style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, modifier = Modifier.padding(vertical = 16.dp))
-                            }
-                        }
+                        item(key = "cal_bottom_spacer", contentType = "spacer") { Spacer(Modifier.height(16.dp)) }
                     }
-                    item { Spacer(Modifier.height(16.dp)) }
                 }
             }
         }
@@ -256,6 +248,18 @@ fun CalendarScreen(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 96.dp).testTag("cal_add_event_fab"),
             )
         }
+    }
+
+    if (pickerOpen) {
+        CalendarPickerSheet(
+            calendars = state.calendars,
+            events = state.events,
+            selectedCalendarIds = state.settings.selectedReadCalendarIds,
+            onToggleCalendar = onToggleReadCalendar,
+            onSelectAll = onSelectAllCalendars,
+            onSelectNone = onSelectNoCalendars,
+            onDismiss = { pickerOpen = false },
+        )
     }
 
     if (state.sheetOpen) {

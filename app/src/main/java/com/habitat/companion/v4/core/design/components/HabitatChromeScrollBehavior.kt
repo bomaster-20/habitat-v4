@@ -47,6 +47,10 @@ class HabitatChromeScrollController(
         state = state.onTopReached()
     }
 
+    fun revealFromSlim() {
+        state = state.onSlimBarRevealed()
+    }
+
     fun triggerPeek() {
         peekSeq++
         state = state.withPeek(true)

@@ -20,6 +20,9 @@
             <action android:name="neth.iecal.curbox.api.REQUEST_PERMISSION" />
         </intent>
         <package android:name="org.tasks" />
+        <package android:name="org.dmfs.tasks" />
+        <provider android:authorities="org.tasks.tasksprovider" />
+        <provider android:authorities="org.tasks.opentasks" />
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>

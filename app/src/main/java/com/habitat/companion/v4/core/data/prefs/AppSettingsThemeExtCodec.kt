@@ -43,6 +43,7 @@ internal object AppSettingsThemeExtCodec {
     private val K_CARD_OPACITY = floatPreferencesKey("theme_card_opacity")
     private val K_SEASONAL_MODE = stringPreferencesKey("theme_seasonal_effect_mode")
     private val K_SEASONAL_INTENSITY = floatPreferencesKey("theme_seasonal_intensity")
+    private val K_PLAYFUL_VIBES = booleanPreferencesKey("theme_playful_vibes_enabled")
 
     fun write(p: MutablePreferences, t: HabitatThemeConfig) {
         p[K_HERO_PRESET] = t.heroCardPreset.name
@@ -65,6 +66,7 @@ internal object AppSettingsThemeExtCodec {
         p[K_CARD_OPACITY] = t.cardOpacity.coerceIn(0.55f, 1.0f)
         p[K_SEASONAL_MODE] = t.seasonalEffectMode.name
         p[K_SEASONAL_INTENSITY] = t.seasonalIntensity.coerceIn(0f, 1f)
+        p[K_PLAYFUL_VIBES] = t.playfulVibesEnabled
     }
 
     fun applyTo(base: HabitatThemeConfig, p: Preferences): HabitatThemeConfig {
@@ -98,6 +100,7 @@ internal object AppSettingsThemeExtCodec {
             cardOpacity = (p[K_CARD_OPACITY] ?: 0.92f).coerceIn(0.55f, 1.0f),
             seasonalEffectMode = safeEnumValueOf(p[K_SEASONAL_MODE], SeasonalEffectMode.AUTO_BY_MONTH),
             seasonalIntensity = (p[K_SEASONAL_INTENSITY] ?: 0.55f).coerceIn(0f, 1f),
+            playfulVibesEnabled = p[K_PLAYFUL_VIBES] ?: true,
         )
     }
 }

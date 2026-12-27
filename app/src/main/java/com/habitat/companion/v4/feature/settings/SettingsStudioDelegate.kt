@@ -107,6 +107,7 @@ class SettingsStudioDelegate(
     fun setSmartChromeAutoHide(enabled: Boolean) = mutate { it.copy(smartChromeAutoHide = enabled) }
     fun setAutoHideStatusCluster(enabled: Boolean) = mutate { it.copy(autoHideStatusCluster = enabled) }
     fun setAutoHideBottomNav(enabled: Boolean) = mutate { it.copy(autoHideBottomNav = enabled) }
+    fun setPlayfulVibesEnabled(enabled: Boolean) = mutate { it.copy(playfulVibesEnabled = enabled) }
     fun setSelectedAppIconId(iconId: String) = scope.launch { settingsRepository.setSelectedAppIconId(iconId) }
     fun toggleThemeLocked() = mutate { it.copy(themeLocked = !it.themeLocked) }
 

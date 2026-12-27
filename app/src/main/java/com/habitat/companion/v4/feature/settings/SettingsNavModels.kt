@@ -31,8 +31,8 @@ enum class SettingsRoute(
         icon = Icons.Outlined.Extension,
     ),
     BACKUPS(
-        title = "Data & Backups",
-        subtitle = "Non-secret JSON schema v2 export & restore",
+        title = "Data & Proof Log",
+        subtitle = "Full proof history, filters, deletion & JSON backup",
         icon = Icons.Outlined.Backup,
     ),
     HELP(

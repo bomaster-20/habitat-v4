@@ -50,16 +50,22 @@ class TasksViewModel(
         val today = clock.today(ZoneId.systemDefault())
         val zone = ZoneId.systemDefault()
         val activeTasks = allTasks.filter { it.status != TaskStatus.DONE }
-        val todayCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> !d.isAfter(today) } == true }
-        val upcomingCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> d.isAfter(today) } == true }
-        val lists = listOf("All") + allTasks.map { it.sourceList.ifBlank { "Local" } }.distinct().sorted()
         val filtered = filterAndSortTasks(allTasks, ui.activeFilter, ui.selectedList, ui.searchQuery, today, zone)
         val liveDetail = ui.detailTaskId?.let { id -> allTasks.firstOrNull { it.id == id } }
+        val todayCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> !d.isAfter(today) } == true }
+        val overdueTasks = if (ui.activeFilter == TaskFilter.TODAY) filtered.filter { taskDueDateOf(it, zone)?.isBefore(today) == true } else emptyList()
+        val dueTodayTasks = if (ui.activeFilter == TaskFilter.TODAY) filtered.filter { taskDueDateOf(it, zone)?.isBefore(today) != true } else emptyList()
+        val overdueCount = activeTasks.count { taskDueDateOf(it, zone)?.isBefore(today) == true }
+        val upcomingCount = activeTasks.count { taskDueDateOf(it, zone)?.let { d -> d.isAfter(today) } == true }
+        val lists = listOf("All") + allTasks.map { it.sourceList.ifBlank { "Local" } }.distinct().sorted()
         TasksUiState(
             settings = settings,
             allTasks = allTasks,
             filteredTasks = filtered,
+            overdueTasks = overdueTasks,
+            dueTodayTasks = dueTodayTasks,
             todayCount = todayCount,
+            overdueCount = overdueCount,
             upcomingCount = upcomingCount,
             availableLists = lists,
             selectedList = if (ui.selectedList in lists) ui.selectedList else "All",

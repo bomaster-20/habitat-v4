@@ -151,10 +151,10 @@ internal fun TodayHeroCard(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onOpenBumTimeBank, modifier = Modifier.weight(1f).testTag("home_use_bum_time_btn")) { Text("Use Bum Time", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+                OutlinedButton(onClick = onOpenBumTimeBank, modifier = Modifier.weight(1f).testTag("home_use_bum_time_btn")) { Text("Use Bum", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
                 OutlinedButton(onClick = onSnapProof, modifier = Modifier.weight(1f).testTag("home_snap_proof_btn")) {
                     HabitatMorphIcon(idleIcon = Icons.Outlined.PhotoCamera, contentDescription = null, tint = cs.onSurface, iconSize = 16.dp)
-                    Text("  Snap Proof", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Text("  Prove", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

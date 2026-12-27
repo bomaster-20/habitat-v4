@@ -1,8 +1,34 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.6-dev` (Slices `0` – `4`)  
+**Build Line:** `v0.1.7-dev` (Slices `0` – `4.5`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 4.5 — V2 Floating Chrome, Destroyed `Proofs` Tab, Floating CameraX Overlay, `Tasks.org` Overdue Bridge Fix, Adaptive Multi-Calendar & Overhauled Search/Studio
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Transparent Smart Persistent Floating Top Chrome (`HabitatTopFloatingChrome`, ZERO big headers on `Home`/`Tasks`/`Calendar`/`Settings`) | `[x]` | `[x]` | `[ ]` |
+| Morphing Bottom Pill (`Home | Tasks | Calendar`), Signed Directional Lean, Icon-Only Inactive -> Expanding Active, Slim Reveal Bar | `[x]` | `[x]` | `[ ]` |
+| Precision 8-Tooth Trapezoidal Detached Settings Gear (Mechanical click spin, lens hold-progress ring, re-tap pops to Settings root) | `[x]` | `[x]` | `[ ]` |
+| True Floating Transparent CameraX Proof Overlay (`ProofFloatingOverlay`: `X` close only, drag-resize `160dp..78%`, Last-5 drag-up snippet) | `[x]` | `[x]` | `[ ]` |
+| Destroyed `Proofs` Tab & Moved Full History to `Settings -> Data & Proof Log` | `[x]` | `[x]` | `[ ]` |
+| `Tasks.org` Overdue Import Bridge Fix (`<queries>` visibility, NULL-safe SQL, timestamp normalizer, amber `Overdue (N)` section, live diagnostic strip) | `[x]` | `[x]` | `[ ]` |
+| Adaptive Multi-Calendar Event-Presence Filter (`CalendarPickerSheet`: active crisp top w/ count pill, 0-event grayed/strikethrough bottom) | `[x]` | `[x]` | `[ ]` |
+| Aggregated Calendar Settings Moved Strictly to `Settings -> Integrations -> Calendar` (`SettingsCalendarIntegrationCard`) | `[x]` | `[x]` | `[ ]` |
+| Overhauled `52dp` Pill Search Bar (`All | Settings | Tasks | Events | Guarded (30s) | Free | Needs Setup`, grouped headers, accurate badges) | `[x]` | `[x]` | `[ ]` |
+| Tweaked 7-Tab Studio (`Colors & Vibes`..`Motion, Haptics & Sound`, `Playful Vibes & Easter Eggs` toggle, plain-English icon copy) | `[x]` | `[x]` | `[ ]` |
+| Playful Vibes Catalog (`PlayfulVibesCatalog` — 30 zero-cheat vibes/Easter eggs gated by toggle) | `[x]` | `[x]` | `[ ]` |
+| V4 Screenshot Sweep (`Ledger` horizontal `Exchange`, `Home` `Use Bum`/`Prove`, `TaskDetailSheet` 3-row actions, `Tasks` empty quick actions) | `[x]` | `[x]` | `[ ]` |
+
+### Removed
+- Deleted superseded files in place: `feature/proof/ProofCameraStudioScreen.kt`, `feature/calendar/SettingsCalendarScreen.kt`.
+
+### Security & Privacy
+- **Zero new `<uses-permission>` entries.** Added `<queries>` package/provider visibility only (`org.dmfs.tasks`, `org.tasks.tasksprovider`, `org.tasks.opentasks`).
+- Room stays at `v6` (`1.json`–`6.json` untouched; zero destructive fallback).
 
 ---
 
@@ -230,3 +256,7 @@
 | Slice 3.7: Smart Auto-Hiding Status Strip & Focus Dial | [x] | [x] | [ ] |
 | Slice 3.7: Full-Screen CameraX Studio & 5-Node Setup Wizard | [x] | [x] | [ ] |
 | Slice 3.7: `minifiedDebug` R8 BuildType & Auto-APK CI | [x] | [x] | [ ] |
+| Slice 3.8: Unified Spine, Studio, Friction Gate, Voice Yap & Search | [x] | [x] | [ ] |
+| Slice 3.8b: Permanent Morph + Skew, Haptics, Boat-Tilt & Bundled Fonts | [x] | [x] | [ ] |
+| Slice 4: 20-Hack Sync, Phase 1 Morphs, R/W Calendar, Heatmap & 9 Icons | [x] | [x] | [ ] |
+| Slice 4.5: Floating Chrome, Floating CameraX, Tasks.org Overdue & Studio Tweaks | [x] | [x] | [ ] |

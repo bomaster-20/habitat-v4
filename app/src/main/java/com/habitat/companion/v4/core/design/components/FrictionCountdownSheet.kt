@@ -41,6 +41,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.vibes.PlayfulVibesCatalog
 import kotlinx.coroutines.delay
 
 /** Root modal bottom sheet enforcing monotonic 30s cooldown (pauses on ON_PAUSE/ON_STOP). */
@@ -135,8 +136,8 @@ fun FrictionCountdownSheet(
                 height = 10.dp,
             )
             Text(
-                text = if (unlocked) "Cooldown complete. Confirm if you really mean it."
-                else "Wait ${remaining}s (pauses if app leaves foreground).",
+                text = PlayfulVibesCatalog.frictionLineAt(remaining, tokens.playfulVibesEnabled) +
+                    if (unlocked) "" else " · ${remaining}s left",
                 style = MaterialTheme.typography.bodySmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

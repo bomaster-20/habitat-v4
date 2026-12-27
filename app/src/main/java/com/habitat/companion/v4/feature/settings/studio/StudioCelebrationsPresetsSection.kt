@@ -49,6 +49,7 @@ internal fun StudioCelebrationsPresetsSection(
     onPreviewCardPop: () -> Unit,
     onPreviewKineticBurst: () -> Unit,
     onPersonality: (HabitatPersonality) -> Unit,
+    onPlayfulVibesEnabled: (Boolean) -> Unit,
     onSaveSnapshot: (String) -> Unit,
     onApplySnapshot: (ThemeVibeSnapshot) -> Unit,
     onDeleteSnapshot: (String) -> Unit,
@@ -105,6 +106,13 @@ internal fun StudioCelebrationsPresetsSection(
                 FilterChip(selected = settings.personality == tone, onClick = { onPersonality(tone) }, label = { Text(tone.label, maxLines = 1, softWrap = false) })
             }
         }
+        StudioSwitchRow(
+            title = "Playful Vibes & Easter Eggs",
+            subtitle = "Zero-cheat roasts, empty-board quips, late-night notes & hidden taps",
+            checked = config.playfulVibesEnabled,
+            onCheckedChange = onPlayfulVibesEnabled,
+            testTag = "studio_playful_vibes_toggle",
+        )
 
         HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
         Text("Saved Vibe Snapshots (${config.vibeSnapshots.size}/${HabitatThemeConfig.MAX_VIBE_SNAPSHOTS})", style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)

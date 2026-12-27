@@ -60,15 +60,16 @@ fun ProofGallerySheet(
     onOpenSubmitProof: () -> Unit,
     onOpenWrapped: () -> Unit,
     onBack: (() -> Unit)? = null,
+    embedInSettings: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
     val visibleItems = state.proofs.filter { it.status == state.selectedTab }
-    val rootMod = modifier.fillMaxSize().statusBarsPadding()
+    val rootMod = if (embedInSettings) modifier.fillMaxWidth() else modifier.fillMaxSize().statusBarsPadding()
 
     Column(
-        modifier = rootMod.padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
+        modifier = if (embedInSettings) rootMod else rootMod.padding(horizontal = tokens.screenHorizontalPadding, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
@@ -77,7 +78,7 @@ fun ProofGallerySheet(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onBack != null) {
+                if (onBack != null && !embedInSettings) {
                     HabitatIconButton(
                         onClick = onBack,
                         idleIcon = Icons.AutoMirrored.Outlined.ArrowBack,
@@ -87,7 +88,7 @@ fun ProofGallerySheet(
                         modifier = Modifier.testTag("proof_gallery_back"),
                     )
                 }
-                Text("Proofs", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
+                Text(if (embedInSettings) "Proof Log" else "Proofs", style = if (embedInSettings) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 HabitatIconButton(
@@ -168,10 +169,10 @@ fun ProofGallerySheet(
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 152.dp),
-                contentPadding = PaddingValues(bottom = 112.dp),
+                contentPadding = PaddingValues(bottom = if (embedInSettings) 20.dp else 112.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.weight(1f),
+                modifier = if (embedInSettings) Modifier.fillMaxWidth().height(520.dp) else Modifier.weight(1f),
             ) {
                 items(visibleItems, key = { it.id }, contentType = { it.status.name }) { record ->
                     ProofThumbCard(

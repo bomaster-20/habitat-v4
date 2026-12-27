@@ -119,18 +119,20 @@ internal fun TaskDetailSheet(
                 if (task.notes.isNotBlank()) {
                     Text(task.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HabitatMorphButton(actionId = HabitatActionId.ADD_TASK, onClick = onStartFocus, modifier = Modifier.testTag("detail_start_focus")) { Text("Start Focus") }
-                    HabitatMorphButton(actionId = HabitatActionId.PROOF_CAMERA, outlined = true, onClick = { onSnapProof(task) }, modifier = Modifier.testTag("detail_snap_proof")) { Text("Verify Proof") }
-                    HabitatMorphButton(actionId = HabitatActionId.COMPLETE_TASK, outlined = true, onClick = onToggleDone) { Text(if (task.status == TaskStatus.DONE) "Reopen" else "Complete") }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HabitatMorphButton(actionId = HabitatActionId.ADD_TASK, onClick = onStartFocus, modifier = Modifier.weight(1f).testTag("detail_start_focus")) { Text("Start Focus", maxLines = 1, softWrap = false) }
+                    HabitatMorphButton(actionId = HabitatActionId.PROOF_CAMERA, tonal = true, onClick = { onSnapProof(task) }, modifier = Modifier.weight(1f).testTag("detail_snap_proof")) { Text("Verify Proof", maxLines = 1, softWrap = false) }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onScheduleTask != null) {
-                        HabitatMorphButton(actionId = HabitatActionId.SCHEDULE_TASK, tonal = true, onClick = { onScheduleTask(task) }, modifier = Modifier.testTag("detail_schedule_task")) { Text("Schedule") }
+                        HabitatMorphButton(actionId = HabitatActionId.SCHEDULE_TASK, outlined = true, onClick = { onScheduleTask(task) }, modifier = Modifier.weight(1f).testTag("detail_schedule_task")) { Text("Schedule", maxLines = 1, softWrap = false) }
                     }
-                    HabitatMorphButton(actionId = HabitatActionId.EDIT_ITEM, outlined = true, onClick = { editing = true }) { Text("Edit") }
-                    HabitatMorphButton(actionId = HabitatActionId.JUMP_TODAY, outlined = true, onClick = onSnoozeTomorrow) { Text("Tomorrow") }
-                    HabitatMorphButton(actionId = HabitatActionId.PIN_FROG, outlined = true, onClick = onSetFrog) { Text(if (task.isFrog) "Unpin Frog" else "Set as Frog") }
+                    HabitatMorphButton(actionId = HabitatActionId.EDIT_ITEM, outlined = true, onClick = { editing = true }, modifier = Modifier.weight(1f)) { Text("Edit", maxLines = 1, softWrap = false) }
+                    HabitatMorphButton(actionId = HabitatActionId.JUMP_TODAY, outlined = true, onClick = onSnoozeTomorrow, modifier = Modifier.weight(1f)) { Text("Tomorrow", maxLines = 1, softWrap = false) }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HabitatMorphButton(actionId = HabitatActionId.PIN_FROG, outlined = true, onClick = onSetFrog, modifier = Modifier.weight(1f)) { Text(if (task.isFrog) "Unpin Frog" else "Set as Frog", maxLines = 1, softWrap = false) }
+                    HabitatMorphButton(actionId = HabitatActionId.COMPLETE_TASK, tonal = true, onClick = onToggleDone, modifier = Modifier.weight(1f)) { Text(if (task.status == TaskStatus.DONE) "Reopen" else "Complete", maxLines = 1, softWrap = false) }
                 }
             }
 

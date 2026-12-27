@@ -36,7 +36,7 @@ import kotlin.math.tan
 /** Pure-Kotlin dual-morph angle/scale math for unit testing. */
 object SettingsGearMorphMath {
     fun tabSpinDegrees(progress: Float, selected: Boolean): Float =
-        if (selected) progress.coerceIn(0f, 1.2f) * 90f else progress.coerceIn(0f, 1.2f) * -60f
+        if (selected) progress.coerceIn(0f, 1.2f) * 52f else progress.coerceIn(0f, 1.2f) * -45f
 
     fun toothAlpha(searchProgress: Float): Float = (1f - searchProgress * 1.15f).coerceIn(0f, 1f)
     fun lensHandleProgress(searchProgress: Float): Float = searchProgress.coerceIn(0f, 1.12f)
@@ -50,6 +50,7 @@ fun HabitatGearSearchGlyph(
     size: Dp = 24.dp,
     isSelected: Boolean = false,
     tabSwitchTrigger: Int = 0,
+    holdProgress: Float = 0f,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val reduced = LocalReducedMotion.current
@@ -61,60 +62,95 @@ fun HabitatGearSearchGlyph(
     )
     val tabSpin = remember { Animatable(0f) }
     val selectedScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.08f else 1f,
-        animationSpec = HabitatPageTransitions.springSpec(0.72f, 460f, !enabled, tokens.motionScale),
+        targetValue = if (isSelected) 1.06f else 1f,
+        animationSpec = HabitatPageTransitions.springSpec(0.76f, 480f, !enabled, tokens.motionScale),
         label = "gear_selected_scale",
     )
+    val gearPath = remember { android.graphics.Path() }
+    val gearPaint = remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG) }
+
     LaunchedEffect(tabSwitchTrigger, isSelected, enabled) {
-        if (enabled && (tabSwitchTrigger > 0 || isSelected)) {
+        if (enabled && tabSwitchTrigger > 0) {
             tabSpin.snapTo(0f)
-            tabSpin.animateTo(1f, HabitatPageTransitions.springSpec(0.68f, 380f, false, tokens.motionScale))
+            tabSpin.animateTo(1f, HabitatPageTransitions.springSpec(0.74f, 420f, false, tokens.motionScale))
         }
     }
 
     Canvas(modifier = modifier.size(size)) {
         val m = this.size.minDimension
-        val cx = lerpF(this.size.width * 0.50f, this.size.width * 0.43f, t)
-        val cy = lerpF(this.size.height * 0.50f, this.size.height * 0.43f, t)
-        val stroke = m * if (isSelected) 0.11f else 0.095f
-        val searchPulse = sin(t * PI.toFloat())
+        val cx = lerpF(this.size.width * 0.50f, this.size.width * 0.44f, t)
+        val cy = lerpF(this.size.height * 0.50f, this.size.height * 0.44f, t)
+        val stroke = m * 0.088f
         val spinWave = sin(tabSpin.value.coerceIn(0f, 1f) * PI.toFloat())
-        val totalSkew = if (enabled) {
-            tan(((searchPulse * 12f) + (spinWave * 9f)) * tokens.iconMorphSkewStrength * (PI / 180.0)).toFloat()
-        } else 0f
         val rotDeg = SettingsGearMorphMath.tabSpinDegrees(tabSpin.value, isSelected)
+        val squeeze = if (enabled) 1f - spinWave * 0.07f else 1f
+
+        // Hold-progress ring around gear during long-press morph
+        if (holdProgress > 0.02f) {
+            val ringPad = m * 0.02f
+            drawArc(
+                color = color.copy(alpha = 0.82f),
+                startAngle = -90f,
+                sweepAngle = 360f * holdProgress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(ringPad, ringPad),
+                size = Size(this.size.width - ringPad * 2f, this.size.height - ringPad * 2f),
+                style = Stroke(width = m * 0.075f, cap = StrokeCap.Round),
+            )
+        }
 
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
             val save = nc.save()
             nc.translate(this.size.width / 2f, this.size.height / 2f)
-            if (kotlin.math.abs(totalSkew) > 0.001f) nc.skew(totalSkew, 0f)
-            nc.scale(selectedScale, selectedScale)
+            nc.scale(selectedScale * squeeze, selectedScale * (2f - squeeze))
             nc.rotate(rotDeg)
             nc.translate(-this.size.width / 2f, -this.size.height / 2f)
 
             val toothAlpha = SettingsGearMorphMath.toothAlpha(t)
-            val ringR = lerpF(m * 0.25f, m * 0.26f, t)
+            val rootR = m * 0.285f
+            val tipR = rootR + m * 0.115f * (1f - t)
+            val holeR = lerpF(m * 0.145f, m * 0.195f, t)
+
             if (toothAlpha > 0.02f) {
-                val toothLen = m * 0.13f * (1f - t)
-                val rotOffset = t * (PI.toFloat() / 3f)
-                for (i in 0 until 8) {
-                    val a = rotOffset + i * (PI.toFloat() / 4f)
-                    val inner = Offset(cx + cos(a) * (ringR - stroke * 0.25f), cy + sin(a) * (ringR - stroke * 0.25f))
-                    val outer = Offset(cx + cos(a) * (ringR + toothLen), cy + sin(a) * (ringR + toothLen))
-                    drawLine(color.copy(alpha = toothAlpha), inner, outer, strokeWidth = stroke * 1.25f, cap = StrokeCap.Round)
+                // Classic symmetric 8-tooth trapezoidal precision gear contour with concentric hole
+                gearPath.reset()
+                gearPath.fillType = android.graphics.Path.FillType.EVEN_ODD
+                val teeth = 8
+                val step = (2.0 * PI) / teeth
+                for (i in 0 until teeth) {
+                    val baseAngle = i * step - PI / 2.0
+                    val a1 = baseAngle - step * 0.26
+                    val a2 = baseAngle - step * 0.14
+                    val a3 = baseAngle + step * 0.14
+                    val a4 = baseAngle + step * 0.26
+                    val p1x = cx + (cos(a1) * rootR).toFloat()
+                    val p1y = cy + (sin(a1) * rootR).toFloat()
+                    if (i == 0) gearPath.moveTo(p1x, p1y) else gearPath.lineTo(p1x, p1y)
+                    gearPath.lineTo(cx + (cos(a2) * tipR).toFloat(), cy + (sin(a2) * tipR).toFloat())
+                    gearPath.lineTo(cx + (cos(a3) * tipR).toFloat(), cy + (sin(a3) * tipR).toFloat())
+                    gearPath.lineTo(cx + (cos(a4) * rootR).toFloat(), cy + (sin(a4) * rootR).toFloat())
                 }
+                gearPath.close()
+                gearPath.addCircle(cx, cy, holeR, android.graphics.Path.Direction.CCW)
+
+                val packedColor = android.graphics.Color.argb(
+                    (color.alpha * toothAlpha * 255f).toInt().coerceIn(0, 255),
+                    (color.red * 255f).toInt().coerceIn(0, 255),
+                    (color.green * 255f).toInt().coerceIn(0, 255),
+                    (color.blue * 255f).toInt().coerceIn(0, 255),
+                )
+                gearPaint.style = android.graphics.Paint.Style.FILL
+                gearPaint.color = packedColor
+                nc.drawPath(gearPath, gearPaint)
             }
-            if (isSelected && t < 0.2f) {
-                drawCircle(color = color.copy(alpha = 0.24f), radius = ringR * 0.78f, center = Offset(cx, cy))
-            }
-            drawCircle(color = color, radius = ringR, center = Offset(cx, cy), style = Stroke(width = stroke))
-            if (t > 0.08f) {
-                drawCircle(color = color.copy(alpha = t * 0.32f), radius = ringR * 0.28f, center = Offset(cx - ringR * 0.25f, cy - ringR * 0.25f))
-                val hStart = Offset(cx + ringR * 0.72f, cy + ringR * 0.72f)
+
+            if (t > 0.04f) {
+                val lensR = lerpF(rootR * 0.90f, m * 0.245f, t)
+                drawCircle(color = color.copy(alpha = t.coerceIn(0f, 1f)), radius = lensR, center = Offset(cx, cy), style = Stroke(width = stroke))
+                val hStart = Offset(cx + lensR * 0.71f, cy + lensR * 0.71f)
                 val hLen = m * 0.28f * SettingsGearMorphMath.lensHandleProgress(t)
-                val hEnd = Offset(hStart.x + hLen * 0.707f, hStart.y + hLen * 0.707f)
-                drawLine(color, hStart, hEnd, strokeWidth = stroke * 1.2f, cap = StrokeCap.Round)
+                drawLine(color.copy(alpha = t.coerceIn(0f, 1f)), hStart, Offset(hStart.x + hLen * 0.707f, hStart.y + hLen * 0.707f), strokeWidth = stroke * 1.25f, cap = StrokeCap.Round)
             }
             nc.restoreToCount(save)
         }

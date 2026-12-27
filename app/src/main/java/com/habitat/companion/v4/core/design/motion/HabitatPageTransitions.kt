@@ -63,6 +63,9 @@ object HabitatPageTransitions {
     fun <T> springSpec(dampingRatio: Float, stiffness: Float, reduced: Boolean, motionScale: Float): FiniteAnimationSpec<T> =
         if (reduced) snap() else spring(dampingRatio = dampingRatio, stiffness = scaledStiffness(stiffness, motionScale))
 
+    fun intSizeSpringSpec(dampingRatio: Float, stiffness: Float, reduced: Boolean, motionScale: Float): FiniteAnimationSpec<IntSize> =
+        springSpec(dampingRatio, stiffness, reduced, motionScale)
+
     fun infiniteSpinSpec(periodMs: Int = 900, motionScale: Float = 1f): InfiniteRepeatableSpec<Float> =
         infiniteRepeatable(
             animation = tween((periodMs * motionScale.coerceIn(0.5f, 1.8f)).toInt().coerceIn(450, 1800), easing = LinearEasing),

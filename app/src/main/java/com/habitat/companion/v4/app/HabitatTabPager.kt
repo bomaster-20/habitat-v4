@@ -30,13 +30,10 @@ import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.feature.calendar.CalendarIntent
 import com.habitat.companion.v4.feature.calendar.CalendarScreen
 import com.habitat.companion.v4.feature.calendar.CalendarViewModel
-import com.habitat.companion.v4.feature.calendar.SettingsCalendarScreen
 import com.habitat.companion.v4.feature.calendar.TodayAgendaCard
 import com.habitat.companion.v4.feature.ledger.BumTimeBankSheet
 import com.habitat.companion.v4.feature.ledger.LedgerScreen
 import com.habitat.companion.v4.feature.ledger.LedgerViewModel
-import com.habitat.companion.v4.feature.proof.ProofGallerySheet
-import com.habitat.companion.v4.feature.proof.ProofViewModel
 import com.habitat.companion.v4.feature.tasks.TasksScreen
 import com.habitat.companion.v4.feature.tasks.TasksViewModel
 import com.habitat.companion.v4.feature.today.TodayScreen
@@ -45,8 +42,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 /**
- * Adaptive HorizontalPager hosting HOME, TASKS, CALENDAR, PROOFS (+ optional LEDGER).
- * Keeps zero cross-feature imports by connecting TodayAgendaCard and Task scheduling at app level.
+ * Adaptive HorizontalPager hosting HOME, TASKS, CALENDAR (+ optional LEDGER).
+ * Proofs tab destroyed (Slice 4.5): Camera floats at root, full Proof Log lives in Settings -> Data & Proof Log.
+ * Calendar settings live strictly in Settings -> Integrations -> Calendar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,7 +53,8 @@ fun HabitatTabPager(
     onSelectTab: (HabitatDestination) -> Unit,
     container: AppContainer,
     onOpenFocusDial: () -> Unit,
-    onOpenProofSubmit: (String?, ProofTier?) -> Unit,
+    onOpenFloatingProof: (String?, ProofTier?) -> Unit,
+    onOpenProofLog: () -> Unit,
     onOpenWrapped: () -> Unit,
     onOpenSetupWizard: () -> Unit,
     modifier: Modifier = Modifier,
@@ -69,7 +68,6 @@ fun HabitatTabPager(
     val pagerState = rememberPagerState(initialPage = tabs.indexOf(safeTab).coerceAtLeast(0), pageCount = { tabs.size })
     var bumTimeBankOpen by remember { mutableStateOf(false) }
     var historySheetOpen by remember { mutableStateOf(false) }
-    var calSettingsOpen by remember { mutableStateOf(false) }
 
     val chromeCommand = LocalHabitatChromeCommand.current
     LaunchedEffect(chromeCommand.seq) {
@@ -120,9 +118,9 @@ fun HabitatTabPager(
                     viewModel = vm,
                     onOpenBumTimeBank = { bumTimeBankOpen = true },
                     onOpenFocusDial = onOpenFocusDial,
-                    onOpenProofCamera = { task -> onOpenProofSubmit(task?.title, null) },
+                    onOpenProofCamera = { task -> onOpenFloatingProof(task?.title, null) },
                     onOpenTasksTab = { onSelectTab(HabitatDestination.TASKS) },
-                    onOpenProofsTab = { onSelectTab(HabitatDestination.PROOFS) },
+                    onOpenProofLog = onOpenProofLog,
                     onOpenSetupWizard = onOpenSetupWizard,
                     onOpenWrapped = onOpenWrapped,
                     todayAgendaSlot = if (calState.settings.showCalendarOnHome && calState.settings.calendarEnabled) {
@@ -144,9 +142,8 @@ fun HabitatTabPager(
                 TasksScreen(
                     viewModel = vm,
                     speechController = container.speechController,
-                    onOpenProofsTab = { onSelectTab(HabitatDestination.PROOFS) },
                     onOpenFocusDial = onOpenFocusDial,
-                    onOpenProofCamera = { task -> onOpenProofSubmit(task.title, null) },
+                    onOpenProofCamera = { task -> onOpenFloatingProof(task.title, null) },
                     onScheduleTask = { task ->
                         onSelectTab(HabitatDestination.CALENDAR)
                         calendarVm.onIntent(
@@ -174,19 +171,14 @@ fun HabitatTabPager(
             HabitatDestination.CALENDAR -> {
                 CalendarScreen(
                     viewModel = calendarVm,
-                    onOpenCalendarSettings = { calSettingsOpen = true },
-                    modifier = pageModifier,
-                )
-            }
-            HabitatDestination.PROOFS -> {
-                val vm: ProofViewModel = viewModel(
-                    factory = ProofViewModel.factory(container.settingsRepository, container.proofRepository),
-                )
-                ProofGallerySheet(
-                    viewModel = vm,
-                    onOpenSubmitProof = { onOpenProofSubmit(null, null) },
-                    onOpenWrapped = onOpenWrapped,
-                    onBack = null,
+                    onToggleReadCalendar = { id ->
+                        scope.launch {
+                            val cur = calState.settings.selectedReadCalendarIds.ifEmpty { calState.calendars.map { it.id }.toSet() }
+                            container.settingsRepository.setSelectedReadCalendarIds(if (id in cur) cur - id else cur + id)
+                        }
+                    },
+                    onSelectAllCalendars = { scope.launch { container.settingsRepository.setSelectedReadCalendarIds(calState.calendars.map { it.id }.toSet()) } },
+                    onSelectNoCalendars = { scope.launch { container.settingsRepository.setSelectedReadCalendarIds(emptySet()) } },
                     modifier = pageModifier,
                 )
             }
@@ -195,26 +187,6 @@ fun HabitatTabPager(
             }
             HabitatDestination.SETTINGS -> Unit
         }
-    }
-
-    if (calSettingsOpen) {
-        SettingsCalendarScreen(
-            settings = calState.settings,
-            calendars = calState.calendars,
-            onToggleCalendarEnabled = { scope.launch { container.settingsRepository.setCalendarEnabled(it) } },
-            onToggleReadCalendar = { id ->
-                scope.launch {
-                    val cur = calState.settings.selectedReadCalendarIds
-                    container.settingsRepository.setSelectedReadCalendarIds(if (id in cur) cur - id else cur + id)
-                }
-            },
-            onSelectWriteCalendar = { id -> scope.launch { container.settingsRepository.setDefaultWriteCalendarId(id) } },
-            onSetHorizonDays = { d -> scope.launch { container.settingsRepository.setCalendarHorizonDays(d) } },
-            onToggleAllDay = { scope.launch { container.settingsRepository.setShowAllDayEvents(it) } },
-            onToggleShowOnHome = { scope.launch { container.settingsRepository.setShowCalendarOnHome(it) } },
-            onToggleAutoLogFocus = { scope.launch { container.settingsRepository.setAutoLogFocusSessionsToCalendar(it) } },
-            onDismiss = { calSettingsOpen = false },
-        )
     }
 
     if (bumTimeBankOpen) {

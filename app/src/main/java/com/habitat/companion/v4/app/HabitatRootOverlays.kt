@@ -2,37 +2,64 @@ package com.habitat.companion.v4.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitat.companion.v4.core.design.components.FrictionCountdownSheet
+import com.habitat.companion.v4.core.design.components.FrictionGateController
 import com.habitat.companion.v4.core.design.components.HabitatCommandSearchSheet
 import com.habitat.companion.v4.core.domain.calendar.ActivityDaySummary
+import com.habitat.companion.v4.core.domain.calendar.CalendarEventInstance
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.proof.ProofRecord
+import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.time.HabitatClock
-import com.habitat.companion.v4.core.design.components.FrictionGateController
 import com.habitat.companion.v4.feature.calendar.ActivityHeatmapSheet
+import com.habitat.companion.v4.feature.proof.ProofFloatingOverlay
+import com.habitat.companion.v4.feature.proof.ProofViewModel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
 internal fun HabitatRootOverlays(
+    container: AppContainer,
     searchOpen: Boolean,
     heatmapOpen: Boolean,
+    floatingProofOpen: Boolean,
+    floatingProofTitle: String?,
+    floatingProofTier: ProofTier?,
     enabledModules: Set<ModuleId>,
     tasks: List<TaskItem>,
+    events: List<CalendarEventInstance>,
     proofs: List<ProofRecord>,
     earnedTodayMinutes: Int,
     clock: HabitatClock,
     frictionGate: FrictionGateController,
     onNavigateTab: (String) -> Unit,
+    onOpenProofLog: () -> Unit,
+    onOpenSettings: () -> Unit,
     onDismissSearch: () -> Unit,
     onDismissHeatmap: () -> Unit,
+    onDismissFloatingProof: () -> Unit,
 ) {
+    if (floatingProofOpen) {
+        val proofVm: ProofViewModel = viewModel(factory = ProofViewModel.factory(container.settingsRepository, container.proofRepository))
+        ProofFloatingOverlay(
+            viewModel = proofVm,
+            photoStore = container.proofPhotoStore,
+            initialTitle = floatingProofTitle,
+            initialTier = floatingProofTier,
+            onOpenFullProofLog = onOpenProofLog,
+            onOpenSettings = { onDismissFloatingProof(); onOpenSettings() },
+            onClose = onDismissFloatingProof,
+        )
+    }
+
     if (searchOpen) {
         HabitatCommandSearchSheet(
             enabledModules = enabledModules,
             tasks = tasks,
+            events = events,
             proofs = proofs,
             onNavigateTab = onNavigateTab,
             onDismiss = onDismissSearch,

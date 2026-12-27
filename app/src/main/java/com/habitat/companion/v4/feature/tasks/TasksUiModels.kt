@@ -6,8 +6,8 @@ import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportPreview
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgQuerySpec
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -22,7 +22,10 @@ data class TasksUiState(
     val settings: AppSettings = AppSettings(),
     val allTasks: List<TaskItem> = emptyList(),
     val filteredTasks: List<TaskItem> = emptyList(),
+    val overdueTasks: List<TaskItem> = emptyList(),
+    val dueTodayTasks: List<TaskItem> = emptyList(),
     val todayCount: Int = 0,
+    val overdueCount: Int = 0,
     val upcomingCount: Int = 0,
     val availableLists: List<String> = listOf("All"),
     val selectedList: String = "All",
@@ -47,7 +50,7 @@ data class TasksUiState(
 }
 
 internal fun taskDueDateOf(task: TaskItem, zone: ZoneId): LocalDate? =
-    task.dueEpochMs?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
+    TasksOrgQuerySpec.dueLocalDate(task.dueEpochMs, !task.hasDueTime, zone)
 
 internal fun filterAndSortTasks(
     tasks: List<TaskItem>,

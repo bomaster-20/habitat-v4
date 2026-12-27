@@ -6,7 +6,16 @@ enum class SmartStripMode {
     HIDDEN,
 }
 
-/** Pure Kotlin state machine for calm scroll-hide, flick-reveal, 2.5s peek, and urgent timer micro-pill. */
+enum class BottomNavMode {
+    FULL_PILL,
+    SLIM_BAR,
+    HIDDEN,
+}
+
+/**
+ * Pure Kotlin state machine for calm scroll-hide top icons, slim-bar bottom nav morph,
+ * tap-anywhere/flick-up reveal, 2.5s peek, and urgent timer auto-glide-back.
+ */
 data class SmartChromeScrollState(
     val autoHideEnabled: Boolean = true,
     val barsVisible: Boolean = true,
@@ -25,18 +34,27 @@ data class SmartChromeScrollState(
             else -> SmartStripMode.HIDDEN
         }
 
-    val bottomChromeVisible: Boolean
+    val topChromeVisible: Boolean
         get() = when {
             forceHidden -> false
-            !autoHideEnabled -> true
-            else -> barsVisible || peekActive
+            peekActive || urgentTimerActive || !autoHideEnabled -> true
+            else -> barsVisible
         }
+
+    val bottomNavMode: BottomNavMode
+        get() = when {
+            forceHidden -> BottomNavMode.HIDDEN
+            !autoHideEnabled || barsVisible || peekActive -> BottomNavMode.FULL_PILL
+            else -> BottomNavMode.SLIM_BAR
+        }
+
+    val bottomChromeVisible: Boolean
+        get() = bottomNavMode == BottomNavMode.FULL_PILL
 
     /** Applies vertical scroll delta (negative = scrolling down/reading further; positive = scrolling up). */
     fun onScrollDelta(dyPx: Float, hideThresholdPx: Float = 72f, showThresholdPx: Float = 36f): SmartChromeScrollState {
         if (!autoHideEnabled || forceHidden) return this
         if (dyPx < 0f) {
-            // Reading further down -> accumulate downward scroll
             val nextAccum = if (accumulatedScrollPx > 0f) dyPx else accumulatedScrollPx + dyPx
             val shouldHide = nextAccum <= -hideThresholdPx
             return copy(
@@ -44,7 +62,6 @@ data class SmartChromeScrollState(
                 barsVisible = if (shouldHide) false else barsVisible,
             )
         } else if (dyPx > 0f) {
-            // Scrolling up / upward flick -> reveal immediately past threshold
             val nextAccum = if (accumulatedScrollPx < 0f) dyPx else accumulatedScrollPx + dyPx
             val shouldShow = nextAccum >= showThresholdPx
             return copy(
@@ -56,6 +73,8 @@ data class SmartChromeScrollState(
     }
 
     fun onTopReached(): SmartChromeScrollState = copy(barsVisible = true, accumulatedScrollPx = 0f)
+
+    fun onSlimBarRevealed(): SmartChromeScrollState = copy(barsVisible = true, accumulatedScrollPx = 0f)
 
     fun withPeek(active: Boolean): SmartChromeScrollState = copy(peekActive = active)
 

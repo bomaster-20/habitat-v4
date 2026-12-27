@@ -69,12 +69,12 @@ fun LedgerScreen(
         ) {
             item(key = "ledger_header", contentType = "header") {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text("Ledger", style = MaterialTheme.typography.headlineMedium)
-                        Text("Single source of truth · Time Bank transactions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Ledger", style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("Time Bank transactions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Button(onClick = onOpenBumTimeBank, modifier = Modifier.testTag("ledger_open_bank_btn")) {
-                        Text("Exchange")
+                        Text("Exchange", maxLines = 1, softWrap = false)
                     }
                 }
             }

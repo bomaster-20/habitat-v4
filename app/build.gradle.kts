@@ -150,10 +150,13 @@ tasks.register("habitatCheck") {
             val isSystemClock = rel == "core/data/time/SystemHabitatClock.kt"
             val currentFeature = if (rel.startsWith("feature/")) rel.split("/").getOrNull(1) else null
 
-            lines.forEachIndexed { idx, line ->
+            val blockCommentRegex = Regex("""/\*[\s\S]*?\*/""")
+            val strippedText = blockCommentRegex.replace(lines.joinToString("\n")) { m -> "\n".repeat(m.value.count { it == '\n' }) }
+            val strippedLines = strippedText.split("\n")
+            strippedLines.forEachIndexed { idx, rawLine ->
+                val line = rawLine.substringBefore("//")
                 val trimmed = line.trim()
-                val isComment = trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")
-                if (!isComment) {
+                if (trimmed.isNotEmpty()) {
                     if (!inPalette && rawColorRegex.containsMatchIn(line)) {
                         violations += "RAW_COLOR: $rel:${idx + 1}: $trimmed"
                     }

@@ -187,14 +187,10 @@ internal fun StudioLivePreviewCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "LIVE PREVIEW · ${config.fontPairing.label.uppercase()} · ${config.heroCardPreset.label}",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = cs.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("LIVE PREVIEW · ${config.fontPairing.label.uppercase()}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(config.heroCardPreset.label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 HabitatIconButton(
                     onClick = onToggleVisible,
                     idleIcon = Icons.Outlined.VisibilityOff,

@@ -175,6 +175,7 @@ data class HabitatThemeConfig(
     val smartChromeAutoHide: Boolean = true,
     val autoHideStatusCluster: Boolean = true,
     val autoHideBottomNav: Boolean = true,
+    val playfulVibesEnabled: Boolean = true,
     val vibeSnapshots: List<ThemeVibeSnapshot> = emptyList(),
 ) {
     // Backward-compatible computed helpers for existing callers.

@@ -35,13 +35,13 @@ import com.habitat.companion.v4.feature.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 
 private enum class StudioDeckTab(val label: String) {
-    VIBE("Vibe"),
-    SCENE("Scene"),
-    TYPE("Type"),
-    HERO("Hero"),
-    ICON("Icon"),
-    CHROME("Chrome"),
-    FEEL("Feel & Juice"),
+    VIBE("Colors & Vibes"),
+    SCENE("Background & Season"),
+    TYPE("Fonts & Reading"),
+    HERO("Hero & Card Style"),
+    ICON("App Icon & Morphs"),
+    CHROME("Bars & Gestures"),
+    FEEL("Motion, Haptics & Sound"),
 }
 
 /**
@@ -177,6 +177,7 @@ internal fun ThemeStudioScreen(
                                 },
                                 onPreviewKineticBurst = viewModel::triggerCelebrationPreview,
                                 onPersonality = viewModel.modules::setPersonality,
+                                onPlayfulVibesEnabled = viewModel.studio::setPlayfulVibesEnabled,
                                 onSaveSnapshot = viewModel.studio::saveVibeSnapshot,
                                 onApplySnapshot = viewModel.studio::applyVibeSnapshot,
                                 onDeleteSnapshot = viewModel.studio::deleteVibeSnapshot,
@@ -191,7 +192,7 @@ internal fun ThemeStudioScreen(
                 item(key = "studio_bottom_pad") { Spacer(Modifier.height(12.dp)) }
             }
 
-            // Sticky Bottom Workbench Dock
+            // Sticky Bottom Workbench Dock (no double nav bar inside Studio!)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { galleryOpen = true }, shape = CircleShape, modifier = Modifier.weight(1.2f).testTag("studio_dock_gallery")) {
                     Text("Gallery (24)", maxLines = 1, softWrap = false)
@@ -203,7 +204,7 @@ internal fun ThemeStudioScreen(
                     Text("Reset", maxLines = 1, softWrap = false)
                 }
             }
-            Spacer(Modifier.height(82.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 

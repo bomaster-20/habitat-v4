@@ -93,7 +93,8 @@ class AppContainer(context: Context) {
         settingsRepository = settingsRepository,
         notifier = tamperNotifier,
     )
-    val tasksOrgBridge: TasksOrgBridge = TasksOrgBridgeImpl(appContext)
+    val tasksOrgBridgeImpl: TasksOrgBridgeImpl = TasksOrgBridgeImpl(appContext, clock)
+    val tasksOrgBridge: TasksOrgBridge = tasksOrgBridgeImpl
     val taskRepository: TaskRepository = TaskRepositoryImpl(
         database = database,
         taskDao = database.taskDao(),

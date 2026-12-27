@@ -1,6 +1,5 @@
 package com.habitat.companion.v4.feature.tasks
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,12 +11,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -25,6 +26,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,10 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.habitat.companion.v4.core.design.components.HabitatEmptyStateCard
-import com.habitat.companion.v4.core.design.components.HabitatInlineStatusCluster
+import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.motion.CelebrationBurstOverlay
@@ -45,13 +48,18 @@ import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.copy.PersonalityCopy
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
+import com.habitat.companion.v4.core.domain.vibes.PlayfulVibesCatalog
 import com.habitat.companion.v4.integration.speech.HabitatSpeechController
 
+/**
+ * Tasks tab (Slice 4.5): ZERO big page header (starts cleanly under transparent floating chrome),
+ * amber Overdue (N) section at top of Today, balanced empty state with quick actions, and pull-to-refresh.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(
     viewModel: TasksViewModel,
     speechController: HabitatSpeechController,
-    onOpenProofsTab: () -> Unit,
     onOpenFocusDial: () -> Unit,
     onOpenProofCamera: (TaskItem) -> Unit,
     onScheduleTask: ((TaskItem) -> Unit)? = null,
@@ -60,6 +68,7 @@ fun TasksScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val tokens = LocalHabitatDesignTokens.current
+    val cs = MaterialTheme.colorScheme
     val copy = remember(state.settings.personality) { PersonalityCopy.forTone(state.settings.personality) }
     val snackbarHostState = remember { SnackbarHostState() }
     var voiceYapOpen by remember { mutableStateOf(false) }
@@ -86,20 +95,48 @@ fun TasksScreen(
         viewModel.clearFeedback()
     }
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Column(modifier = Modifier.fillMaxSize().widthIn(max = 920.dp)) {
+    val renderTaskRow: @Composable (TaskItem) -> Unit = { task ->
+        SwipeableTaskRow(
+            task = task,
+            onOpenDetail = { viewModel.openTaskDetail(task) },
+            onToggleTaskDone = { viewModel.toggleTaskDone(task) },
+            onSnoozeTomorrow = { viewModel.snoozeToTomorrow(task) },
+            onToggleSubtask = { subId ->
+                val nextDone = task.subtasks.firstOrNull { it.id == subId }?.isDone?.not() ?: true
+                viewModel.toggleSubtask(subId, nextDone)
+            },
+            onOpenProofCamera = { onOpenProofCamera(task) },
+            onScheduleTask = onScheduleTask?.let { fn -> { fn(task) } },
+            collapseDelayMs = state.settings.themeConfig.taskCollapseDelayMs,
+            celebrationMode = state.settings.themeConfig.taskCelebrationMode,
+        )
+    }
+
+    Box(modifier = modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Column(modifier = Modifier.fillMaxSize().widthIn(max = 920.dp).padding(top = 50.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.screenHorizontalPadding, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = tokens.screenHorizontalPadding, vertical = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Tasks", style = MaterialTheme.typography.headlineMedium)
-                    HabitatInlineStatusCluster(showBankPill = false)
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TaskFilter.entries.forEach { f ->
+                        val label = when (f) {
+                            TaskFilter.TODAY -> "Today · ${state.todayCount}"
+                            TaskFilter.UPCOMING -> "Upcoming · ${state.upcomingCount}"
+                            TaskFilter.ANYTIME -> "Anytime"
+                            TaskFilter.DONE -> "Done"
+                        }
+                        TaskFilterPill(label, state.activeFilter == f, { viewModel.onFilterSelected(f) }, "tasks_tab_${f.name.lowercase()}")
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    HabitatMorphIconButton(actionId = HabitatActionId.VOICE_YAP, onClick = { voiceYapOpen = true }, contentDescription = "Voice Yap Window", modifier = Modifier.testTag("tasks_yap_btn"))
-                    HabitatMorphIconButton(actionId = HabitatActionId.IMPORT_TASKS, onClick = viewModel::openImportSheet, contentDescription = "Import from Tasks.org", modifier = Modifier.testTag("tasks_import_btn"))
+                    HabitatMorphIconButton(actionId = HabitatActionId.VOICE_YAP, onClick = { voiceYapOpen = true }, contentDescription = "Voice Yap", modifier = Modifier.testTag("tasks_yap_btn"))
+                    HabitatMorphIconButton(actionId = HabitatActionId.IMPORT_TASKS, onClick = viewModel::openImportSheet, contentDescription = "Import Tasks.org", modifier = Modifier.testTag("tasks_import_btn"))
                     HabitatMorphIconButton(actionId = HabitatActionId.SEARCH_OPEN, onClick = viewModel::toggleSearchOpen, contentDescription = "Search tasks")
                 }
             }
@@ -117,23 +154,8 @@ fun TasksScreen(
                 )
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = tokens.screenHorizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TaskFilter.entries.forEach { f ->
-                    val label = when (f) {
-                        TaskFilter.TODAY -> "Today · ${state.todayCount}"
-                        TaskFilter.UPCOMING -> "Upcoming · ${state.upcomingCount}"
-                        TaskFilter.ANYTIME -> "Anytime"
-                        TaskFilter.DONE -> "Done"
-                    }
-                    TaskFilterPill(label, state.activeFilter == f, { viewModel.onFilterSelected(f) }, "tasks_tab_${f.name.lowercase()}")
-                }
-            }
-
             if (state.availableLists.size > 2) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = tokens.screenHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -144,40 +166,58 @@ fun TasksScreen(
                 }
             }
 
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(top = 8.dp),
-                contentPadding = PaddingValues(start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 128.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            PullToRefreshBox(
+                isRefreshing = state.importing,
+                onRefresh = viewModel::pullLiveFromTasksOrg,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             ) {
-                if (todayAgendaSlot != null && state.activeFilter == TaskFilter.TODAY) {
-                    item(key = "today_agenda_slot") { todayAgendaSlot() }
-                }
-                if (state.filteredTasks.isEmpty()) {
-                    item(key = "tasks_empty", contentType = "empty") {
-                        HabitatEmptyStateCard(
-                            icon = Icons.Outlined.CheckCircle,
-                            badge = "TASKS • ${state.activeFilter.name}",
-                            title = if (state.activeFilter == TaskFilter.DONE) "No completed tasks" else copy.emptyTasksHeadline,
-                            description = copy.emptyTasksBody,
-                        )
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(top = 6.dp),
+                    contentPadding = PaddingValues(start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 128.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (todayAgendaSlot != null && state.activeFilter == TaskFilter.TODAY) {
+                        item(key = "today_agenda_slot", contentType = "agenda") { todayAgendaSlot() }
                     }
-                } else {
-                    items(state.filteredTasks, key = { it.id }, contentType = { if (it.isFrog) "frog" else "task" }) { task ->
-                        SwipeableTaskRow(
-                            task = task,
-                            onOpenDetail = { viewModel.openTaskDetail(task) },
-                            onToggleTaskDone = { viewModel.toggleTaskDone(task) },
-                            onSnoozeTomorrow = { viewModel.snoozeToTomorrow(task) },
-                            onToggleSubtask = { subId ->
-                                val nextDone = task.subtasks.firstOrNull { it.id == subId }?.isDone?.not() ?: true
-                                viewModel.toggleSubtask(subId, nextDone)
-                            },
-                            onOpenProofCamera = { onOpenProofCamera(task) },
-                            onScheduleTask = onScheduleTask?.let { fn -> { fn(task) } },
-                            collapseDelayMs = state.settings.themeConfig.taskCollapseDelayMs,
-                            celebrationMode = state.settings.themeConfig.taskCelebrationMode,
-                            modifier = Modifier.animateItem(),
-                        )
+                    if (state.filteredTasks.isEmpty()) {
+                        item(key = "tasks_empty", contentType = "empty") {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                HabitatEmptyStateCard(
+                                    icon = Icons.Outlined.CheckCircle,
+                                    badge = "TASKS • ${state.activeFilter.name}",
+                                    title = if (state.activeFilter == TaskFilter.DONE) "No completed tasks" else copy.emptyTasksHeadline,
+                                    description = PlayfulVibesCatalog.emptyBoardQuip(state.allTasks.size + state.activeFilter.ordinal, state.settings.themeConfig.playfulVibesEnabled),
+                                )
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    HabitatMorphButton(actionId = HabitatActionId.VOICE_YAP, outlined = true, onClick = { voiceYapOpen = true }, modifier = Modifier.weight(1f)) { Text("Voice Yap", maxLines = 1, softWrap = false) }
+                                    HabitatMorphButton(actionId = HabitatActionId.ADD_TASK, onClick = viewModel::openDumpSheet, modifier = Modifier.weight(1f)) { Text("New Task", maxLines = 1, softWrap = false) }
+                                    HabitatMorphButton(actionId = HabitatActionId.IMPORT_TASKS, tonal = true, onClick = viewModel::openImportSheet, modifier = Modifier.weight(1f)) { Text("Import", maxLines = 1, softWrap = false) }
+                                }
+                            }
+                        }
+                    } else if (state.activeFilter == TaskFilter.TODAY && state.overdueTasks.isNotEmpty()) {
+                        item(key = "overdue_header", contentType = "section_header") {
+                            Text(
+                                text = "Overdue (${state.overdueTasks.size})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = cs.tertiary,
+                                modifier = Modifier.padding(top = 4.dp).testTag("tasks_overdue_header"),
+                            )
+                        }
+                        items(state.overdueTasks, key = { "ov_${it.id}" }, contentType = { "task" }) { task -> renderTaskRow(task) }
+                        if (state.dueTodayTasks.isNotEmpty()) {
+                            item(key = "due_today_header", contentType = "section_header") {
+                                Text(
+                                    text = "Due Today (${state.dueTodayTasks.size})",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = cs.primary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                            }
+                            items(state.dueTodayTasks, key = { it.id }, contentType = { if (it.isFrog) "frog" else "task" }) { task -> renderTaskRow(task) }
+                        }
+                    } else {
+                        items(state.filteredTasks, key = { it.id }, contentType = { if (it.isFrog) "frog" else "task" }) { task -> renderTaskRow(task) }
                     }
                 }
             }
@@ -188,73 +228,29 @@ fun TasksScreen(
             onClick = viewModel::openDumpSheet,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 104.dp).testTag("tasks_fab_dump"),
         )
-
         SnackbarHost(hostState = snackbarHostState, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
-
-        CelebrationBurstOverlay(
-            triggerId = state.celebrationTrigger,
-            style = state.settings.themeConfig.celebrationStyle,
-            onFinished = viewModel::clearCelebration,
-            modifier = Modifier.fillMaxSize(),
-        )
+        CelebrationBurstOverlay(state.celebrationTrigger, state.settings.themeConfig.celebrationStyle, viewModel::clearCelebration, Modifier.fillMaxSize())
     }
 
     if (state.dumpSheetOpen) {
-        TaskDumpSheet(
-            draft = state.dumpDraft,
-            parsedPreview = state.parsedPreview,
-            refiningWithAi = state.refiningWithAi,
-            aiEnabled = state.settings.voiceAiRefineEnabled,
-            onDraftChange = viewModel::onDumpDraftChanged,
-            onOpenVoiceYap = { voiceYapOpen = true },
-            onRefineWithAi = viewModel::refineDumpWithGemini,
-            onSave = viewModel::saveDump,
-            onDismiss = viewModel::dismissDumpSheet,
-        )
+        TaskDumpSheet(state.dumpDraft, state.parsedPreview, state.refiningWithAi, state.settings.voiceAiRefineEnabled, viewModel::onDumpDraftChanged, { voiceYapOpen = true }, viewModel::refineDumpWithGemini, viewModel::saveDump, viewModel::dismissDumpSheet)
     }
-
     if (voiceYapOpen) {
-        VoiceYapSheet(
-            controller = speechController,
-            initialLanguage = state.settings.speechLanguageMode,
-            initialAutoRestart = state.settings.speechAutoRestart,
-            hintText = copy.yapHint,
-            onApplyTranscript = { spoken ->
-                viewModel.onVoiceTranscriptReceived(spoken)
-                if (!state.dumpSheetOpen) viewModel.openDumpSheet()
-            },
-            onDismiss = { voiceYapOpen = false },
-        )
+        VoiceYapSheet(speechController, state.settings.speechLanguageMode, state.settings.speechAutoRestart, copy.yapHint, { spoken -> viewModel.onVoiceTranscriptReceived(spoken); if (!state.dumpSheetOpen) viewModel.openDumpSheet() }, { voiceYapOpen = false })
     }
-
     if (state.importSheetOpen) {
-        TasksImportSheet(
-            report = state.syncReport,
-            preview = state.importPreview,
-            importing = state.importing,
-            onPullLive = viewModel::pullLiveFromTasksOrg,
-            onJsonLoaded = viewModel::previewJsonBackup,
-            onConfirmJsonImport = { viewModel.confirmJsonImport(true) },
-            onRefreshProbe = viewModel::refreshTasksOrgProbe,
-            onDismiss = viewModel::dismissImportSheet,
-        )
+        TasksImportSheet(state.syncReport, state.importPreview, state.importing, viewModel::pullLiveFromTasksOrg, viewModel::previewJsonBackup, { viewModel.confirmJsonImport(true) }, viewModel::refreshTasksOrgProbe, viewModel::dismissImportSheet)
     }
-
     state.detailTask?.let { t ->
         TaskDetailSheet(
-            task = t,
-            onDismiss = viewModel::dismissTaskDetail,
+            task = t, onDismiss = viewModel::dismissTaskDetail,
             onStartFocus = { viewModel.dismissTaskDetail(); onOpenFocusDial() },
             onSnapProof = { viewModel.dismissTaskDetail(); onOpenProofCamera(it) },
-            onToggleDone = { viewModel.toggleTaskDone(t) },
-            onSetFrog = { viewModel.setFrog(t) },
-            onSetAiProof = { viewModel.setAiProofRequired(t, it) },
-            onSnoozeTomorrow = { viewModel.snoozeToTomorrow(t) },
+            onToggleDone = { viewModel.toggleTaskDone(t) }, onSetFrog = { viewModel.setFrog(t) },
+            onSetAiProof = { viewModel.setAiProofRequired(t, it) }, onSnoozeTomorrow = { viewModel.snoozeToTomorrow(t) },
             onSaveEdit = { title, notes, cat, prio -> viewModel.updateTaskDetails(t.id, title, notes, cat, prio) },
-            onAddSubtask = { viewModel.addSubtask(t.id, it) },
-            onToggleSubtask = viewModel::toggleSubtask,
-            onDeleteSubtask = viewModel::deleteSubtask,
-            onDelete = { viewModel.deleteTask(t.id) },
+            onAddSubtask = { viewModel.addSubtask(t.id, it) }, onToggleSubtask = viewModel::toggleSubtask,
+            onDeleteSubtask = viewModel::deleteSubtask, onDelete = { viewModel.deleteTask(t.id) },
             onScheduleTask = onScheduleTask?.let { fn -> { task -> viewModel.dismissTaskDetail(); fn(task) } },
         )
     }

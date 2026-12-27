@@ -46,6 +46,7 @@ fun HabitatBottomNavigation(
     tabGestures: TabGestureMap = TabGestureMap(),
     onGestureAction: (TabGestureAction) -> Unit = {},
     onSettingsRoot: () -> Unit = { onSelect("settings") },
+    onRevealFromSlim: () -> Unit = {},
     visible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -92,6 +93,7 @@ fun HabitatBottomNavigation(
             onGestureAction = onGestureAction,
             onOpenSearch = onOpenSearch,
             onSettingsRoot = onSettingsRoot,
+            onRevealFromSlim = onRevealFromSlim,
             visible = visible,
             modifier = modifier,
         )

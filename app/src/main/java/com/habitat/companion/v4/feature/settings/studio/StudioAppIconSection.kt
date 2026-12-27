@@ -61,7 +61,7 @@ internal fun StudioAppIconSection(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("App Launcher Icon (9 Marks)", style = MaterialTheme.typography.titleMedium, color = cs.onSurface)
         Text(
-            "Android swaps launcher aliases safely (enable target first, disable old 8 second). Includes Android 13+ monochrome.",
+            "Pick your home-screen mark. Switches automatically and supports Android 13+ monochrome.",
             style = MaterialTheme.typography.bodySmall,
             color = cs.onSurfaceVariant,
         )

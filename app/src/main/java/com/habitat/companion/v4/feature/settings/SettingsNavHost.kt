@@ -52,6 +52,10 @@ internal fun SettingsNavHost(
     onExportFile: () -> Unit,
     onImportFile: () -> Unit,
     onOpenSetupWizard: () -> Unit,
+    onSubRouteChanged: (String?) -> Unit = {},
+    proofLogSlot: @Composable () -> Unit = {},
+    calendarSettingsSlot: @Composable () -> Unit = {},
+    tasksDiagnosticSlot: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var activeRouteName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -63,7 +67,7 @@ internal fun SettingsNavHost(
             "studio", "appearance", "motion" -> activeRouteName = SettingsRoute.STUDIO.name
             "integrations", "lockdown", "study_ai" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
             "features" -> activeRouteName = SettingsRoute.FEATURES.name
-            "backups" -> activeRouteName = SettingsRoute.BACKUPS.name
+            "backups", "proof_log" -> activeRouteName = SettingsRoute.BACKUPS.name
             "help", "wizard" -> activeRouteName = SettingsRoute.HELP.name
         }
     }
@@ -74,9 +78,12 @@ internal fun SettingsNavHost(
                 "ROOT" -> activeRouteName = null
                 "INTEGRATIONS" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
                 "STUDIO" -> activeRouteName = SettingsRoute.STUDIO.name
+                "PROOF_LOG", "BACKUPS" -> activeRouteName = SettingsRoute.BACKUPS.name
             }
         }
     }
+
+    LaunchedEffect(activeRouteName) { onSubRouteChanged(activeRouteName) }
 
     val activeRoute = activeRouteName?.let { name -> SettingsRoute.entries.firstOrNull { it.name == name } }
     val tokens = LocalHabitatDesignTokens.current
@@ -105,6 +112,9 @@ internal fun SettingsNavHost(
                     onExportFile = onExportFile,
                     onImportFile = onImportFile,
                     onOpenSetupWizard = onOpenSetupWizard,
+                    proofLogSlot = proofLogSlot,
+                    calendarSettingsSlot = calendarSettingsSlot,
+                    tasksDiagnosticSlot = tasksDiagnosticSlot,
                     modifier = Modifier.weight(0.62f).fillMaxHeight(),
                 )
             }
@@ -120,7 +130,7 @@ internal fun SettingsNavHost(
                 if (route == null) {
                     SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, { activeRouteName = it.name })
                 } else {
-                    SettingsDetailPane(route, state, viewModel, true, { activeRouteName = null }, onExportFile, onImportFile, onOpenSetupWizard)
+                    SettingsDetailPane(route, state, viewModel, true, { activeRouteName = null }, onExportFile, onImportFile, onOpenSetupWizard, proofLogSlot, calendarSettingsSlot, tasksDiagnosticSlot)
                 }
             }
         }
@@ -137,6 +147,9 @@ private fun SettingsDetailPane(
     onExportFile: () -> Unit,
     onImportFile: () -> Unit,
     onOpenSetupWizard: () -> Unit,
+    proofLogSlot: @Composable () -> Unit = {},
+    calendarSettingsSlot: @Composable () -> Unit = {},
+    tasksDiagnosticSlot: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
@@ -164,11 +177,16 @@ private fun SettingsDetailPane(
             DetailHeader(route, showBackArrow, onBack)
             when (route) {
                 SettingsRoute.INTEGRATIONS -> {
+                    tasksDiagnosticSlot()
+                    calendarSettingsSlot()
                     SettingsIntegrationsScreen(state, viewModel)
                     SettingsStudyAiRoute(state, viewModel)
                 }
                 SettingsRoute.FEATURES -> SettingsFeaturesRoute(state, viewModel)
-                SettingsRoute.BACKUPS -> SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
+                SettingsRoute.BACKUPS -> {
+                    SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
+                    proofLogSlot()
+                }
                 SettingsRoute.HELP -> {
                     HabitatSurfaceCard(useContainerHigh = true) {
                         Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
