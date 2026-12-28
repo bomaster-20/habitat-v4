@@ -135,6 +135,8 @@ class CurboxBinderClient(
     fun isBinderAlive(): Boolean = api?.asBinder()?.isBinderAlive == true
     fun currentBoundPackage(): String? = boundPackage
     fun wireLogs(): List<CurboxWireLogEntry> = singleFlight.wireHistory()
+    fun recordWireEvent(command: String, argsSummary: String, response: String) =
+        singleFlight.recordExternal(command, argsSummary, response)
 
     suspend fun apiVersion(): Int? = singleFlight.apiVersion(api)
     suspend fun isGranted(): Boolean = singleFlight.preflightGranted(api)

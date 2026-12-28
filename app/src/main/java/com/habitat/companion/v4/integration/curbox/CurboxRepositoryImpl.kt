@@ -94,6 +94,7 @@ class CurboxRepositoryImpl(
             return
         }
         _snapshot.update { it.copy(connection = CurboxConnectionState(CurboxConnectionStatus.CONNECTING, selectedPackage = chosen.packageName, installations = found)) }
+        if (preferredPackage.isNullOrBlank()) scope.launch { settingsRepository.setSelectedCurboxPackage(chosen.packageName) }
         if (!client.connect(chosen.packageName)) markConnection(CurboxConnectionStatus.BINDER_DIED, "bindService() rejected.")
     }
 
@@ -270,6 +271,9 @@ class CurboxRepositoryImpl(
     }
 
     override suspend fun dismissTamperAlert(id: Long) = tamperDao.dismiss(id)
+    override suspend fun isCurboxGranted(): Boolean = client.isGranted()
+    override fun discoveredPackages(): Set<String> = client.discoverInstallations().map { it.packageName }.toSet()
+    override fun recordExternalWireLog(command: String, argsSummary: String, response: String) { client.recordWireEvent(command, argsSummary, response); _snapshot.update { it.copy(wireLogs = client.wireLogs()) } }
     override fun disconnect() { timerJob?.cancel(); client.disconnect() }
 
     private fun syncTimerStateAndSchedule() {

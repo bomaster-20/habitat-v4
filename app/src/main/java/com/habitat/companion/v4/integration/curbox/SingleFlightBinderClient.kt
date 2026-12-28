@@ -36,6 +36,9 @@ class SingleFlightBinderClient(
 
     fun clearWireHistory() = synchronized(ringBuffer) { ringBuffer.clear() }
 
+    fun recordExternal(command: String, argsSummary: String, rawResponse: String) =
+        record(command, argsSummary, rawResponse)
+
     private fun record(cmd: String, argsSummary: String, rawResponse: String) {
         val safeArgs = TwoPhaseSpendCoordinator.redactWireText(argsSummary).take(120)
         val safeResp = TwoPhaseSpendCoordinator.redactWireText(rawResponse).take(180)

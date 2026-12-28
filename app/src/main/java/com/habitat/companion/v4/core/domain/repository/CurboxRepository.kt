@@ -66,5 +66,8 @@ interface CurboxRepository {
     suspend fun restoreFocusGroup(groupId: String): String
     suspend fun runDiagnosticsProbe(kindOrState: String): String
     suspend fun dismissTamperAlert(id: Long)
+    suspend fun isCurboxGranted(): Boolean
+    fun discoveredPackages(): Set<String>
+    fun recordExternalWireLog(command: String, argsSummary: String, response: String)
     fun disconnect()
 }
