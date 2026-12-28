@@ -1,6 +1,8 @@
 package com.habitat.companion.v4.core.domain.model
 
 import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
+import com.habitat.companion.v4.core.domain.curbox.CurboxMode
+import com.habitat.companion.v4.core.domain.curbox.RealTeethPolicy
 import com.habitat.companion.v4.core.domain.proof.ProofPayoutConfig
 import com.habitat.companion.v4.core.domain.proof.ProofStrictness
 import kotlinx.serialization.Serializable
@@ -52,6 +54,14 @@ data class AppSettings(
     val proofVerificationEnabled: Boolean = true,
     val selectedCurboxPackage: String? = null,
     val curboxUnlockConditionId: String = DEFAULT_UNLOCK_CONDITION_ID,
+    val curboxMode: CurboxMode = CurboxMode.UNLOCK_PROVIDER,
+    val realTeethPolicy: RealTeethPolicy = RealTeethPolicy.STRICT,
+    val pendingRealTeethPolicy: RealTeethPolicy? = null,
+    val pendingRealTeethEffectiveAtMs: Long = 0L,
+    val rolloverHour: Int = DEFAULT_ROLLOVER_HOUR,
+    val usageToleranceMinutes: Int = DEFAULT_USAGE_TOLERANCE_MINUTES,
+    val backupFocusGroupId: String? = null,
+    val watchedAppBlockerGroupId: String? = null,
     val earlyRelockSnapFocusEnabled: Boolean = false,
     val earlyRelockFocusGroupId: String? = null,
     val companionHostEnabled: Boolean = false,
@@ -95,6 +105,8 @@ data class AppSettings(
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_UNLOCK_CONDITION_ID = "habitat_timebank_v1"
+        const val DEFAULT_ROLLOVER_HOUR = 4
+        const val DEFAULT_USAGE_TOLERANCE_MINUTES = 2
         const val DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES = 1
         const val DEFAULT_CAP_LABS_MINUTES = 60
         const val DEFAULT_CAP_LECTURES_MINUTES = 60

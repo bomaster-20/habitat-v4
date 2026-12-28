@@ -40,4 +40,10 @@ interface TimeBankRepository {
 
     suspend fun refundEarlyRelock(nowEpochMs: Long = 0L): RefundResult
     suspend fun clearExpiredUnlockSession(nowEpochMs: Long = 0L)
+    suspend fun recordAuditEntry(
+        type: TimeBankEntryType,
+        label: String,
+        idempotencyKey: String,
+        nowEpochMs: Long = 0L,
+    ): Boolean = false
 }

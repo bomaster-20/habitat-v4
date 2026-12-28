@@ -40,6 +40,7 @@ import com.habitat.companion.v4.core.design.motion.IconMotionKind
 import com.habitat.companion.v4.core.design.motion.habitatBoatTilt
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus
+import com.habitat.companion.v4.core.domain.curbox.CurboxDualModeEngine
 import com.habitat.companion.v4.core.domain.model.HeroCardPreset
 import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
@@ -107,20 +108,35 @@ internal fun TodayHeroCard(
             ) {
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
+                        val localUnlockEndsAt = curbox.activeUnlockEndsAtMs.takeIf { it > 0L }
+                        val isBlocking = CurboxDualModeEngine.isActuallyBlocking(focusState)
+                        val isBreakPhase = focusActive && !isBlocking
                         Text(
                             when {
-                                focusActive -> "Focus Active · ${focusState.groupName.ifBlank { "Curbox" }}"
-                                bank.activeSession != null -> "Unlocked · Bum Time running"
+                                curbox.integrityReport.hasTamper -> "Tamper Detected · Watchdog Alert"
+                                isBreakPhase -> "Pomodoro Break · ${focusState.groupName.ifBlank { "Curbox" }} (unblocked)"
+                                isBlocking -> "Focus Active · ${focusState.groupName.ifBlank { "Curbox" }}"
+                                localUnlockEndsAt != null || bank.activeSession != null -> "Unlocked · Bum Time running"
                                 curbox.connection.status == CurboxConnectionStatus.CONNECTED -> "Curbox Ready · ${selectedGroup?.name ?: "Pick group"}"
                                 else -> "Curbox Not Linked"
                             },
-                            style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (curbox.integrityReport.hasTamper) cs.error else cs.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
-                        val endsAt = if (focusActive) focusEndsAt else bank.activeSession?.endsAtEpochMs
+                        val endsAt = if (focusActive) focusEndsAt else (localUnlockEndsAt ?: bank.activeSession?.endsAtEpochMs)
                         if (endsAt != null) {
                             LiveCountdownText(endsAtEpochMs = endsAt, prefix = "Ends in ", style = MaterialTheme.typography.labelSmall, color = cs.primary)
                         } else {
-                            Text(if (curbox.focusGroups.isNotEmpty()) "Tap group to switch · Option C" else "Tap Setup Wizard to link Curbox", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (curbox.focusGroups.isNotEmpty()) "Tap group to switch · ${CurboxDualModeEngine.focusPhaseLabel(focusState)}"
+                                else "Tap Setup Wizard to link Curbox",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = cs.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                     Box {

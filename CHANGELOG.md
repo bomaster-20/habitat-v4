@@ -1,8 +1,28 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.9-dev` (Slices `0` – `4.7`)  
+**Build Line:** `v0.2.0-dev` (Slices `0` – `4.7`, `A`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice A — Curbox Dual-Mode Engine (Option 3 + Option 2), Integrity Watchdog, Real Teeth & 4-Section Curbox Screen
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Unified Binder Spine (`SingleFlightBinderClient` + `CurboxBinderClient` + `TwoPhaseSpendCoordinator` across `CheckRequirementActivity`, `FocusViewModel`, `LedgerViewModel`, `SettingsIntegrationsCurboxSection`, `ON_RESUME` rebind, redacted 10-entry wire log) | `[x]` | `[x]` | `[ ]` |
+| Option 3 Primary (`UNLOCK_PROVIDER`: `REGISTER_UNLOCK_CONDITION`, `REMOVE_UNLOCK_CONDITION`, `UNLOCK_CONDITIONS` verify, M3E `CheckRequirementActivity` Unlock Gate, dry-run preview `0m`, continuous timer + 60s warning notification) | `[x]` | `[x]` | `[ ]` |
+| Option 2 Backup (`FOCUS_BACKUP`: `START_FOCUS`/`STOP_FOCUS`, `exitable` guard, Pomodoro `focus_phase` break awareness, continuous timer + 60s warning + instant `START_FOCUS` re-lock at `0:00`) | `[x]` | `[x]` | `[ ]` |
+| Anti-Loophole Watchdog (`CurboxIntegrityMonitor`: sorted `packages`/`websites` diff, `USAGE_HISTORY` unapproved usage delta, Ledger audit entries, v7 non-weakening `Restore Group`) | `[x]` | `[x]` | `[ ]` |
+| `Real Teeth` Policy (`Standard` vs `Strict` pause earn / freeze spend / wipe today's streak + next-rollover lock at `rolloverHour`, default `4` AM) | `[x]` | `[x]` | `[ ]` |
+| Rebuilt 4-Section Curbox Control Center (`SettingsIntegrationsCurboxSection`, `SettingsCurboxWatchdogCard`, `SettingsCurboxDiagnosticsDrawer`) + honest status sync in `MainActivity`, `SettingsIntegrationsScreen`, `TodayHeroCard` | `[x]` | `[x]` | `[ ]` |
+| Anti-orphan check in `:app:habitatCheck` + R8 `-keep` rules for Curbox enums, `integration.curbox.**`, exported components, and `neth.iecal.curbox.api.**` | `[x]` | `[x]` | `[ ]` |
+| 5 Curbox JVM Test Suites (`CurboxDualModeEngineTest`, `TwoPhaseSpendRollbackTest`, `CurboxIntegrityWatchdogTest`, `RealTeethRolloverLockTest`, `CurboxFocusGroupExitableGuardTest` + `CurboxCommandGuardTest`, `CurboxJsonParserTest`, `CurboxTamperDetectorTest`) | `[x]` | `[x]` | `[ ]` |
+
+### Security & Privacy
+- **Zero new `<uses-permission>` entries.** Exact 9 permissions and `<queries>` preserved unchanged.
+- Room stays strictly at `v6` (`1.json`–`6.json` untouched; watchdog baselines & unlock timer persist in `app_meta`).
+- Confirmed live `CURBOX_API.md` v7 contract: Option 3 providers **cannot** return a custom unlock duration to Curbox; Curbox enforces its Warning Screen interval.
 
 ---
 
@@ -309,3 +329,5 @@
 | Slice 4: 20-Hack Sync, Phase 1 Morphs, R/W Calendar, Heatmap & 9 Icons | [x] | [x] | [ ] |
 | Slice 4.5: Floating Chrome, Floating CameraX, Tasks.org Overdue & Studio Tweaks | [x] | [x] | [ ] |
 | Slice 4.6: Zero Snackbars, Liquid M3E Spine, 2-Step Voice Yap, 24 Tags & Studio Multi-Tap | [x] | [x] | [ ] |
+| Slice 4.7: Core State/Safety Spine, Integrations Overhaul, 800ms Gear Morph & Static Mesh | [x] | [x] | [ ] |
+| Slice A: Curbox Dual-Mode Engine, Watchdog, Real Teeth & 4-Section Screen Rebuild | [x] | [x] | [ ] |

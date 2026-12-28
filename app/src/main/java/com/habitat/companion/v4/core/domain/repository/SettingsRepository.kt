@@ -1,6 +1,8 @@
 package com.habitat.companion.v4.core.domain.repository
 
 import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
+import com.habitat.companion.v4.core.domain.curbox.CurboxMode
+import com.habitat.companion.v4.core.domain.curbox.RealTeethPolicy
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.CelebrationStyle
 import com.habitat.companion.v4.core.domain.model.EconomyMode
@@ -62,6 +64,19 @@ interface SettingsRepository {
     suspend fun setProofVerificationEnabled(enabled: Boolean) = updateSettings { it.copy(proofVerificationEnabled = enabled) }
     suspend fun setModuleEnabled(moduleId: ModuleId, enabled: Boolean)
     suspend fun setSelectedCurboxPackage(packageName: String?) = updateSettings { it.copy(selectedCurboxPackage = packageName) }
+    suspend fun setCurboxMode(mode: CurboxMode) = updateSettings { it.copy(curboxMode = mode) }
+    suspend fun setBackupFocusGroupId(groupId: String?) = updateSettings { it.copy(backupFocusGroupId = groupId) }
+    suspend fun setWatchedAppBlockerGroupId(groupId: String?) = updateSettings { it.copy(watchedAppBlockerGroupId = groupId) }
+    suspend fun setRealTeethTransition(active: RealTeethPolicy, pending: RealTeethPolicy?, effectiveAtMs: Long) =
+        updateSettings {
+            it.copy(
+                realTeethPolicy = active,
+                pendingRealTeethPolicy = pending,
+                pendingRealTeethEffectiveAtMs = effectiveAtMs,
+            )
+        }
+    suspend fun setRolloverHour(hour: Int) = updateSettings { it.copy(rolloverHour = hour.coerceIn(0, 23)) }
+    suspend fun setUsageToleranceMinutes(minutes: Int) = updateSettings { it.copy(usageToleranceMinutes = minutes.coerceIn(0, 30)) }
     suspend fun setEarlyRelockSnapFocusEnabled(enabled: Boolean) = updateSettings { it.copy(earlyRelockSnapFocusEnabled = enabled) }
     suspend fun setEarlyRelockFocusGroupId(groupId: String?) = updateSettings { it.copy(earlyRelockFocusGroupId = groupId) }
     suspend fun setCompanionHostEnabled(enabled: Boolean) = updateSettings { it.copy(companionHostEnabled = enabled) }

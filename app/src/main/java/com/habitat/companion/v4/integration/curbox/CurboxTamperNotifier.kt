@@ -41,6 +41,37 @@ class CurboxTamperNotifier(context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setAutoCancel(true)
             .build()
+        return postSafely(alert.groupKey.hashCode(), notification)
+    }
+
+    fun notifyUnlockWarning60s(label: String): Boolean {
+        if (!hasNotificationPermission()) return false
+        ensureChannel()
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle("60 seconds left")
+            .setContentText("$label re-locks in 60s.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .build()
+        return postSafely(NOTIF_ID_WARNING_60S, notification)
+    }
+
+    fun notifyUnlockExpired(label: String, relocked: Boolean): Boolean {
+        if (!hasNotificationPermission()) return false
+        ensureChannel()
+        val body = if (relocked) "$label ended — Curbox re-locked." else "$label timer ended — verify Curbox lock state."
+        val notification = NotificationCompat.Builder(appContext, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle("Unlock ended")
+            .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+        return postSafely(NOTIF_ID_EXPIRED, notification)
+    }
+
+    private fun postSafely(id: Int, notification: android.app.Notification): Boolean {
         return try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(
@@ -48,8 +79,7 @@ class CurboxTamperNotifier(context: Context) {
                     Manifest.permission.POST_NOTIFICATIONS,
                 ) == PackageManager.PERMISSION_GRANTED
             ) {
-                NotificationManagerCompat.from(appContext)
-                    .notify(alert.groupKey.hashCode(), notification)
+                NotificationManagerCompat.from(appContext).notify(id, notification)
                 true
             } else {
                 false
@@ -65,15 +95,17 @@ class CurboxTamperNotifier(context: Context) {
         if (existing != null) return
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Curbox Tamper Watch",
-            NotificationManager.IMPORTANCE_DEFAULT,
+            "Curbox Watchdog & Timers",
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Alerts when a monitored Curbox focus group hash or standalone count changes."
+            description = "60-second unlock warnings and Curbox tamper watchdog alerts."
         }
         manager.createNotificationChannel(channel)
     }
 
     companion object {
         const val CHANNEL_ID = "curbox_tamper_watch"
+        private const val NOTIF_ID_WARNING_60S = 41060
+        private const val NOTIF_ID_EXPIRED = 41061
     }
 }

@@ -78,13 +78,66 @@ class SettingsModulesDelegate(
     fun registerUnlockCondition() = scope.launch {
         val id = settingsRepository.settings.first().curboxUnlockConditionId
         val res = curboxRepository.registerUnlockCondition(id, "Habitat Time Bank")
-        onStatus("Unlock condition '$id': $res", res != "OK")
+        onStatus("Unlock key '$id': $res", res != "OK")
+    }
+
+    fun verifyUnlockKey() = scope.launch {
+        val id = settingsRepository.settings.first().curboxUnlockConditionId
+        val check = curboxRepository.verifyUnlockKeyRegistration(id)
+        onStatus(check.reason, !check.verified)
     }
 
     fun removeUnlockCondition() = scope.launch {
         val id = settingsRepository.settings.first().curboxUnlockConditionId
         val res = curboxRepository.removeUnlockCondition(id)
         onStatus("Removed '$id': $res", res != "OK")
+    }
+
+    fun rebindCurboxOnResume() = scope.launch { curboxRepository.rebindOnResume() }
+
+    fun setCurboxMode(mode: com.habitat.companion.v4.core.domain.curbox.CurboxMode) =
+        scope.launch { settingsRepository.setCurboxMode(mode) }
+
+    fun setBackupFocusGroupId(groupId: String) =
+        scope.launch { settingsRepository.setBackupFocusGroupId(groupId) }
+
+    fun setWatchedAppBlockerGroupId(groupId: String) =
+        scope.launch { settingsRepository.setWatchedAppBlockerGroupId(groupId) }
+
+    fun setWatchedPackages(packages: Set<String>) =
+        scope.launch { curboxRepository.setWatchedPackages(packages) }
+
+    fun snapshotCurboxBaselines() = scope.launch {
+        val count = curboxRepository.snapshotBaselines()
+        onStatus("Baseline saved ($count group(s)).", count == 0)
+    }
+
+    fun restoreFocusGroup(groupId: String) = scope.launch {
+        val res = curboxRepository.restoreFocusGroup(groupId)
+        onStatus("Restore group: $res", res != "OK")
+    }
+
+    fun requestRealTeethPolicy(requested: com.habitat.companion.v4.core.domain.curbox.RealTeethPolicy) = scope.launch {
+        val s = settingsRepository.settings.first()
+        val transition = com.habitat.companion.v4.core.domain.curbox.RealTeethPolicyEngine.requestPolicyChange(
+            currentPolicy = s.realTeethPolicy,
+            currentPending = s.pendingRealTeethPolicy,
+            currentPendingEffectiveAtMs = s.pendingRealTeethEffectiveAtMs,
+            requested = requested,
+            nowEpochMs = System.currentTimeMillis(),
+            rolloverHour = s.rolloverHour,
+        )
+        settingsRepository.setRealTeethTransition(
+            active = transition.activePolicy,
+            pending = transition.pendingPolicy,
+            effectiveAtMs = transition.pendingEffectiveAtMs,
+        )
+        onStatus(transition.note, false)
+    }
+
+    fun runCurboxDiagnostics(kindOrState: String) = scope.launch {
+        val raw = curboxRepository.runDiagnosticsProbe(kindOrState)
+        onStatus("$kindOrState -> ${raw.take(64)}", raw == "null")
     }
 
     fun saveApiKey(rawKey: String) {

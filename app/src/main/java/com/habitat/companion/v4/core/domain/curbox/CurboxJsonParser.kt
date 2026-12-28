@@ -131,6 +131,24 @@ object CurboxJsonParser {
         }
     }
 
+    fun parseUnlockConditionsList(raw: String?): List<CurboxUnlockKeyInfo>? {
+        val arr = parseArrayOrNull(raw) ?: return null
+        return arr.mapNotNull { el ->
+            val o = el as? JsonObject ?: return@mapNotNull null
+            val pkg = o.typedStr("packageName") ?: return@mapNotNull null
+            val id = o.typedStr("id") ?: return@mapNotNull null
+            CurboxUnlockKeyInfo(
+                packageName = pkg,
+                id = id,
+                label = o.typedStr("label").orEmpty(),
+                activityName = o.typedStr("activityName").orEmpty(),
+                signingCertificates = (o["signingCertificates"] as? JsonArray)
+                    ?.mapNotNull { (it as? JsonPrimitive)?.content }
+                    .orEmpty(),
+            )
+        }
+    }
+
     private fun parseObjectOrNull(raw: String?): JsonObject? {
         if (raw.isNullOrBlank()) return null
         return runCatching { json.parseToJsonElement(raw) as? JsonObject }.getOrNull()

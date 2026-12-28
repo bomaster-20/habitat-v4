@@ -56,8 +56,8 @@ import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButtonGroup
 import com.habitat.companion.v4.core.design.motion.HabitatLeadingIconBadge
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
-import com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus
 import com.habitat.companion.v4.core.domain.integrations.IntegrationHealthTone
+import com.habitat.companion.v4.core.domain.integrations.IntegrationState
 import com.habitat.companion.v4.core.domain.integrations.IntegrationStateResolver
 import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
 import com.habitat.companion.v4.core.domain.module.HabitatModuleManifest
@@ -98,6 +98,7 @@ internal fun SettingsIntegrationsScreen(
                 tasksPermGranted = ContextCompat.checkSelfPermission(context, "org.tasks.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED
                 calReadGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
                 calWriteGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+                viewModel.modules.rebindCurboxOnResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -129,6 +130,10 @@ internal fun SettingsIntegrationsScreen(
     }
     val calState = remember(calReadGranted, calWriteGranted) { IntegrationStateResolver.resolveCalendar(calReadGranted, calWriteGranted, 0) }
     val geminiState = remember(state.hasApiKey) { IntegrationStateResolver.resolveGemini(state.hasApiKey, null) }
+    val curboxState = remember(state.curbox, state.settings.curboxMode) {
+        val c = state.curbox
+        IntegrationStateResolver.resolveCurbox(c.connection.status, c.connection.isGranted, c.connection.isBound, c.integrityReport.hasTamper, c.activeUnlockEndsAtMs > 0L, c.unlockConditionRegistered, state.settings.curboxMode)
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val liveCount = HabitatModuleManifest.entries.count { it.availability == ModuleAvailability.LIVE }
@@ -210,7 +215,7 @@ internal fun SettingsIntegrationsScreen(
                 "Live" -> mod.availability == ModuleAvailability.LIVE
                 "Upcoming" -> mod.availability != ModuleAvailability.LIVE
                 "Needs Setup" -> mod.availability == ModuleAvailability.LIVE && when (mod.id) {
-                    "curbox" -> state.curbox.connection.status != CurboxConnectionStatus.CONNECTED
+                    "curbox" -> curboxState !is IntegrationState.Connected && curboxState !is IntegrationState.PendingExternalDelay
                     "gemini_byok" -> geminiState.tone != IntegrationHealthTone.EMERALD
                     "tasks_org" -> tasksState.tone != IntegrationHealthTone.EMERALD
                     "calendar" -> calState.tone != IntegrationHealthTone.EMERALD
@@ -224,7 +229,7 @@ internal fun SettingsIntegrationsScreen(
             filteredManifest.forEachIndexed { idx, mod ->
                 if (idx > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 val tone = when (mod.id) {
-                    "curbox" -> if (state.curbox.connection.status == CurboxConnectionStatus.CONNECTED) IntegrationHealthTone.EMERALD else IntegrationHealthTone.AMBER
+                    "curbox" -> curboxState.tone
                     "gemini_byok" -> geminiState.tone
                     "tasks_org" -> tasksState.tone
                     "calendar" -> calState.tone

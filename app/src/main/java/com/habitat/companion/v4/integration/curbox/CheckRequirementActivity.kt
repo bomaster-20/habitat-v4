@@ -42,17 +42,21 @@ import com.habitat.companion.v4.app.MainActivity
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.theme.HabitatTheme
 import com.habitat.companion.v4.core.design.theme.tabular
-import com.habitat.companion.v4.core.domain.friction.BluntQuotePool
-import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.curbox.CurboxMode
+import com.habitat.companion.v4.core.domain.curbox.SpendPhase
+import com.habitat.companion.v4.core.domain.curbox.TwoPhaseSpendCoordinator
 import com.habitat.companion.v4.core.domain.repository.SpendResult
+import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
- * Lane 1 exported, permissionless unlock condition activity launched by Curbox for result.
- * Defaults to RESULT_CANCELED. Validates action, callingPackage, condition_id, request_id,
- * and 10m elapsed window before returning RESULT_OK after an atomic Room debit.
+ * Option 3 exported, permissionless unlock condition activity matching CURBOX_API.md v7 & :apitester.
+ * Action: neth.iecal.curbox.api.CHECK_UNLOCK_CONDITION
+ * Extras: condition_id, request_id (NO group ID / package / duration are sent by Curbox).
+ * Result: RESULT_OK with Intent().putExtra("request_id", requestId), or RESULT_CANCELED.
+ * Note: Curbox does NOT accept a custom duration back — Curbox uses its Warning Screen interval.
  */
 class CheckRequirementActivity : ComponentActivity() {
     private var launchedElapsedMs: Long = 0L
@@ -63,72 +67,80 @@ class CheckRequirementActivity : ComponentActivity() {
         launchedElapsedMs = SystemClock.elapsedRealtime()
         enableEdgeToEdge()
 
-        val app = application as? HabitatApplication
-        if (app == null) {
-            finish()
-            return
-        }
+        val app = application as? HabitatApplication ?: run { finish(); return }
         val settings = runBlocking { app.container.settingsRepository.settings.first() }
+        val isDryRunPreview = intent?.action != CurboxBinderClient.ACTION_CHECK_UNLOCK &&
+            intent?.getBooleanExtra(EXTRA_DRY_RUN_PREVIEW, false) == true &&
+            (callingPackage == null || callingPackage == packageName)
+
         val conditionId = intent?.getStringExtra(EXTRA_CONDITION_ID)
         val requestId = intent?.getStringExtra(EXTRA_REQUEST_ID)
         val expectedCaller = settings.selectedCurboxPackage
 
-        val valid = intent?.action == CurboxBinderClient.ACTION_CHECK_UNLOCK &&
+        val validReal = intent?.action == CurboxBinderClient.ACTION_CHECK_UNLOCK &&
             !expectedCaller.isNullOrBlank() &&
             callingPackage == expectedCaller &&
             conditionId != null &&
             conditionId == settings.curboxUnlockConditionId &&
             CONDITION_ID_REGEX.matches(conditionId) &&
-            requestId != null &&
-            requestId.isNotEmpty() &&
+            !requestId.isNullOrEmpty() &&
             requestId.length <= 100
 
-        val safeRequestId = requestId?.takeIf { valid } ?: run {
+        if (!isDryRunPreview && !validReal) {
             finish()
             return
         }
 
-        val quoteSeed = safeRequestId.hashCode()
+        val safeRequestId = requestId.orEmpty()
         setContent {
-            val liveSettings by app.container.settingsRepository.settings.collectAsStateWithLifecycle(
-                initialValue = settings,
-            )
-            val balance by app.container.timeBankRepository.summary.collectAsStateWithLifecycle(
-                initialValue = com.habitat.companion.v4.core.domain.timebank.TimeBankSummary(),
-            )
+            val liveSettings by app.container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = settings)
+            val balance by app.container.timeBankRepository.summary.collectAsStateWithLifecycle(initialValue = TimeBankSummary())
             HabitatTheme(config = liveSettings.themeConfig) {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    UnlockCheckContent(
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    UnlockGateContent(
                         balanceMinutes = balance.balanceMinutes,
-                        confession = remember(quoteSeed) { BluntQuotePool.confessionFor(quoteSeed) },
-                        realityCheck = remember(quoteSeed) { BluntQuotePool.realityCheckFor(quoteSeed) },
-                        onApproveMinutes = { mins, reportError ->
+                        targetLabel = if (isDryRunPreview) "Dry-Run Preview (0m spent)" else "Curbox Locked Group",
+                        isDryRun = isDryRunPreview,
+                        onApprove = { mins, reportError ->
+                            if (isDryRunPreview) {
+                                setResult(Activity.RESULT_CANCELED)
+                                finish()
+                                return@UnlockGateContent
+                            }
                             if (SystemClock.elapsedRealtime() - launchedElapsedMs > MAX_ELAPSED_MS) {
                                 reportError("Attempt expired (>10m). Retry from Curbox.")
-                                return@UnlockCheckContent
+                                return@UnlockGateContent
                             }
+                            val tx = TwoPhaseSpendCoordinator.begin("curbox:$safeRequestId", mins)
                             when (
                                 val res = app.container.timeBankRepository.spendForUnlock(
                                     minutes = mins,
-                                    label = "Curbox unlock ($conditionId)",
-                                    idempotencyKey = "curbox:$requestId",
+                                    label = "Curbox unlock (${liveSettings.curboxUnlockConditionId})",
+                                    idempotencyKey = tx.txId,
                                 )
                             ) {
                                 is SpendResult.Approved -> {
-                                    setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_REQUEST_ID, requestId))
-                                    finish()
+                                    val committed = TwoPhaseSpendCoordinator.resolveFromCurboxResult(tx, "OK")
+                                    if (committed.phase == SpendPhase.COMMITTED) {
+                                        app.container.curboxRepository.startLocalUnlockTimer(
+                                            minutes = mins,
+                                            label = "Curbox Unlock Key",
+                                            mode = CurboxMode.UNLOCK_PROVIDER,
+                                            backupFocusGroupId = null,
+                                        )
+                                        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_REQUEST_ID, safeRequestId))
+                                        finish()
+                                    } else {
+                                        reportError(committed.note)
+                                    }
                                 }
-                                is SpendResult.InsufficientBalance -> {
+                                is SpendResult.InsufficientBalance ->
                                     reportError("Need ${res.requiredMinutes}m, have ${res.balanceMinutes}m.")
-                                }
                                 is SpendResult.Rejected -> reportError(res.reason)
                             }
                         },
                         onEarnFirst = {
-                            startActivity(Intent(this, MainActivity::class.java))
+                            if (!isDryRunPreview) startActivity(Intent(this, MainActivity::class.java))
                             setResult(Activity.RESULT_CANCELED)
                             finish()
                         },
@@ -145,6 +157,7 @@ class CheckRequirementActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CONDITION_ID = "condition_id"
         const val EXTRA_REQUEST_ID = "request_id"
+        const val EXTRA_DRY_RUN_PREVIEW = "habitat_dry_run_preview"
         private const val MAX_ELAPSED_MS = 10L * 60L * 1_000L
         private val CONDITION_ID_REGEX = Regex("[A-Za-z0-9_.]{1,100}")
     }
@@ -152,11 +165,11 @@ class CheckRequirementActivity : ComponentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UnlockCheckContent(
+private fun UnlockGateContent(
     balanceMinutes: Int,
-    confession: String,
-    realityCheck: String,
-    onApproveMinutes: suspend (Int, (String) -> Unit) -> Unit,
+    targetLabel: String,
+    isDryRun: Boolean,
+    onApprove: suspend (Int, (String) -> Unit) -> Unit,
     onEarnFirst: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -172,28 +185,36 @@ private fun UnlockCheckContent(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Time Bank Unlock Check", style = MaterialTheme.typography.headlineMedium)
+        Text(
+            text = if (isDryRun) "Unlock Gate Preview" else "Unlock Gate",
+            style = MaterialTheme.typography.headlineMedium,
+        )
         HabitatSurfaceCard(useContainerHigh = true) {
-            Text(confession, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(6.dp))
-            Text(realityCheck, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(targetLabel, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Runs a continuous timer even with screen off, with a 60s warning before expiry. " +
+                    "Curbox enforces the unlock interval set in its Warning Screen (the API does not accept a custom duration back).",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         HabitatSurfaceCard {
-            Text("Available balance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                text = "${balanceMinutes}m",
-                style = MaterialTheme.typography.headlineLarge.tabular(),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+            Text("Bum Time Balance", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${balanceMinutes}m", style = MaterialTheme.typography.headlineLarge.tabular(), color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(5, 10, 15).forEach { mins ->
+                listOf(5, 15, 30, 60).forEach { mins ->
                     FilterChip(
                         selected = selectedMins == mins,
                         onClick = { selectedMins = mins; errorMsg = null },
-                        label = { Text("Spend ${mins}m", style = MaterialTheme.typography.labelLarge.tabular()) },
+                        label = { Text("${mins}m", style = MaterialTheme.typography.labelLarge.tabular()) },
                     )
                 }
+            }
+            if (balanceMinutes < selectedMins && !isDryRun) {
+                Spacer(Modifier.height(6.dp))
+                Text("Not enough Bum Time. 0m will be deducted.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             errorMsg?.let { msg ->
                 Spacer(Modifier.height(8.dp))
@@ -201,30 +222,21 @@ private fun UnlockCheckContent(
             }
         }
         Button(
-            enabled = !busy && balanceMinutes >= selectedMins,
+            enabled = !busy && (isDryRun || balanceMinutes >= selectedMins),
             onClick = {
                 busy = true
                 errorMsg = null
                 scope.launch {
-                    onApproveMinutes(selectedMins) { err ->
-                        errorMsg = err
-                        busy = false
-                    }
+                    onApprove(selectedMins) { err -> errorMsg = err; busy = false }
                 }
             },
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("unlock_spend_button"),
+            modifier = Modifier.fillMaxWidth().testTag("unlock_spend_button"),
         ) {
-            Text("Spend ${selectedMins}m & Unlock")
+            Text(if (isDryRun) "Close Preview (0m spent)" else "Spend & Unlock (${selectedMins}m)")
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onEarnFirst, modifier = Modifier.weight(1f)) {
-                Text("Earn first")
-            }
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                Text("Stay locked")
-            }
+            OutlinedButton(onClick = onEarnFirst, modifier = Modifier.weight(1f)) { Text("Earn First") }
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f).testTag("unlock_cancel_button")) { Text("Cancel") }
         }
     }
 }

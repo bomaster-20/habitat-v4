@@ -23,6 +23,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import com.habitat.companion.v4.core.data.db.curbox.CurboxTamperDao
+import com.habitat.companion.v4.core.domain.curbox.RealTeethPolicyEngine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -40,6 +43,7 @@ class TimeBankRepositoryImpl(
     private val appMetaDao: AppMetaDao,
     private val settingsRepository: SettingsRepository? = null,
     private val clock: HabitatClock,
+    private val tamperDao: CurboxTamperDao? = null,
 ) : TimeBankRepository {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -107,6 +111,10 @@ class TimeBankRepositoryImpl(
     ): Boolean {
         if (minutes <= 0) return false
         val ts = resolveNow(nowEpochMs)
+        if (type == TimeBankEntryType.EARN) {
+            val enf = currentTamperEnforcement(ts)
+            if (enf.pauseEarning) return false
+        }
         return database.runInHabitatTransaction {
             val rowId = timeBankDao.insertIgnore(
                 TimeBankLedgerEntity(
@@ -130,6 +138,10 @@ class TimeBankRepositoryImpl(
         if (minutes <= 0) return SpendResult.Rejected("Unlock duration must be at least 1 minute.")
         if (idempotencyKey.isBlank()) return SpendResult.Rejected("Missing idempotency key.")
         val ts = resolveNow(nowEpochMs)
+        val enf = currentTamperEnforcement(ts)
+        if (enf.freezeSpending) {
+            return SpendResult.Rejected(enf.summary)
+        }
         return database.runInHabitatTransaction {
             if (timeBankDao.findByIdempotencyKey(idempotencyKey) != null) {
                 return@runInHabitatTransaction SpendResult.Rejected("This unlock request was already processed.")
@@ -206,6 +218,47 @@ class TimeBankRepositoryImpl(
         }
     }
 
+    override suspend fun recordAuditEntry(
+        type: TimeBankEntryType,
+        label: String,
+        idempotencyKey: String,
+        nowEpochMs: Long,
+    ): Boolean {
+        val ts = resolveNow(nowEpochMs)
+        return database.runInHabitatTransaction {
+            val rowId = timeBankDao.insertIgnore(
+                TimeBankLedgerEntity(
+                    deltaMinutes = 0,
+                    type = type.name,
+                    label = label.trim().ifBlank { type.label },
+                    idempotencyKey = idempotencyKey,
+                    createdAtEpochMs = ts,
+                ),
+            )
+            rowId != -1L
+        }
+    }
+
+    private suspend fun currentTamperEnforcement(nowMs: Long): RealTeethPolicyEngine.TamperEnforcement {
+        val hasTamper = tamperDao?.observeActive()?.firstOrNull()?.isNotEmpty() == true
+        if (!hasTamper) return RealTeethPolicyEngine.evaluateTamperEnforcement(
+            com.habitat.companion.v4.core.domain.curbox.RealTeethPolicy.STANDARD,
+            hasActiveTamper = false,
+        )
+        val s = settingsRepository?.settings?.firstOrNull()
+        val effective = if (s != null) {
+            RealTeethPolicyEngine.resolveEffectivePolicy(
+                s.realTeethPolicy,
+                s.pendingRealTeethPolicy,
+                s.pendingRealTeethEffectiveAtMs,
+                nowMs,
+            ).activePolicy
+        } else {
+            com.habitat.companion.v4.core.domain.curbox.RealTeethPolicy.STRICT
+        }
+        return RealTeethPolicyEngine.evaluateTamperEnforcement(effective, hasActiveTamper = true)
+    }
+
     private suspend fun clearSessionLocked(nowEpochMs: Long) {
         appMetaDao.upsert(AppMetaEntity(KEY_ACTIVE_UNLOCK_SESSION, "", nowEpochMs))
     }
@@ -216,5 +269,10 @@ class TimeBankRepositoryImpl(
 
     companion object {
         const val KEY_ACTIVE_UNLOCK_SESSION = "active_unlock_session_json"
+        const val KEY_UNLOCK_TIMER_JSON = "curbox_unlock_timer_json"
+        const val KEY_STREAK_WIPED_DATE = "curbox_streak_wiped_date"
+        const val KEY_BASELINE_SNAPSHOT_JSON = "curbox_baseline_snapshot_json"
+        const val KEY_WATCHED_PACKAGES_JSON = "curbox_watched_packages_json"
+        const val KEY_PENDING_SPEND_JSON = "curbox_pending_spend_json"
     }
 }

@@ -33,6 +33,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -57,7 +61,9 @@ import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
 import com.habitat.companion.v4.core.design.theme.HabitatTheme
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
-import com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus
+import com.habitat.companion.v4.core.domain.curbox.CurboxDualModeEngine
+import com.habitat.companion.v4.core.domain.integrations.IntegrationState
+import com.habitat.companion.v4.core.domain.integrations.IntegrationStateResolver
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
 import com.habitat.companion.v4.core.domain.model.TabGestureAction
@@ -65,6 +71,7 @@ import com.habitat.companion.v4.core.domain.proof.ProofTier
 import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
 import com.habitat.companion.v4.feature.calendar.CalendarViewModel
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,9 +120,15 @@ private fun HabitatRootApp(container: AppContainer) {
     var commandSeq by remember { mutableIntStateOf(0) }
     var settingsSeq by remember { mutableIntStateOf(0) }
     val appScope = rememberCoroutineScope()
-    val undoController = remember(container.singleFlight, appScope) {
-        HabitatUndoController(container.singleFlight, appScope)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, container) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) appScope.launch { container.curboxRepository.rebindOnResume() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
+    val undoController = remember(container.singleFlight, appScope) { HabitatUndoController(container.singleFlight, appScope) }
 
     val openFloatingProof: (String?, ProofTier?) -> Unit = remember {
         { title, tier -> floatingProofTitle = title; floatingProofTier = tier; floatingProofOpen = true }
@@ -185,19 +198,16 @@ private fun HabitatRootApp(container: AppContainer) {
     )
     val tasksReady = remember(context) { ContextCompat.checkSelfPermission(context, "org.tasks.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED }
     val calendarReady = remember(context) { container.calendarRepository.hasReadPermission() }
-    val inlineStatus = remember(curbox, bank, tasksReady, calendarReady, settings.themeConfig.statusClusterMode, settings.themeConfig.playfulVibesEnabled) {
+    val inlineStatus = remember(curbox, bank, tasksReady, calendarReady, settings.curboxMode, settings.themeConfig.statusClusterMode, settings.themeConfig.playfulVibesEnabled) {
+        val resolvedCurbox = IntegrationStateResolver.resolveCurbox(curbox.connection.status, curbox.connection.isGranted, curbox.connection.isBound, curbox.integrityReport.hasTamper, curbox.activeUnlockEndsAtMs > 0L, curbox.unlockConditionRegistered, settings.curboxMode)
         HabitatInlineStatusData(
-            isFocusing = curbox.focusState.active,
+            isFocusing = CurboxDualModeEngine.isActuallyBlocking(curbox.focusState),
             focusEndsAtEpochMs = curbox.focusState.endsAtEpochMs.takeIf { it > 0L },
-            unlockEndsAtEpochMs = bank.activeSession?.endsAtEpochMs,
-            bankMinutes = bank.balanceMinutes,
-            todayActiveMinutes = bank.earnedTodayMinutes,
-            curboxReady = curbox.connection.status == CurboxConnectionStatus.CONNECTED,
-            geminiReady = container.proofRepository.hasApiKey(),
-            tasksOrgReady = tasksReady,
-            calendarReady = calendarReady,
-            mode = settings.themeConfig.statusClusterMode,
-            playfulVibesEnabled = settings.themeConfig.playfulVibesEnabled,
+            unlockEndsAtEpochMs = curbox.activeUnlockEndsAtMs.takeIf { it > 0L } ?: bank.activeSession?.endsAtEpochMs,
+            bankMinutes = bank.balanceMinutes, todayActiveMinutes = bank.earnedTodayMinutes,
+            curboxReady = resolvedCurbox is IntegrationState.Connected || resolvedCurbox is IntegrationState.PendingExternalDelay,
+            geminiReady = container.proofRepository.hasApiKey(), tasksOrgReady = tasksReady, calendarReady = calendarReady,
+            mode = settings.themeConfig.statusClusterMode, playfulVibesEnabled = settings.themeConfig.playfulVibesEnabled,
             onRoastMessage = { msg -> undoController.showMessage(msg) },
             onTapStatus = { navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true } },
             onTapHeatmap = { heatmapOpen = true },

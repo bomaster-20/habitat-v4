@@ -39,12 +39,28 @@ object TwoPhaseSpendCoordinator {
                 tx.copy(phase = SpendPhase.COMMITTED, note = "Confirmed unlock")
             upper.contains("DELAY") || upper.contains("PENDING") || upper.contains("COOLDOWN") ->
                 tx.copy(phase = SpendPhase.PENDING_DELAY, note = "Held behind Curbox change delay")
-            upper.contains("UNKNOWN_COMMAND") || upper.contains("NOT_AUTHORIZED") || upper.contains("ERROR") || upper.contains("FAIL") ->
-                tx.copy(phase = SpendPhase.ROLLED_BACK, note = "Curbox rejected ($resp) — refunded")
-            else -> tx.copy(phase = SpendPhase.ROLLED_BACK, note = "Unrecognized reply ($resp) — refunded")
+            upper == "DENIED" || upper == "FAILED" || upper.startsWith("ERR:") ||
+                upper.contains("UNKNOWN_COMMAND") || upper.contains("NOT_AUTHORIZED") ||
+                upper.contains("ERROR") || upper.contains("FAIL") ->
+                tx.copy(phase = SpendPhase.ROLLED_BACK, note = "Curbox rejected (${redactWireText(resp)}) — refunded")
+            else -> tx.copy(phase = SpendPhase.ROLLED_BACK, note = "Unrecognized reply (${redactWireText(resp)}) — refunded")
         }
     }
 
     fun deductedMinutes(tx: SpendTransaction): Int =
         if (tx.phase == SpendPhase.COMMITTED) tx.minutes else 0
+
+    fun redactWireText(raw: String): String {
+        var out = raw
+        out = BEARER_REGEX.replace(out, "Bearer [REDACTED]")
+        out = REQUEST_ID_REGEX.replace(out, "request_id=[REDACTED]")
+        out = GOOGLE_KEY_REGEX.replace(out, "[REDACTED]")
+        out = HEADER_KEY_REGEX.replace(out, "x-goog-api-key=[REDACTED]")
+        return out
+    }
+
+    private val BEARER_REGEX = Regex("""Bearer\s+[A-Za-z0-9._\-]+""", RegexOption.IGNORE_CASE)
+    private val REQUEST_ID_REGEX = Regex("""request_id=[A-Za-z0-9._\-]+""", RegexOption.IGNORE_CASE)
+    private val GOOGLE_KEY_REGEX = Regex("""AIza[0-9A-Za-z_\-]{12,}""")
+    private val HEADER_KEY_REGEX = Regex("""x-goog-api-key[:=]\s*[^\s,;]+""", RegexOption.IGNORE_CASE)
 }

@@ -49,6 +49,38 @@ object CurboxCommandGuard {
         }
     }
 
+    /**
+     * Strictly scoped v7+ restore validator: SAVE_FOCUS_GROUP is ONLY allowed when restoring a
+     * non-weakening superset of a snapshotted Focus Group baseline.
+     */
+    fun requireBaselineRestore(
+        apiVersion: Int,
+        baseline: CurboxFocusGroupDetail,
+        restorePayload: CurboxFocusGroupDetail,
+    ) {
+        if (!supportsPomodoroAndDetails(apiVersion)) {
+            throw SecurityException("Baseline restore requires Curbox API v7+.")
+        }
+        if (baseline.id.isBlank() || restorePayload.id != baseline.id) {
+            throw SecurityException("Restore group ID mismatch.")
+        }
+        val basePkgs = baseline.packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val nextPkgs = restorePayload.packages.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val baseWebs = baseline.websites.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        val nextWebs = restorePayload.websites.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
+        if (!nextPkgs.containsAll(basePkgs) || !nextWebs.containsAll(baseWebs)) {
+            throw SecurityException("Weakening restore payload rejected: missing baseline apps/websites.")
+        }
+        if (restorePayload.blockMode != baseline.blockMode) {
+            throw SecurityException("Weakening restore payload rejected: blockMode mismatch.")
+        }
+        if (!baseline.exitable && restorePayload.exitable) {
+            throw SecurityException("Weakening restore payload rejected: cannot flip exitable to true.")
+        }
+    }
+
+    const val CMD_SAVE_FOCUS_GROUP_INTERNAL = "SAVE_FOCUS_GROUP"
+
     fun supportsUnlockConditions(apiVersion: Int): Boolean = apiVersion >= 3
     fun supportsExactFocusEnd(apiVersion: Int): Boolean = apiVersion >= 4
     fun supportsUsageHistory(apiVersion: Int): Boolean = apiVersion >= 5

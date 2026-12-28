@@ -23,6 +23,8 @@ data class CurboxConnectionState(
     val selectedPackage: String? = null,
     val apiVersion: Int = 0,
     val isGranted: Boolean = false,
+    val isBound: Boolean = false,
+    val isBinderAlive: Boolean = false,
     val installations: List<CurboxInstallation> = emptyList(),
     val statusNote: String? = null,
 )
@@ -136,4 +138,74 @@ data class CurboxTamperAlert(
     val callout: String,
     val detectedAtEpochMs: Long,
     val dismissed: Boolean = false,
+)
+
+@Serializable
+enum class CurboxMode(val label: String, val pillLabel: String) {
+    UNLOCK_PROVIDER("Unlock Key (Primary)", "Option 3 · Unlock Key"),
+    FOCUS_BACKUP("Focus Backup", "Option 2 · Backup Focus"),
+}
+
+@Serializable
+enum class RealTeethPolicy(val label: String, val summary: String) {
+    STANDARD("Standard", "Pauses Bum Time earning on tamper until restored or re-baselined."),
+    STRICT("Strict", "Pauses earning, freezes spending, and wipes today's streak on tamper."),
+}
+
+@Serializable
+enum class CurboxTamperKind {
+    GROUP_MISSING,
+    GROUP_DRIFT,
+    GROUP_DISABLED,
+    UNAPPROVED_USAGE,
+}
+
+@Serializable
+data class CurboxUnlockKeyInfo(
+    val packageName: String,
+    val id: String,
+    val label: String,
+    val activityName: String,
+    val signingCertificates: List<String> = emptyList(),
+)
+
+@Serializable
+data class CurboxDriftFinding(
+    val kind: CurboxTamperKind,
+    val groupId: String,
+    val groupName: String,
+    val summary: String,
+    val removedPackages: List<String> = emptyList(),
+    val removedWebsites: List<String> = emptyList(),
+    val extraUsageMinutesByPackage: Map<String, Int> = emptyMap(),
+    val canAutoRestore: Boolean = false,
+)
+
+@Serializable
+data class CurboxBaselineSnapshot(
+    val capturedAtEpochMs: Long = 0L,
+    val focusGroups: List<CurboxFocusGroupDetail> = emptyList(),
+    val appBlockerGroups: List<CurboxGroupCountSummary> = emptyList(),
+    val watchedPackages: List<String> = emptyList(),
+    val watchedUsageDate: String = "",
+    val watchedUsageMsByPackage: Map<String, Long> = emptyMap(),
+)
+
+@Serializable
+data class CurboxIntegrityReport(
+    val status: String = "UNCONFIGURED",
+    val checkedAtEpochMs: Long = 0L,
+    val totalAppsWatched: Int = 0,
+    val totalSitesWatched: Int = 0,
+    val findings: List<CurboxDriftFinding> = emptyList(),
+) {
+    val hasTamper: Boolean get() = findings.isNotEmpty()
+}
+
+@Serializable
+data class CurboxWireLogEntry(
+    val timestampEpochMs: Long,
+    val command: String,
+    val argsSummary: String,
+    val response: String,
 )

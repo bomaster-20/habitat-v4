@@ -80,4 +80,31 @@ object IntegrationStateResolver {
         !hasWrite -> IntegrationState.BoundIdle("Read-only ($count)")
         else -> IntegrationState.Connected("$count calendars")
     }
+
+    fun resolveCurbox(
+        status: com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus,
+        isGranted: Boolean,
+        isBound: Boolean,
+        hasTamper: Boolean,
+        activeUnlock: Boolean,
+        unlockKeyRegistered: Boolean,
+        mode: com.habitat.companion.v4.core.domain.curbox.CurboxMode,
+    ): IntegrationState = when {
+        hasTamper -> IntegrationState.Fault("TAMPER", "Baseline drift or unapproved usage")
+        status == com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.NOT_INSTALLED ->
+            IntegrationState.NotInstalled
+        status == com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.PICK_INSTALLATION ->
+            IntegrationState.NeedsPermission("Choose Release or Debug")
+        status == com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.PERMISSION_NEEDED || !isGranted ->
+            IntegrationState.NeedsPermission("Grant Curbox API")
+        status == com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.BINDER_DIED ->
+            IntegrationState.Fault("BINDER", "Disconnected — rebind")
+        status == com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.CONNECTING || !isBound ->
+            IntegrationState.BoundIdle("Binding...")
+        activeUnlock ->
+            IntegrationState.PendingExternalDelay("Unlocked")
+        mode == com.habitat.companion.v4.core.domain.curbox.CurboxMode.UNLOCK_PROVIDER && !unlockKeyRegistered ->
+            IntegrationState.BoundIdle("Register unlock key")
+        else -> IntegrationState.Connected(mode.pillLabel)
+    }
 }

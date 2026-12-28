@@ -3,8 +3,12 @@ package com.habitat.companion.v4.feature.ledger
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.habitat.companion.v4.core.domain.curbox.CurboxMode
+import com.habitat.companion.v4.core.domain.curbox.SpendPhase
+import com.habitat.companion.v4.core.domain.curbox.TwoPhaseSpendCoordinator
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.proof.ProofStatus
+import com.habitat.companion.v4.core.domain.repository.CurboxRepository
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.RefundResult
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
@@ -20,8 +24,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class LedgerFilter(val label: String) {
@@ -46,6 +50,7 @@ class LedgerViewModel(
     private val timeBankRepository: TimeBankRepository,
     private val settingsRepository: SettingsRepository,
     proofRepository: ProofRepository,
+    private val curboxRepository: CurboxRepository? = null,
 ) : ViewModel() {
     private val filterFlow = MutableStateFlow(LedgerFilter.ALL)
     private val feedbackFlow = MutableStateFlow<String?>(null)
@@ -85,11 +90,20 @@ class LedgerViewModel(
 
     fun unlockMinutes(minutes: Int) {
         viewModelScope.launch {
-            val res = timeBankRepository.spendForUnlock(
-                minutes = minutes,
-                label = "Quick Unlock (${minutes}m)",
-                idempotencyKey = "unlock_${System.currentTimeMillis()}_$minutes",
-            )
+            val mode = settingsRepository.settings.first().curboxMode
+            val res = if (mode == CurboxMode.FOCUS_BACKUP && curboxRepository != null) {
+                curboxRepository.spendAndUnlockBackupMode(minutes, "Bum Time (${minutes}m)")
+            } else {
+                val tx = TwoPhaseSpendCoordinator.begin("unlock_${System.currentTimeMillis()}_$minutes", minutes)
+                val spend = timeBankRepository.spendForUnlock(minutes, "Quick Unlock (${minutes}m)", tx.txId)
+                if (spend is SpendResult.Approved) {
+                    val settled = TwoPhaseSpendCoordinator.resolveFromCurboxResult(tx, "OK")
+                    if (settled.phase == SpendPhase.COMMITTED) {
+                        curboxRepository?.startLocalUnlockTimer(minutes, "Bum Time Unlock", CurboxMode.UNLOCK_PROVIDER, null)
+                    }
+                }
+                spend
+            }
             feedbackFlow.value = when (res) {
                 is SpendResult.Approved -> "Unlocked ${minutes}m! Balance: ${res.remainingBalance}m."
                 is SpendResult.InsufficientBalance -> "Need ${res.requiredMinutes - res.balanceMinutes}m more."
@@ -100,7 +114,8 @@ class LedgerViewModel(
 
     fun earlyRelock() {
         viewModelScope.launch {
-            feedbackFlow.value = when (val res = timeBankRepository.refundEarlyRelock()) {
+            val res = curboxRepository?.cancelUnlockAndRelock() ?: timeBankRepository.refundEarlyRelock()
+            feedbackFlow.value = when (res) {
                 is RefundResult.Refunded -> "Re-locked! Refunded +${res.minutesRefunded}m (balance ${res.newBalance}m)."
                 is RefundResult.AlreadyRefundedOrNone -> res.reason
             }
@@ -126,10 +141,11 @@ class LedgerViewModel(
             timeBankRepository: TimeBankRepository,
             settingsRepository: SettingsRepository,
             proofRepository: ProofRepository,
+            curboxRepository: CurboxRepository? = null,
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                LedgerViewModel(timeBankRepository, settingsRepository, proofRepository) as T
+                LedgerViewModel(timeBankRepository, settingsRepository, proofRepository, curboxRepository) as T
         }
     }
 }

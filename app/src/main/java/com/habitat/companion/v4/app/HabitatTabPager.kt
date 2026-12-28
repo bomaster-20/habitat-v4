@@ -99,7 +99,7 @@ fun HabitatTabPager(
     }
 
     val ledgerVm: LedgerViewModel = viewModel(
-        factory = LedgerViewModel.factory(container.timeBankRepository, container.settingsRepository, container.proofRepository),
+        factory = LedgerViewModel.factory(container.timeBankRepository, container.settingsRepository, container.proofRepository, container.curboxRepository),
     )
     val calendarVm: CalendarViewModel = viewModel(
         factory = CalendarViewModel.factory(container.calendarRepository, container.settingsRepository, container.clock, container.singleFlight),

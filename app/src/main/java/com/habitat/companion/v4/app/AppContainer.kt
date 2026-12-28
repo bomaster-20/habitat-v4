@@ -70,6 +70,7 @@ class AppContainer(context: Context) {
         appMetaDao = database.appMetaDao(),
         settingsRepository = settingsRepository,
         clock = clock,
+        tamperDao = database.curboxTamperDao(),
     )
     val secretVault: SecretVault = LocalSecretVault(appContext)
     val proofPhotoStore: ProofPhotoStore = ProofPhotoStore(appContext)
@@ -90,8 +91,11 @@ class AppContainer(context: Context) {
         database = database,
         baselineDao = database.curboxBaselineDao(),
         tamperDao = database.curboxTamperDao(),
+        appMetaDao = database.appMetaDao(),
+        timeBankRepository = timeBankRepository,
         settingsRepository = settingsRepository,
         notifier = tamperNotifier,
+        clock = clock,
     )
     val tasksOrgBridgeImpl: TasksOrgBridgeImpl = TasksOrgBridgeImpl(appContext, clock)
     val tasksOrgBridge: TasksOrgBridge = tasksOrgBridgeImpl

@@ -22,6 +22,19 @@
 -keepclasseswithmembers class com.habitat.companion.v4.core.domain.curbox.** { kotlinx.serialization.KSerializer serializer(...); }
 -keep class com.habitat.companion.v4.core.domain.curbox.**$$serializer { *; }
 -keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.core.domain.curbox.** { *; }
+-keepclassmembers enum com.habitat.companion.v4.core.domain.curbox.** {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Keep Curbox integration serializers, exported Activity/Service, and AIDL IPC stubs
+-keepclassmembers class com.habitat.companion.v4.integration.curbox.** { *** Companion; }
+-keepclasseswithmembers class com.habitat.companion.v4.integration.curbox.** { kotlinx.serialization.KSerializer serializer(...); }
+-keep class com.habitat.companion.v4.integration.curbox.**$$serializer { *; }
+-keep @kotlinx.serialization.Serializable class com.habitat.companion.v4.integration.curbox.** { *; }
+-keep class com.habitat.companion.v4.integration.curbox.CheckRequirementActivity { *; }
+-keep class com.habitat.companion.v4.integration.curbox.HabitatCompanionService { *; }
+-keep class neth.iecal.curbox.api.** { *; }
 
 -keepclassmembers class com.habitat.companion.v4.core.domain.timebank.** { *** Companion; }
 -keepclasseswithmembers class com.habitat.companion.v4.core.domain.timebank.** { kotlinx.serialization.KSerializer serializer(...); }

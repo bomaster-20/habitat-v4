@@ -5,11 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.Bundle
-import android.os.DeadObjectException
 import android.os.IBinder
 import android.os.RemoteException
 import com.habitat.companion.v4.core.domain.curbox.CurboxCommandGuard
+import com.habitat.companion.v4.core.domain.curbox.CurboxFocusGroupDetail
 import com.habitat.companion.v4.core.domain.curbox.CurboxInstallation
+import com.habitat.companion.v4.core.domain.curbox.CurboxWireLogEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import neth.iecal.curbox.api.ICurboxApi
@@ -24,14 +25,16 @@ sealed interface BinderEvent {
 }
 
 /**
- * Low-level Binder transport wrapper around Curbox AIDL v7.
- * All Binder calls run on Dispatchers.IO and catch RemoteException / DeadObjectException.
+ * Low-level Binder transport wrapping Curbox AIDL v7 and routing ALL RPCs through
+ * [SingleFlightBinderClient] (single-flight mutex, preflight check, wire ring buffer).
  */
 class CurboxBinderClient(
-    private val context: Context,
+    context: Context,
+    nowEpochMsProvider: () -> Long,
     private val onEvent: (BinderEvent) -> Unit,
 ) {
     private val appContext = context.applicationContext
+    private val singleFlight = SingleFlightBinderClient(nowEpochMsProvider = nowEpochMsProvider)
 
     @Volatile
     private var api: ICurboxApi? = null
@@ -51,6 +54,7 @@ class CurboxBinderClient(
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             api = ICurboxApi.Stub.asInterface(service)
+            listenerRegistered = false
             onEvent(BinderEvent.Connected(name.packageName))
         }
 
@@ -87,7 +91,7 @@ class CurboxBinderClient(
     }
 
     fun connect(packageName: String): Boolean {
-        if (bindingRequested && boundPackage == packageName) return true
+        if (bindingRequested && boundPackage == packageName && isBinderAlive()) return true
         if (bindingRequested) disconnect()
         boundPackage = packageName
         return try {
@@ -107,6 +111,12 @@ class CurboxBinderClient(
         }
     }
 
+    fun rebindIfNeeded(preferredPackage: String?): Boolean {
+        val pkg = preferredPackage?.takeIf { it.isNotBlank() } ?: boundPackage ?: return false
+        if (isBound() && isBinderAlive() && boundPackage == pkg) return true
+        return connect(pkg)
+    }
+
     fun disconnect() {
         val remote = api
         if (remote != null && listenerRegistered) {
@@ -121,46 +131,51 @@ class CurboxBinderClient(
         api = null
     }
 
-    suspend fun apiVersion(): Int? = ioCall { it.apiVersion() }
+    fun isBound(): Boolean = bindingRequested && api != null
+    fun isBinderAlive(): Boolean = api?.asBinder()?.isBinderAlive == true
+    fun currentBoundPackage(): String? = boundPackage
+    fun wireLogs(): List<CurboxWireLogEntry> = singleFlight.wireHistory()
 
-    suspend fun isGranted(): Boolean? = ioCall { it.isGranted }
-
-    suspend fun query(state: String): String? = ioCall { it.query(state) }
-
-    suspend fun list(kind: String): String? = ioCall { it.list(kind) }
+    suspend fun apiVersion(): Int? = singleFlight.apiVersion(api)
+    suspend fun isGranted(): Boolean = singleFlight.preflightGranted(api)
+    suspend fun query(state: String): String? = singleFlight.queryRaw(api, state)
+    suspend fun queryJsonStrings(state: String): Map<String, String> = singleFlight.queryJsonStrings(api, state)
+    suspend fun list(kind: String): String? = singleFlight.listRaw(api, kind)
 
     suspend fun execute(command: String, args: Bundle, exitable: Boolean? = null): String? {
         CurboxCommandGuard.requirePermitted(command = command, exitable = exitable)
-        return ioCall { it.execute(command, args) }
+        return singleFlight.executeOnce(api, command, args)
+    }
+
+    suspend fun executeBaselineRestore(
+        apiVersion: Int,
+        baseline: CurboxFocusGroupDetail,
+        restorePayload: CurboxFocusGroupDetail,
+    ): String? {
+        CurboxCommandGuard.requireBaselineRestore(apiVersion, baseline, restorePayload)
+        val args = Bundle().apply {
+            putString("target", restorePayload.id)
+            putString("name", restorePayload.name)
+            putStringArrayList("apps", ArrayList(restorePayload.packages))
+            putStringArrayList("websites", ArrayList(restorePayload.websites))
+            putString("block_mode", restorePayload.blockMode)
+            putBoolean("exitable", restorePayload.exitable)
+        }
+        return singleFlight.executeOnce(api, CurboxCommandGuard.CMD_SAVE_FOCUS_GROUP_INTERNAL, args)
     }
 
     suspend fun ensureListenerRegistered(version: Int) {
         if (!CurboxCommandGuard.supportsListenersAndCompanion(version) || listenerRegistered) return
         val remote = api ?: return
+        if (!remote.asBinder().isBinderAlive) return
         withContext(Dispatchers.IO) {
             try {
-                remote.addListener(listener)
-                listenerRegistered = true
+                if (remote.isGranted) {
+                    remote.addListener(listener)
+                    listenerRegistered = true
+                }
             } catch (_: RemoteException) {
                 listenerRegistered = false
-            }
-        }
-    }
-
-    fun currentBoundPackage(): String? = boundPackage
-
-    private suspend fun <T> ioCall(block: (ICurboxApi) -> T): T? {
-        val remote = api ?: return null
-        return withContext(Dispatchers.IO) {
-            try {
-                block(remote)
-            } catch (_: DeadObjectException) {
-                api = null
-                listenerRegistered = false
-                onEvent(BinderEvent.Died)
-                null
-            } catch (_: RemoteException) {
-                null
             }
         }
     }

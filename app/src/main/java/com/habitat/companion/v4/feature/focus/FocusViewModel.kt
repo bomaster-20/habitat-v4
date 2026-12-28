@@ -151,13 +151,15 @@ class FocusViewModel(
 
     fun earlyRelockAndRefund() {
         viewModelScope.launch {
-            val res = timeBankRepository.refundEarlyRelock()
+            val res = curboxRepository.cancelUnlockAndRelock()
             val settings = settingsRepository.settings.first()
             when (res) {
                 is RefundResult.Refunded -> {
                     if (settings.earlyRelockSnapFocusEnabled) {
                         val snapGroup = settings.earlyRelockFocusGroupId ?: uiState.value.curbox.focusGroups.firstOrNull { it.exitable }?.id
-                        if (snapGroup != null) curboxRepository.startFocus(snapGroup, 15)
+                        if (snapGroup != null && settings.curboxMode != com.habitat.companion.v4.core.domain.curbox.CurboxMode.FOCUS_BACKUP) {
+                            curboxRepository.startFocus(snapGroup, 15)
+                        }
                     }
                     local.update {
                         it.copy(

@@ -9,6 +9,8 @@ enum class TimeBankEntryType(val label: String) {
     REFUND_EARLY_RELOCK("Early re-lock refund"),
     MICRO_BREAK_DRIP("Micro-break drip"),
     EXPIRED("Expired"),
+    AUDIT_TAMPER("Watchdog audit"),
+    WIPE_STREAK_TAMPER("Streak wiped (Strict)"),
     MANUAL_ADJUSTMENT_DEV("Dev adjustment"),
 }
 

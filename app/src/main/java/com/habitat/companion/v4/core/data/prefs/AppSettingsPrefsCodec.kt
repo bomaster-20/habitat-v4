@@ -188,6 +188,7 @@ internal object AppSettingsPrefsCodec {
         setOrRemove(p, K_EARLY_GROUP, settings.earlyRelockFocusGroupId)
         p[K_MODULES] = settings.enabledModules.map { it.name }.toSet()
         AppSettingsCalendarExtCodec.write(p, settings)
+        AppSettingsCurboxExtCodec.write(p, settings)
     }
 
     fun decode(prefs: Preferences): AppSettings {
@@ -265,5 +266,6 @@ internal object AppSettingsPrefsCodec {
             capAnkiMinutes = (prefs[K_CAP_ANKI] ?: AppSettings.DEFAULT_CAP_ANKI_MINUTES).coerceIn(10, 240),
             enabledModules = parseModules(prefs[K_MODULES]),
         ).let { AppSettingsCalendarExtCodec.applyTo(it, prefs) }
+            .let { AppSettingsCurboxExtCodec.applyTo(it, prefs) }
     }
 }
