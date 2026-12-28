@@ -170,30 +170,38 @@ internal fun StudioLivePreviewCard(
         border = BorderStroke(if (pulseActive) 2.dp else tokens.hairlineWidth, if (pulseActive) cs.primary else cs.primary.copy(alpha = 0.42f)),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable {
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable {
                     haptics.tick(); secretTaps = if (secretTaps >= 7) 1 else secretTaps + 1
                     if (secretTaps == 7) { haptics.milestone(); onBurstTrigger() }
-                }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("H-MATRIX · ${config.fontPairing.label.uppercase()}", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = cs.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                            repeat(7) { idx ->
-                                Box(Modifier.size(4.dp).clip(CircleShape).background(if (idx < secretTaps) cs.primary else cs.outlineVariant.copy(alpha = 0.25f)))
-                            }
+                },
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "H-MATRIX · ${config.fontPairing.label.uppercase()}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = cs.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(7) { idx ->
+                            Box(Modifier.size(4.dp).clip(CircleShape).background(if (idx < secretTaps) cs.primary else cs.outlineVariant.copy(alpha = 0.25f)))
                         }
                     }
-                    Text(config.heroCardPreset.label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    HabitatLiquidButton(onClick = onUndo, enabled = canUndo, outlined = true, modifier = Modifier.testTag("studio_preview_undo")) { Text("Undo", maxLines = 1, softWrap = false) }
-                    HabitatLiquidButton(onClick = onReset, outlined = true, modifier = Modifier.testTag("studio_preview_reset")) { Text("Reset", maxLines = 1, softWrap = false) }
-                    HabitatIconButton(
-                        onClick = onToggleVisible, idleIcon = Icons.Outlined.VisibilityOff, activeIcon = Icons.Outlined.Visibility,
-                        active = !visible, contentDescription = if (visible) "Hide live preview" else "Show live preview",
-                        motionKind = IconMotionKind.SPRING_POP, modifier = Modifier.testTag("studio_toggle_preview"),
-                    )
-                }
+                Text(config.heroCardPreset.label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HabitatLiquidButton(onClick = onUndo, enabled = canUndo, outlined = true, modifier = Modifier.weight(1f).testTag("studio_preview_undo")) { Text("Undo", maxLines = 1, softWrap = false) }
+                HabitatLiquidButton(onClick = onReset, outlined = true, modifier = Modifier.weight(1f).testTag("studio_preview_reset")) { Text("Reset", maxLines = 1, softWrap = false) }
+                HabitatIconButton(
+                    onClick = onToggleVisible, idleIcon = Icons.Outlined.VisibilityOff, activeIcon = Icons.Outlined.Visibility,
+                    active = !visible, contentDescription = if (visible) "Hide live preview" else "Show live preview",
+                    motionKind = IconMotionKind.SPRING_POP, modifier = Modifier.testTag("studio_toggle_preview"),
+                )
             }
             AnimatedVisibility(visible = visible) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

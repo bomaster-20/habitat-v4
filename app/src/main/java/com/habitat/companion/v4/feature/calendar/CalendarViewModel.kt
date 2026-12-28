@@ -3,16 +3,11 @@ package com.habitat.companion.v4.feature.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.habitat.companion.v4.core.domain.calendar.CalendarAccountInfo
 import com.habitat.companion.v4.core.domain.calendar.CalendarAgendaFormatter
-import com.habitat.companion.v4.core.domain.calendar.CalendarAgendaSection
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventDraft
 import com.habitat.companion.v4.core.domain.calendar.CalendarEventInstance
 import com.habitat.companion.v4.core.domain.calendar.CalendarViewMode
-import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.mvi.HabitatMviHost
-import com.habitat.companion.v4.core.domain.mvi.HabitatUiEffect
-import com.habitat.companion.v4.core.domain.mvi.HabitatUiIntent
 import com.habitat.companion.v4.core.domain.mvi.HabitatUndoAction
 import com.habitat.companion.v4.core.domain.repository.CalendarRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
@@ -25,71 +20,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
-data class CalendarUiState(
-    val settings: AppSettings = AppSettings(),
-    val viewMode: CalendarViewMode = CalendarViewMode.AGENDA,
-    val selectedDate: LocalDate = LocalDate.now(),
-    val today: LocalDate = LocalDate.now(),
-    val hasReadPermission: Boolean = false,
-    val hasWritePermission: Boolean = false,
-    val isLoading: Boolean = false,
-    val calendars: List<CalendarAccountInfo> = emptyList(),
-    val activeFilterCalendarId: Long? = null,
-    val events: List<CalendarEventInstance> = emptyList(),
-    val agendaSections: List<CalendarAgendaSection> = emptyList(),
-    val lastError: HabitatResult<*>? = null,
-    val editingEvent: CalendarEventInstance? = null,
-    val sheetOpen: Boolean = false,
-    val prefillTitle: String = "",
-    val prefillEntityType: String? = null,
-    val prefillEntityId: String? = null,
-    val prefillSourceList: String? = null,
-    val nowEpochMs: Long = 0L,
-) {
-    val writableCalendars: List<CalendarAccountInfo> get() = calendars.filter { it.isWritable }
-    val todayEvents: List<CalendarEventInstance>
-        get() = events.filter {
-            val d = if (it.isAllDay) Instant.ofEpochMilli(it.startEpochMs).atZone(java.time.ZoneOffset.UTC).toLocalDate()
-            else Instant.ofEpochMilli(it.startEpochMs).atZone(ZoneId.systemDefault()).toLocalDate()
-            d == today
-        }
-}
-
-sealed interface CalendarIntent : HabitatUiIntent {
-    data object Refresh : CalendarIntent
-    data object PermissionsChanged : CalendarIntent
-    data class SetViewMode(val mode: CalendarViewMode) : CalendarIntent
-    data class SelectDate(val date: LocalDate) : CalendarIntent
-    data object JumpToToday : CalendarIntent
-    data class ShiftPeriod(val delta: Int) : CalendarIntent
-    data class FilterCalendar(val calendarId: Long?) : CalendarIntent
-    data class ToggleAllDay(val show: Boolean) : CalendarIntent
-    data class OpenCreate(
-        val title: String = "",
-        val entityType: String? = null,
-        val entityId: String? = null,
-        val sourceList: String? = null,
-    ) : CalendarIntent
-    data class OpenEdit(val event: CalendarEventInstance) : CalendarIntent
-    data object CloseSheet : CalendarIntent
-    data class SaveDraft(val draft: CalendarEventDraft) : CalendarIntent
-    data class DeleteEvent(val event: CalendarEventInstance) : CalendarIntent
-    data class RescheduleByMinutes(val event: CalendarEventInstance, val deltaMinutes: Int) : CalendarIntent
-}
-
-sealed interface CalendarEffect : HabitatUiEffect {
-    data class Undo(val action: HabitatUndoAction) : CalendarEffect
-    data class Toast(val message: String) : CalendarEffect
-}
-
-/** MVI ViewModel for the full R/W Calendar tab & Today's Events projections. */
+/** MVI ViewModel for the full R/W Calendar tab & Voice Yap batch event creation. */
 class CalendarViewModel(
     private val calendarRepository: CalendarRepository,
     private val settingsRepository: SettingsRepository,
@@ -120,7 +57,8 @@ class CalendarViewModel(
             }
         }
         viewModelScope.launch {
-            calendarRepository.revision.collectLatest {
+            @Suppress("OPT_IN_USAGE")
+            calendarRepository.revision.debounce(300L).collectLatest {
                 if (_uiState.value.hasReadPermission) refreshInternal()
             }
         }
@@ -178,6 +116,7 @@ class CalendarViewModel(
                 it.copy(sheetOpen = false, editingEvent = null, prefillTitle = "", prefillEntityType = null, prefillEntityId = null, prefillSourceList = null)
             }
             is CalendarIntent.SaveDraft -> saveDraft(intent.draft)
+            is CalendarIntent.SaveBatchDrafts -> saveBatchDrafts(intent.drafts)
             is CalendarIntent.DeleteEvent -> deleteEvent(intent.event)
             is CalendarIntent.RescheduleByMinutes -> reschedule(intent.event, intent.deltaMinutes)
         }
@@ -217,16 +156,24 @@ class CalendarViewModel(
             singleFlight.runExclusive("cal_save") {
                 val res = if (draft.existingEventId != null && !draft.updateWholeSeries) {
                     calendarRepository.updateEvent(draft)
-                } else {
-                    calendarRepository.createEvent(draft.copy(existingEventId = null))
-                }
+                } else calendarRepository.createEvent(draft.copy(existingEventId = null))
                 if (res is HabitatResult.Ok) {
                     _uiState.update { it.copy(sheetOpen = false, editingEvent = null, lastError = null) }
                     _effects.trySend(CalendarEffect.Toast(if (draft.existingEventId == null) "Event added" else "Event updated"))
                     refreshInternal()
-                } else {
-                    _uiState.update { it.copy(lastError = res) }
-                }
+                } else _uiState.update { it.copy(lastError = res) }
+            }
+        }
+    }
+
+    private fun saveBatchDrafts(drafts: List<CalendarEventDraft>) {
+        if (drafts.isEmpty()) return
+        viewModelScope.launch {
+            singleFlight.runExclusive("cal_batch") {
+                var ok = 0
+                drafts.forEach { d -> if (calendarRepository.createEvent(d) is HabitatResult.Ok) ok++ }
+                _effects.trySend(CalendarEffect.Toast("Scheduled $ok event${if (ok == 1) "" else "s"}"))
+                refreshInternal()
             }
         }
     }
@@ -260,11 +207,8 @@ class CalendarViewModel(
         }
     }
 
-    private fun CalendarEventInstance.toDraft(
-        existingId: Long? = eventId,
-        start: Long = startEpochMs,
-        end: Long = endEpochMs,
-    ) = CalendarEventDraft(existingId, calendarId, title, description, location, start, end, isAllDay, linkedEntityType = linkedEntityType, linkedEntityId = linkedEntityId)
+    private fun CalendarEventInstance.toDraft(existingId: Long? = eventId, start: Long = startEpochMs, end: Long = endEpochMs) =
+        CalendarEventDraft(existingId, calendarId, title, description, location, start, end, isAllDay, linkedEntityType = linkedEntityType, linkedEntityId = linkedEntityId)
 
     companion object {
         fun factory(

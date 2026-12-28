@@ -73,6 +73,12 @@ class MainActivity : ComponentActivity() {
         val container = (application as HabitatApplication).container
         setContent { HabitatRootApp(container = container) }
     }
+
+    override fun onStop() {
+        super.onStop()
+        val container = (application as HabitatApplication).container
+        container.appIconSwitcher.applyPendingIconIfQueued()
+    }
 }
 
 @Composable

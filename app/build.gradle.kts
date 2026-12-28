@@ -121,8 +121,10 @@ tasks.register("habitatCheck") {
         val motionAllocRegex = Regex("""\b(tween|spring)\s*\(|\bSpring\.""")
         val rawClockRegex = Regex("""\b(System\.currentTimeMillis|LocalDate\.now)\s*\(""")
         val parallelFileRegex = Regex("""(V2|New|Legacy|Overhaul|Temp)\.kt$""")
-        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku|SYNC_DATA|SnackbarHost|SnackbarHostState|showSnackbar)\b|projection\s*=\s*null""")
+        val bannedApiRegex = Regex("""\b(PickVisualMedia|TakePicture|Shizuku|SYNC_DATA|SnackbarHost|SnackbarHostState|showSnackbar|getColumnIndexOrThrow)\b|projection\s*=\s*null""")
         val bareDeletedRegex = Regex(""""[^"]*\bdeleted\b[^"]*"""")
+        val staleDbLabelRegex = Regex(""""[^"]*\bRoom v5\b[^"]*"""")
+        val stringPrefixUndoRegex = Regex("""\.startsWith\s*\(\s*"Deleted""")
         val onDrawShapeAllocRegex = Regex("""\b(RoundedPolygon|Morph)\s*\(""")
         val silentCatchRegex = Regex("""catch\s*\([^)]*\)\s*\{\s*(emptyList\(\)|emptySet\(\)|null)?\s*\}""")
         val barePhase1WidgetRegex = Regex("""(?<!HabitatMorph)(?<!Habitat)\b(Icon|IconButton|Button|TextButton|FilterChip)\s*\(""")
@@ -179,6 +181,12 @@ tasks.register("habitatCheck") {
                     }
                     if (bannedApiRegex.containsMatchIn(line)) {
                         violations += "BANNED_API: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (staleDbLabelRegex.containsMatchIn(line)) {
+                        violations += "STALE_DB_LABEL: $rel:${idx + 1}: $trimmed"
+                    }
+                    if (stringPrefixUndoRegex.containsMatchIn(line)) {
+                        violations += "STRING_PREFIX_UNDO: $rel:${idx + 1}: $trimmed"
                     }
                     if (f.name.startsWith("TasksOrg") && bareDeletedRegex.containsMatchIn(line)) {
                         violations += "TASKS_ORG_BARE_DELETED: $rel:${idx + 1}: $trimmed"

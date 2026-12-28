@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatFrictionBadge
+import com.habitat.companion.v4.core.design.components.HabitatProgressBar
 import com.habitat.companion.v4.core.design.components.LocalFrictionGate
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
@@ -45,8 +46,11 @@ import com.habitat.companion.v4.core.design.components.morph.HabitatMorphSwitch
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.motion.HabitatCheckStrokeGlyph
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.friction.FrictionDirection
 import com.habitat.companion.v4.core.domain.friction.FrictionRuleRegistry
+import com.habitat.companion.v4.core.domain.tasks.RecurrenceEngine
+import com.habitat.companion.v4.core.domain.tasks.RepeatFrequency
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
@@ -77,6 +81,15 @@ internal fun TaskDetailSheet(
     var category by remember(task.id) { mutableStateOf(task.category) }
     var priority by remember(task.id) { mutableStateOf(task.priority) }
     var subtaskDraft by remember(task.id) { mutableStateOf("") }
+    var repeatFreq by remember(task.id) { mutableStateOf(RepeatFrequency.NONE) }
+    val weeklySummary = remember(repeatFreq, task.isBumFiller, task.suggestedTier) {
+        val basePayout = if (task.isBumFiller) 0 else when (task.suggestedTier) {
+            com.habitat.companion.v4.core.domain.proof.ProofTier.QUICK -> 10
+            com.habitat.companion.v4.core.domain.proof.ProofTier.DEEP -> 20
+            com.habitat.companion.v4.core.domain.proof.ProofTier.HEAVY -> 30
+        }
+        RecurrenceEngine.computeWeeklyGain(frequency = repeatFreq, payoutMinutes = basePayout)
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -164,6 +177,35 @@ internal fun TaskDetailSheet(
                         }
                     },
                 )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Repeat & Weekly Gain Preview", style = MaterialTheme.typography.titleSmall)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RepeatFrequency.entries.forEach { freq ->
+                        val sel = repeatFreq == freq
+                        Surface(
+                            modifier = Modifier.clip(CircleShape).clickable { repeatFreq = freq },
+                            shape = CircleShape,
+                            color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        ) {
+                            Text(
+                                freq.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            )
+                        }
+                    }
+                }
+                if (repeatFreq != RepeatFrequency.NONE) {
+                    HabitatProgressBar(progress = weeklySummary.progressFraction, height = 7.dp)
+                    Text(
+                        "${weeklySummary.weeklyMinutes}m/wk · ${weeklySummary.balance.label}",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
 
             Text("Subtasks (${task.subtasks.count { it.isDone }}/${task.subtasks.size})", style = MaterialTheme.typography.titleSmall)

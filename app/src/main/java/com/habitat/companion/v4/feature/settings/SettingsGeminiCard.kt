@@ -103,23 +103,33 @@ fun SettingsGeminiCard(
             modifier = Modifier.fillMaxWidth().testTag("setting_gemini_key_input"),
         )
         Spacer(Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HabitatLiquidButton(
-                onClick = {
-                    if (apiKeyDraft.isNotBlank()) {
-                        onSaveApiKey(apiKeyDraft)
-                        apiKeyDraft = ""
-                    }
-                },
-                enabled = apiKeyDraft.isNotBlank(),
-                modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
-            ) { Text("Save Key", maxLines = 1, softWrap = false) }
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HabitatLiquidButton(
+                    onClick = {
+                        if (apiKeyDraft.isNotBlank()) {
+                            onSaveApiKey(apiKeyDraft)
+                            apiKeyDraft = ""
+                        }
+                    },
+                    enabled = apiKeyDraft.isNotBlank(),
+                    modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
+                ) { Text("Save Key", maxLines = 1, softWrap = false) }
+                if (hasApiKey) {
+                    HabitatLiquidButton(
+                        onClick = onClearApiKey,
+                        outlined = true,
+                        contentColor = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("setting_gemini_clear_key"),
+                    ) { Text("Clear", maxLines = 1, softWrap = false) }
+                }
+            }
             HabitatLiquidButton(
                 onClick = onTestConnection,
                 enabled = hasApiKey && !pinging,
                 busy = pinging,
-                outlined = true,
-                modifier = Modifier.weight(1f).testTag("setting_gemini_test_ping"),
+                tonal = true,
+                modifier = Modifier.fillMaxWidth().testTag("setting_gemini_test_ping"),
             ) {
                 HabitatMorphIcon(
                     idleIcon = Icons.Outlined.Key,
@@ -131,14 +141,6 @@ fun SettingsGeminiCard(
                     iconSize = 16.dp,
                 )
                 Text("Test Ping", maxLines = 1, softWrap = false)
-            }
-            if (hasApiKey) {
-                HabitatLiquidButton(
-                    onClick = onClearApiKey,
-                    outlined = true,
-                    contentColor = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.testTag("setting_gemini_clear_key"),
-                ) { Text("Clear", maxLines = 1, softWrap = false) }
             }
         }
         pingMessage?.let { msg ->

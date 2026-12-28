@@ -167,6 +167,18 @@ internal fun SettingsIntegrationsCurboxSection(
         )
         Spacer(Modifier.height(8.dp))
         Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f),
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().testTag("curbox_diagnostic_console"),
+        ) {
+            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("Live Diagnostic Console", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                Text("pkg=${conn.selectedPackage ?: "none"} · granted=${conn.isGranted} · api=v${conn.apiVersion}", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurface)
+                Text("status=${conn.status.name} · unlockReg=${state.curbox.unlockConditionRegistered} · hostCompanion=${state.settings.companionHostEnabled}", style = MaterialTheme.typography.bodySmall.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Surface(
             color = MaterialTheme.colorScheme.errorContainer,
             shape = MaterialTheme.shapes.small,
             modifier = Modifier.fillMaxWidth(),

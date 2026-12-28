@@ -1,8 +1,32 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.1.8-dev` (Slices `0` – `4.6`)  
+**Build Line:** `v0.1.9-dev` (Slices `0` – `4.7`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice 4.7 — Core State/Safety Spine, Integrations Overhaul, Pure 800ms Gear Morph, AMOLED Static Mesh, Deferred Icons & Focused Unit Tests
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Core State & Safety Spine (`IntegrationStateMachine`, `AppDbMeta`, `FeatureCapabilityRegistry`, `FeedbackEvent`/`UndoToken`, `TwoPhaseSpendCoordinator`, `SwipeLockCoordinator`, `SafeCursorProbe`/`DropStats`) | `[x]` | `[x]` | `[ ]` |
+| Upgraded `:app:habitatCheck` (bans `getColumnIndexOrThrow`, stale `"Room v5"` literals, and string-prefix undo checks) + R8 `-keep` rules for `core.domain.yap.**` | `[x]` | `[x]` | `[ ]` |
+| `SingleFlightBinderClient` (serialized AIDL queue, `3s` timeout, JSON-string `query()` decoder, 10-entry wire buffer) + `:apitester`-style Diagnostic Console in `SettingsIntegrationsCurboxSection` | `[x]` | `[x]` | `[ ]` |
+| `TasksOrgCursorReader` on `SafeCursorProbe` (`Cursor.getType`, zero silent catches, `DropStats` + raw 3-row sample capture, permissive missing cols) | `[x]` | `[x]` | `[ ]` |
+| Shattered `SettingsIntegrationsScreen` (connected `HabitatLiquidButtonGroup` filter & conflict bars, honest `IntegrationStateResolver` dots, removed duplicate `SettingsCurboxCard`, `tasksDiagnosticSlot` & `calendarSettingsSlot`) | `[x]` | `[x]` | `[ ]` |
+| Searchable `Default Write Calendar` modal picker (`SettingsCalendarIntegrationCard`) + fixed clipped `"Test Ping"` row (`SettingsGeminiCard`) + dynamic `AppDbMeta.SCHEMA_LABEL` (`Room v6`) | `[x]` | `[x]` | `[ ]` |
+| `Studio` Polish (un-squished `Undo`/`Reset`/hide row in `StudioLivePreviewCard`, concise 1-word deck rail tabs eliminating `"Fo"` clip) | `[x]` | `[x]` | `[ ]` |
+| M3E Showcase Polish (pure `800ms` 8-tooth `HabitatGearSearchGlyph` with zero outer ring, AMOLED `0%` obsidian -> `45%` 4-role static mesh, directional nav pill mid-flight squash, hybrid squircle-to-circle `ActivityHeatmapSheet`, staggered `CalendarOverlapTimeline`) | `[x]` | `[x]` | `[ ]` |
+| Deferred `Activity.onStop()` Launcher Icon Switcher (`AppIconSwitcher.queuePendingIcon`/`applyPendingIconIfQueued` + `"updates when you exit"` copy) | `[x]` | `[x]` | `[ ]` |
+| Unified 4-corner `TaskCard` Implode -> Explode + vendored zero-alloc `ShardBurstCanvas`, `VoiceYapReviewStep` Split helper caption, `TaskDetailSheet` `RepeatFrequency` + Weekly Gain Bar, `SettingsSearchIndex` multi-token synonyms (`bar`, `progress`, `nav pill`, `gear`, `blur`, `repeat`, `yap`, `gradient`, etc.) | `[x]` | `[x]` | `[ ]` |
+| Focused Slice 4.7 JVM Unit Tests (`Slice47CoreContractsTest`, `CalendarTimelineOverlapLayoutTest`) | `[x]` | `[x]` | `[ ]` |
+
+### Security & Privacy
+- **Zero new `<uses-permission>` entries.** Exact 9 permissions and `<queries>` preserved unchanged.
+- Room stays strictly at `v6` (`1.json`–`6.json` untouched; zero destructive fallback).
+- Added R8 `-keep` rules for `core.domain.yap.**` in `app/proguard-rules.pro`.
+- Note: `android-37.1` SDK is not installed locally; `compose_113_blur` and `captured_av` are cleanly documented as `FALLBACK` inside `FeatureCapabilityRegistry`.
 
 ---
 

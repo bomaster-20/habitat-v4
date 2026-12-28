@@ -83,13 +83,19 @@ fun TasksScreen(
         }
     }
 
-    LaunchedEffect(state.feedbackMessage) {
+    LaunchedEffect(state.feedbackMessage, state.undoCandidate?.id) {
         val msg = state.feedbackMessage ?: return@LaunchedEffect
         val candidate = state.undoCandidate
-        if (candidate != null && msg.startsWith("Deleted \"")) {
-            undoHost?.showAction(msg, "Undo", { viewModel.undoDelete() })
+        if (candidate != null) {
+            val token = com.habitat.companion.v4.core.domain.mvi.UndoToken(
+                id = "del_${candidate.id}",
+                expiresAtElapsedMs = android.os.SystemClock.elapsedRealtime() + 4_000L,
+                onUndo = { viewModel.undoDelete() },
+            )
+            undoHost?.showAction(msg, token.label, {
+                token.tryConsume(android.os.SystemClock.elapsedRealtime())
+            })
         } else {
-            if (candidate != null) viewModel.clearUndoCandidate()
             undoHost?.showMessage(msg)
         }
         viewModel.clearFeedback()

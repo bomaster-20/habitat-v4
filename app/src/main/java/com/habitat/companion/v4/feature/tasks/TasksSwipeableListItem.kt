@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIcon
+import com.habitat.companion.v4.core.design.gestures.LocalSwipeLockCoordinator
+import com.habitat.companion.v4.core.design.gestures.claimHorizontalSwipeLock
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.tabular
@@ -57,9 +59,10 @@ internal fun SwipeableTaskRow(
             }
         },
     )
+    val swipeLock = LocalSwipeLockCoordinator.current
     SwipeToDismissBox(
         state = swipeState,
-        modifier = modifier,
+        modifier = modifier.claimHorizontalSwipeLock("task_${task.id}", swipeLock),
         backgroundContent = {
             val isComplete = swipeState.dismissDirection == SwipeToDismissBoxValue.StartToEnd
             val bg = if (isComplete) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.tertiaryContainer

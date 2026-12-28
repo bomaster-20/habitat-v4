@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * Local-first TaskRepository backed by Room v5 ("habitat.db") with injected HabitatClock.
+ * Local-first TaskRepository backed by Room v6 ("habitat.db") with injected HabitatClock.
  * Import/dedupe/conflict logic is delegated to [TaskImportCoordinator].
  */
 class TaskRepositoryImpl(

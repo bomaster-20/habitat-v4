@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.theme.tabular
+import com.habitat.companion.v4.core.domain.meta.AppDbMeta
 import com.habitat.companion.v4.core.domain.model.AppSettings
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -31,7 +32,7 @@ internal fun SettingsTasksCard(
     HabitatSurfaceCard {
         Text("Tasks & Voice Dump", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Local-first in habitat.db (Room v5). Voice Yap uses in-app SpeechRecognizer (zero audio stored).",
+            text = "Local-first in ${AppDbMeta.DB_NAME} (${AppDbMeta.SCHEMA_LABEL}). Voice Yap uses in-app SpeechRecognizer (zero audio stored).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

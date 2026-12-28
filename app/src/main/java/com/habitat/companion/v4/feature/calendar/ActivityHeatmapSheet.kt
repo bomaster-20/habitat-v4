@@ -156,7 +156,7 @@ fun ActivityHeatmapSheet(
                         val gap = 4.dp.toPx()
                         val cellW = ((size.width - gap * (cols - 1)) / cols).coerceAtLeast(1f)
                         val cellH = ((size.height - gap * (rows - 1)) / rows).coerceAtLeast(1f)
-                        val radius = CornerRadius(if (mode == HeatmapMode.MONTH) 8f else 4f)
+                        val baseR = if (mode == HeatmapMode.MONTH) 6f else 3f
                         val count = levels.size
                         for (i in 0 until count) {
                             val r = i / cols
@@ -164,9 +164,22 @@ fun ActivityHeatmapSheet(
                             val x = c * (cellW + gap)
                             val y = r * (cellH + gap)
                             val level = levels[i].coerceIn(0, 4)
-                            drawRoundRect(color = palette[level], topLeft = Offset(x, y), size = Size(cellW, cellH), cornerRadius = radius)
+                            val maxR = minOf(cellW, cellH) * 0.5f
+                            val radPx = if (level == 0) baseR else (baseR + (maxR - baseR) * (level / 4f))
+                            drawRoundRect(
+                                color = palette[level],
+                                topLeft = Offset(x, y),
+                                size = Size(cellW, cellH),
+                                cornerRadius = CornerRadius(radPx, radPx),
+                            )
                             if (i == selectedCellIndex && drawCache.particleX.isNotEmpty()) {
-                                drawRoundRect(color = selectedColor, topLeft = Offset(x, y), size = Size(cellW, cellH), cornerRadius = radius, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                                drawRoundRect(
+                                    color = selectedColor,
+                                    topLeft = Offset(x, y),
+                                    size = Size(cellW, cellH),
+                                    cornerRadius = CornerRadius(radPx, radPx),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
+                                )
                             }
                         }
                     }

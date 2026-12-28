@@ -117,6 +117,11 @@ internal fun VoiceYapReviewStep(
                                 modifier = Modifier.fillMaxWidth(0.56f),
                             )
                         }
+                        Text(
+                            "Chops longer tasks into smaller subtasks (×1 light · ×2 standard · ×3 max).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = cs.onSurfaceVariant,
+                        )
                         if (item.tagIds.isNotEmpty()) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 item.tagIds.forEach { tagId ->

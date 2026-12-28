@@ -32,13 +32,13 @@ import com.habitat.companion.v4.feature.settings.SettingsViewModel
 import kotlinx.coroutines.delay
 
 private enum class StudioDeckTab(val label: String) {
-    VIBE("Colors & Vibes"),
-    SCENE("Background & Season"),
-    TYPE("Fonts & Reading"),
-    HERO("Hero & Card Style"),
-    ICON("App Icon & Morphs"),
-    CHROME("Bars & Gestures"),
-    FEEL("Motion, Haptics & Sound"),
+    VIBE("Colors"),
+    SCENE("Scene"),
+    TYPE("Fonts"),
+    HERO("Hero"),
+    ICON("Icons"),
+    CHROME("Bars"),
+    FEEL("Feel"),
 }
 
 /**

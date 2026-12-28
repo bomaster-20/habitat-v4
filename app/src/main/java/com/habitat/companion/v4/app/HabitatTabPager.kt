@@ -20,13 +20,17 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand
+import com.habitat.companion.v4.core.design.gestures.ProvideSwipeLockCoordinator
+import com.habitat.companion.v4.core.design.gestures.SwipeLockCoordinator
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.habitatPagerPageTransition
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.core.domain.calendar.CalendarAgendaFormatter
+import com.habitat.companion.v4.core.domain.calendar.CalendarEventDraft
 import com.habitat.companion.v4.core.domain.model.TabGestureAction
 import com.habitat.companion.v4.core.domain.proof.ProofTier
+import com.habitat.companion.v4.core.domain.yap.YapSplitParser
 import com.habitat.companion.v4.feature.calendar.CalendarIntent
 import com.habitat.companion.v4.feature.calendar.CalendarScreen
 import com.habitat.companion.v4.feature.calendar.CalendarViewModel
@@ -36,6 +40,7 @@ import com.habitat.companion.v4.feature.ledger.LedgerScreen
 import com.habitat.companion.v4.feature.ledger.LedgerViewModel
 import com.habitat.companion.v4.feature.tasks.TasksScreen
 import com.habitat.companion.v4.feature.tasks.TasksViewModel
+import com.habitat.companion.v4.feature.tasks.VoiceYapSheet
 import com.habitat.companion.v4.feature.today.TodayScreen
 import com.habitat.companion.v4.feature.today.TodayViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -66,8 +71,10 @@ fun HabitatTabPager(
     val safeTab = if (selectedTab in tabs) selectedTab else HabitatDestination.HOME
     val currentTab by rememberUpdatedState(safeTab)
     val pagerState = rememberPagerState(initialPage = tabs.indexOf(safeTab).coerceAtLeast(0), pageCount = { tabs.size })
+    val swipeLock = remember { SwipeLockCoordinator() }
     var bumTimeBankOpen by remember { mutableStateOf(false) }
     var historySheetOpen by remember { mutableStateOf(false) }
+    var calendarVoiceYapOpen by remember { mutableStateOf(false) }
 
     val chromeCommand = LocalHabitatChromeCommand.current
     LaunchedEffect(chromeCommand.seq) {
@@ -99,7 +106,13 @@ fun HabitatTabPager(
     )
     val calState by calendarVm.uiState.collectAsStateWithLifecycle()
 
-    HorizontalPager(state = pagerState, beyondViewportPageCount = 1, modifier = modifier.fillMaxSize()) { page ->
+    ProvideSwipeLockCoordinator(coordinator = swipeLock) {
+    HorizontalPager(
+        state = pagerState,
+        userScrollEnabled = !swipeLock.isLocked,
+        beyondViewportPageCount = 1,
+        modifier = modifier.fillMaxSize(),
+    ) { page ->
         val pageModifier = Modifier.fillMaxSize().habitatPagerPageTransition(
             style = tokens.pageTransitionStyle,
             pageOffsetProvider = { (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction },
@@ -179,6 +192,7 @@ fun HabitatTabPager(
                     },
                     onSelectAllCalendars = { scope.launch { container.settingsRepository.setSelectedReadCalendarIds(calState.calendars.map { it.id }.toSet()) } },
                     onSelectNoCalendars = { scope.launch { container.settingsRepository.setSelectedReadCalendarIds(emptySet()) } },
+                    onOpenVoiceYap = { calendarVoiceYapOpen = true },
                     modifier = pageModifier,
                 )
             }
@@ -187,6 +201,7 @@ fun HabitatTabPager(
             }
             HabitatDestination.SETTINGS -> Unit
         }
+    }
     }
 
     if (bumTimeBankOpen) {
@@ -208,5 +223,40 @@ fun HabitatTabPager(
         ) {
             LedgerScreen(viewModel = ledgerVm, onOpenBumTimeBank = { historySheetOpen = false; bumTimeBankOpen = true }, modifier = Modifier.fillMaxSize())
         }
+    }
+
+    if (calendarVoiceYapOpen) {
+        val writableCalId = calState.settings.defaultWriteCalendarId ?: calState.writableCalendars.firstOrNull()?.id
+        VoiceYapSheet(
+            controller = container.speechController,
+            initialLanguage = calState.settings.speechLanguageMode,
+            initialAutoRestart = calState.settings.speechAutoRestart,
+            hintText = "Yap events & times (e.g. Exam Friday 10am 2h)…",
+            onApplyTranscript = { text ->
+                calendarVoiceYapOpen = false
+                if (writableCalId != null && text.isNotBlank()) {
+                    val baseMs = container.clock.wallNowMs() + 3_600_000L
+                    val drafts = YapSplitParser.parseToReviewItems(text, baseMs).mapIndexed { i, item ->
+                        val start = item.parsedDump.dueEpochMs ?: (baseMs + i * 3_600_000L)
+                        CalendarEventDraft(calendarId = writableCalId, title = item.title, description = item.tagIds.joinToString(" ") { "#$it" }, startEpochMs = start, endEpochMs = start + item.durationMinutes * 60_000L)
+                    }
+                    calendarVm.onIntent(CalendarIntent.SaveBatchDrafts(drafts))
+                } else {
+                    calendarVm.onIntent(CalendarIntent.OpenCreate(title = text))
+                }
+            },
+            onApplyBatch = { dumps ->
+                calendarVoiceYapOpen = false
+                if (writableCalId != null && dumps.isNotEmpty()) {
+                    val baseMs = container.clock.wallNowMs() + 3_600_000L
+                    val drafts = dumps.mapIndexed { i, dump ->
+                        val start = dump.dueEpochMs ?: (baseMs + i * 3_600_000L)
+                        CalendarEventDraft(calendarId = writableCalId, title = dump.title, description = dump.tags.joinToString(" ") { "#$it" }, startEpochMs = start, endEpochMs = start + 1_800_000L)
+                    }
+                    calendarVm.onIntent(CalendarIntent.SaveBatchDrafts(drafts))
+                }
+            },
+            onDismiss = { calendarVoiceYapOpen = false },
+        )
     }
 }

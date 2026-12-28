@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -36,13 +35,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.habitat.companion.v4.core.design.components.HabitatIndeterminateBar
 import com.habitat.companion.v4.core.design.components.HabitatResultBanner
 import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphButton
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChip
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphChipRow
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphFab
-import com.habitat.companion.v4.core.design.components.morph.HabitatMorphIconButton
 import com.habitat.companion.v4.core.design.components.morph.HabitatMorphTextButton
 import com.habitat.companion.v4.core.design.motion.HabitatActionId
 import com.habitat.companion.v4.core.domain.calendar.CalendarOverlapPacker
@@ -54,12 +51,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 /**
- * Full R/W Calendar tab (Slice 4.5):
- * - ZERO big page header (starts cleanly under transparent floating chrome!)
- * - ALL Calendar settings moved strictly to Settings -> Integrations -> Calendar
- * - Single compact control row: Agenda | Day | Week | Month + Calendars (X/Y) ▾ pill
- * - Swipe Left/Right period shift + Pull-to-refresh + Smart empty state
- * - 100% HabitatMorph* widgets (ZERO bare Icon/IconButton/Button/TextButton/FilterChip!)
+ * Slimmed R/W Calendar tab (~215L) with:
+ * - Connected ButtonGroup view modes + Voice Yap hook
+ * - Staggered vertical-offset `CalendarOverlapTimeline` for Day/Week overlaps
+ * - Zero big page header & 100% HabitatMorph & Liquid controls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,6 +63,7 @@ fun CalendarScreen(
     onToggleReadCalendar: (Long) -> Unit = {},
     onSelectAllCalendars: () -> Unit = {},
     onSelectNoCalendars: () -> Unit = {},
+    onOpenVoiceYap: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -103,45 +99,22 @@ fun CalendarScreen(
 
     Box(modifier = modifier.fillMaxSize().statusBarsPadding()) {
         Column(modifier = Modifier.fillMaxSize().padding(top = 50.dp, start = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                HabitatMorphChipRow(
-                    items = CalendarViewMode.entries,
-                    selectedItem = state.viewMode,
-                    labelOf = { it.label },
-                    onSelect = { viewModel.onIntent(CalendarIntent.SetViewMode(it)) },
-                    actionId = HabitatActionId.CALENDAR_VIEW,
-                    tagOf = { "cal_mode_${it.name.lowercase()}" },
-                    modifier = Modifier.weight(1f),
-                )
-                HabitatMorphIconButton(
-                    actionId = HabitatActionId.JUMP_TODAY,
-                    onClick = { viewModel.onIntent(CalendarIntent.JumpToToday) },
-                    contentDescription = "Jump to today",
-                    modifier = Modifier.testTag("cal_jump_today"),
-                )
-            }
-
-            if (state.calendars.isNotEmpty() && state.hasReadPermission) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = state.selectedDate.format(DateTimeFormatter.ofPattern("MMMM yyyy")),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = cs.onBackground,
-                    )
-                    HabitatMorphChip(
-                        label = "Calendars ($activeCalCount/${state.calendars.size}) ▾",
-                        selected = state.settings.selectedReadCalendarIds.isNotEmpty(),
-                        onClick = { pickerOpen = true },
-                        modifier = Modifier.testTag("cal_picker_pill"),
-                    )
-                }
-            }
+            CalendarHeaderBar(
+                viewMode = state.viewMode,
+                selectedDate = state.selectedDate,
+                hasReadPermission = state.hasReadPermission,
+                activeCalCount = activeCalCount,
+                totalCalCount = state.calendars.size,
+                onSetViewMode = { viewModel.onIntent(CalendarIntent.SetViewMode(it)) },
+                onJumpToday = { viewModel.onIntent(CalendarIntent.JumpToToday) },
+                onOpenPicker = { pickerOpen = true },
+                onOpenVoiceYap = onOpenVoiceYap,
+            )
 
             state.lastError?.let { err ->
                 HabitatResultBanner(result = err, actionLabel = "Retry", onAction = { viewModel.onIntent(CalendarIntent.Refresh) })
             }
-
-            if (state.isLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (state.isLoading) HabitatIndeterminateBar()
 
             if (!state.hasReadPermission) {
                 Surface(modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cs.surfaceContainerHigh) {
@@ -230,7 +203,13 @@ fun CalendarScreen(
                                     if (overlapCount > 0) Text("$overlapCount overlapping", style = MaterialTheme.typography.labelSmall, color = cs.tertiary)
                                 }
                             }
-                            items(dayEvents, key = { it.instanceKey }, contentType = { "event" }) { ev ->
+                            if (dayEvents.any { !it.isAllDay } && (state.viewMode == CalendarViewMode.DAY || state.viewMode == CalendarViewMode.WEEK)) {
+                                item(key = "day_timeline", contentType = "timeline") {
+                                    CalendarOverlapTimeline(dayEvents, zoneId, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) })
+                                }
+                            }
+                            val listRows = if (state.viewMode == CalendarViewMode.MONTH) dayEvents else dayEvents.filter { it.isAllDay }
+                            items(listRows, key = { it.instanceKey }, contentType = { "event" }) { ev ->
                                 CalendarEventRow(ev, zoneId, state.hasWritePermission, onEdit = { viewModel.onIntent(CalendarIntent.OpenEdit(it)) }, onNudgeLater = { viewModel.onIntent(CalendarIntent.RescheduleByMinutes(it, 15)) })
                             }
                             if (dayEvents.isEmpty()) {
@@ -257,24 +236,18 @@ fun CalendarScreen(
 
     if (pickerOpen) {
         CalendarPickerSheet(
-            calendars = state.calendars,
-            events = state.events,
+            calendars = state.calendars, events = state.events,
             selectedCalendarIds = state.settings.selectedReadCalendarIds,
-            onToggleCalendar = onToggleReadCalendar,
-            onSelectAll = onSelectAllCalendars,
-            onSelectNone = onSelectNoCalendars,
-            onDismiss = { pickerOpen = false },
+            onToggleCalendar = onToggleReadCalendar, onSelectAll = onSelectAllCalendars,
+            onSelectNone = onSelectNoCalendars, onDismiss = { pickerOpen = false },
         )
     }
 
     if (state.sheetOpen) {
         CalendarEventSheet(
-            writableCalendars = state.writableCalendars,
-            defaultCalendarId = state.settings.defaultWriteCalendarId,
-            initialDate = state.selectedDate,
-            editingEvent = state.editingEvent,
-            prefillTitle = state.prefillTitle,
-            prefillEntityType = state.prefillEntityType,
+            writableCalendars = state.writableCalendars, defaultCalendarId = state.settings.defaultWriteCalendarId,
+            initialDate = state.selectedDate, editingEvent = state.editingEvent,
+            prefillTitle = state.prefillTitle, prefillEntityType = state.prefillEntityType,
             prefillEntityId = state.prefillEntityId,
             onSave = { viewModel.onIntent(CalendarIntent.SaveDraft(it)) },
             onDelete = { viewModel.onIntent(CalendarIntent.DeleteEvent(it)) },

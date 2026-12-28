@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -34,21 +33,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.draw.clip
-import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand
-import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
-import com.habitat.companion.v4.core.design.expressive.HabitatLiquidButton
 import com.habitat.companion.v4.core.design.motion.HabitatIconButton
 import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
 import com.habitat.companion.v4.core.design.motion.IconMotionKind
-import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
 import com.habitat.companion.v4.feature.settings.studio.ThemeStudioScreen
@@ -109,21 +97,14 @@ internal fun SettingsNavHost(
                     selectedRouteForTablet = detailRoute,
                     onSearchChange = { searchQuery = it },
                     onOpenRoute = { activeRouteName = it.name },
+                    onOpenSetupWizard = onOpenSetupWizard,
                     modifier = Modifier.weight(0.38f).fillMaxHeight(),
                 )
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsDetailPane(
-                    route = detailRoute,
-                    state = state,
-                    viewModel = viewModel,
-                    showBackArrow = false,
-                    onBack = {},
-                    onExportFile = onExportFile,
-                    onImportFile = onImportFile,
-                    onOpenSetupWizard = onOpenSetupWizard,
-                    proofLogSlot = proofLogSlot,
-                    calendarSettingsSlot = calendarSettingsSlot,
-                    tasksDiagnosticSlot = tasksDiagnosticSlot,
+                    route = detailRoute, state = state, viewModel = viewModel, showBackArrow = false, onBack = {},
+                    onExportFile = onExportFile, onImportFile = onImportFile, onOpenSetupWizard = onOpenSetupWizard,
+                    proofLogSlot = proofLogSlot, calendarSettingsSlot = calendarSettingsSlot, tasksDiagnosticSlot = tasksDiagnosticSlot,
                     modifier = Modifier.weight(0.62f).fillMaxHeight(),
                 )
             }
@@ -137,7 +118,7 @@ internal fun SettingsNavHost(
                 label = "settings_drilldown",
             ) { route ->
                 if (route == null) {
-                    SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, { activeRouteName = it.name })
+                    SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, { activeRouteName = it.name }, onOpenSetupWizard)
                 } else {
                     SettingsDetailPane(route, state, viewModel, true, { activeRouteName = null }, onExportFile, onImportFile, onOpenSetupWizard, proofLogSlot, calendarSettingsSlot, tasksDiagnosticSlot)
                 }
@@ -163,7 +144,6 @@ private fun SettingsDetailPane(
 ) {
     val tokens = LocalHabitatDesignTokens.current
     if (route == SettingsRoute.STUDIO) {
-        // STUDIO owns a keyed LazyColumn + pinned preview (NEVER wrap LazyColumn inside verticalScroll!)
         Column(
             modifier = modifier
                 .fillMaxSize()
@@ -186,75 +166,19 @@ private fun SettingsDetailPane(
             DetailHeader(route, showBackArrow, onBack)
             when (route) {
                 SettingsRoute.INTEGRATIONS -> {
-                    tasksDiagnosticSlot()
-                    calendarSettingsSlot()
-                    SettingsIntegrationsScreen(state, viewModel)
-                    SettingsStudyAiRoute(state, viewModel)
+                    SettingsIntegrationsScreen(
+                        state = state,
+                        viewModel = viewModel,
+                        tasksDiagnosticSlot = tasksDiagnosticSlot,
+                        calendarSettingsSlot = calendarSettingsSlot,
+                    )
                 }
                 SettingsRoute.FEATURES -> SettingsFeaturesRoute(state, viewModel)
                 SettingsRoute.BACKUPS -> {
                     SettingsBackupRoute(onExportFile, onImportFile, viewModel::openBackupSheet)
                     proofLogSlot()
                 }
-                SettingsRoute.HELP -> {
-                    val undo = LocalHabitatUndo.current
-                    val haptics = rememberHabitatHaptics()
-                    var secretTaps by remember { mutableIntStateOf(0) }
-                    HabitatSurfaceCard(useContainerHigh = true) {
-                        Text("Guided Setup Wizard", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Inspect all live and upcoming Habitat nodes and run step-by-step checks.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        HabitatLiquidButton(onClick = onOpenSetupWizard, modifier = Modifier.fillMaxWidth().testTag("settings_open_wizard")) {
-                            Text("Open Setup Wizard", maxLines = 1, softWrap = false)
-                        }
-                    }
-                    HabitatSurfaceCard {
-                        Text("System Honesty & Privacy", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "• API keys stay strictly inside AndroidKeyStore (excluded from backups).\n• No broad storage permissions, no privileged bridges, no package-list scanning.\n• Icon morphing is permanently active; only Reduced Motion / 0x scale snaps it.\n• Room schema v6 preserves 1.json–5.json intact via MIGRATION_5_6.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    HabitatSurfaceCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(MaterialTheme.shapes.small)
-                                .clickable {
-                                    haptics.tick()
-                                    secretTaps = (secretTaps + 1).let { if (it > 7) 1 else it }
-                                    if (secretTaps == 7) {
-                                        haptics.milestone()
-                                        undo?.showMessage("Habitat V4 v0.1.8-dev — built for focused days.")
-                                    }
-                                }
-                                .padding(vertical = 6.dp)
-                                .testTag("settings_version_secret_row"),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Habitat V4 · v0.1.8-dev (Slice 4.6)", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                            Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                                repeat(7) { idx ->
-                                    Box(
-                                        modifier = Modifier
-                                            .size(5.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (idx < secretTaps) MaterialTheme.colorScheme.primary
-                                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f),
-                                            ),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                SettingsRoute.HELP -> SettingsHelpSection(onOpenSetupWizard)
                 SettingsRoute.STUDIO -> Unit
             }
             Spacer(Modifier.height(104.dp))

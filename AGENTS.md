@@ -68,3 +68,7 @@
 - **Precomputed Shape Morphs:** Never allocate `RoundedPolygon(` or `Morph(` inside `onDraw`/`drawBehind`/`drawWithContent` — cache in `ShapeMorphCache` / `remember(...)`.
 - **Refactor In Place:** Zero parallel `*V2`/`*New`/`*Legacy`/`*Overhaul`/`*Temp` files. Keep `habitat.db` on explicit migrations and zero new `<uses-permission>` entries unless explicitly requested.
 
+## 10. Standing Slice 4.7+ Engineering Rules
+- **Live Docs First:** Before editing external IPC/API/Compose boundaries (`Curbox`, `Tasks.org`, `Compose BOM`, `Material 3`), check live upstream documentation or installed SDK platforms so unavailable targets (`android-37.1`) are cleanly tracked as `FALLBACK` rather than silently guessed.
+- **OSS-First & Clean Vendoring:** Prefer well-licensed, zero-bloat OSS libraries or small vendored patterns under `core/oss/` (e.g., `ShardBurstCanvas.kt`, ISC pattern) and log every borrowed pattern/library in `THIRD_PARTY_NOTICES.md` with zero license/R8 bloat.
+- **M3E Showcase Discipline:** Use connected `HabitatLiquidButtonGroup` bars, pure static multi-role gradient backdrops (`AMOLED` obsidian at `0%`), zero-alloc `Canvas` morphs (`800ms` pure 8-tooth gear morph with no outer ring), deferred `Activity.onStop()` launcher icon switching, and honest `IntegrationStateResolver` badges that never falsely display `Connected`.

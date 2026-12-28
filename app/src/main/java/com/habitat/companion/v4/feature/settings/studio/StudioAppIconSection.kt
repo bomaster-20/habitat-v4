@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,11 +36,9 @@ import com.habitat.companion.v4.core.design.motion.rememberHabitatHaptics
 import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
 import com.habitat.companion.v4.core.domain.event.HabitatDomainEventBus
 import com.habitat.companion.v4.core.domain.icon.HabitatAppIconId
-import com.habitat.companion.v4.core.domain.util.HabitatResult
 import com.habitat.companion.v4.integration.icon.AppIconSwitcher
-import kotlinx.coroutines.launch
 
-/** Round 2: 9 Minimal-Geometric Adaptive Launcher Icons picker (enable-first / disable-old-8-second). */
+/** Round 3: 9 Minimal-Geometric Adaptive Launcher Icons picker (deferred onStop switch). */
 @Composable
 internal fun StudioAppIconSection(
     selectedIconId: String,
@@ -49,7 +46,6 @@ internal fun StudioAppIconSection(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val haptics = rememberHabitatHaptics()
     val tokens = LocalHabitatDesignTokens.current
     val cs = MaterialTheme.colorScheme
@@ -76,12 +72,8 @@ internal fun StudioAppIconSection(
                             .clickable {
                                 haptics.milestone()
                                 onIconSelected(icon.name)
-                                scope.launch {
-                                    statusNotice = when (val res = switcher.applyIcon(icon)) {
-                                        is HabitatResult.Ok -> "Switched launcher icon to ${icon.label}. Home screen updates shortly."
-                                        else -> res.userMessage()
-                                    }
-                                }
+                                switcher.queuePendingIcon(icon)
+                                statusNotice = "${icon.label} selected — icon updates when you exit."
                             }
                             .testTag("studio_icon_${icon.name.lowercase()}"),
                         shape = RoundedCornerShape(18.dp),

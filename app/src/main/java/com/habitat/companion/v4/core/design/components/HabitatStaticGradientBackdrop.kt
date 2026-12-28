@@ -42,12 +42,13 @@ fun HabitatStaticGradientBackdrop(
     }
 
     val intensity = ((tokens.cornerMeshIntensity + tokens.auroraIntensity) * 0.5f).coerceIn(0f, 1f)
-    val strength = (if (tokens.isAmoled) 0.28f else if (tokens.isDark) 0.34f else 0.22f) * intensity.coerceAtLeast(0.35f)
+    val baseCap = if (tokens.isAmoled) 0.44f else if (tokens.isDark) 0.48f else 0.30f
+    val strength = baseCap * intensity
     val tintSpec = HabitatPageTransitions.floatSpec<Color>(250, reduced, tokens.motionScale)
 
     val topGlow by animateColorAsState(gradA.copy(alpha = strength), tintSpec, label = "backdrop_top")
-    val midGlow by animateColorAsState(cs.tertiary.copy(alpha = strength * 0.42f), tintSpec, label = "backdrop_mid")
-    val botGlow by animateColorAsState(gradB.copy(alpha = strength * 0.85f), tintSpec, label = "backdrop_bot")
+    val midGlow by animateColorAsState(cs.tertiary.copy(alpha = strength * 0.52f), tintSpec, label = "backdrop_mid")
+    val botGlow by animateColorAsState(gradB.copy(alpha = strength * 0.90f), tintSpec, label = "backdrop_bot")
     val baseBg by animateColorAsState(cs.background, tintSpec, label = "backdrop_bg")
 
     val linearBackdrop = remember(topGlow, midGlow, botGlow, baseBg) {

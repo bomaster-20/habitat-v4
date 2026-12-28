@@ -9,16 +9,26 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.domain.calendar.CalendarAccountInfo
@@ -26,8 +36,8 @@ import com.habitat.companion.v4.core.domain.model.AppSettings
 
 /**
  * Aggregated Calendar Integration settings card (lives strictly inside Settings -> Integrations).
- * Houses R/W permission, sync toggle, default write calendar, focus-log auto-log, horizon, all-day, home agenda,
- * and a button to launch the adaptive Manage Visible Calendars picker.
+ * Houses R/W permission, sync toggle, default write calendar (searchable modal), focus-log auto-log,
+ * horizon, all-day, home agenda, and a button to launch the adaptive Manage Visible Calendars picker.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -85,12 +95,58 @@ fun SettingsCalendarIntegrationCard(
             }
 
             if (writable.isNotEmpty()) {
-                Text("Default Write Calendar", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                 val chosenId = settings.defaultWriteCalendarId ?: writable.first().id
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    writable.forEach { cal ->
-                        FilterChip(selected = cal.id == chosenId, onClick = { onSelectWriteCalendar(cal.id) }, label = { Text(cal.displayName, maxLines = 1, softWrap = false) })
+                val chosen = writable.firstOrNull { it.id == chosenId } ?: writable.first()
+                var pickerOpen by remember { mutableStateOf(false) }
+                var query by remember { mutableStateOf("") }
+                Text("Default Write Calendar", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                OutlinedButton(
+                    onClick = { pickerOpen = true },
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_calendar_default_write_btn"),
+                ) {
+                    Text("${chosen.displayName} (${writable.size} writable)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (pickerOpen) {
+                    val filtered = writable.filter {
+                        query.isBlank() || it.displayName.contains(query, ignoreCase = true) || it.accountName.contains(query, ignoreCase = true)
                     }
+                    AlertDialog(
+                        onDismissRequest = { pickerOpen = false },
+                        title = { Text("Select Default Write Calendar") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = query,
+                                    onValueChange = { query = it },
+                                    label = { Text("Filter calendars") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    items(filtered.size) { i ->
+                                        val cal = filtered[i]
+                                        TextButton(
+                                            onClick = { onSelectWriteCalendar(cal.id); pickerOpen = false },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            Text(
+                                                text = if (cal.id == chosenId) "✓ ${cal.displayName}" else cal.displayName,
+                                                color = if (cal.id == chosenId) cs.primary else cs.onSurface,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { pickerOpen = false }) { Text("Done") }
+                        },
+                    )
                 }
             }
 

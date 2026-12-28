@@ -15,3 +15,6 @@ Habitat V4 incorporates the following open-source libraries. All licenses are pe
 - **JUnit 4 (test only)** — Eclipse Public License 1.0
   - https://junit.org/junit4/
 - **Bundled Google Fonts (`res/font/*.ttf`)** — SIL Open Font License 1.1 / Apache-2.0 per upstream font family.
+- **Shard Burst Particle Pattern (`core/oss/ShardBurstCanvas.kt`)** — Inspired by Konfetti (ISC License)
+  - Zero-allocation Compose `Canvas` adaptation for 4-corner task implode/explode celebrations.
+  - https://github.com/DanielMartinus/Konfetti

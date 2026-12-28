@@ -191,6 +191,8 @@ internal fun HabitatFloatingPillBar(
                     val flightProgress = (1f - dist.coerceIn(0f, 1f))
                     val stretchX = if (reduced) 1f else HabitatNavMath.indicatorStretchX(flightProgress)
                     val leanSkewDeg = if (reduced) 0f else HabitatNavMath.indicatorSkewDegrees(travelDir, flightProgress, tokens.iconMorphSkewStrength)
+                    val midFlight = (1f - abs(flightProgress * 2f - 1f)).coerceIn(0f, 1f)
+                    val squashY = if (reduced) 1f else 1f - (0.09f * midFlight)
 
                     if (showIndicator) {
                         Box(
@@ -200,7 +202,8 @@ internal fun HabitatFloatingPillBar(
                                 .graphicsLayer {
                                     translationX = effectiveIndex * unitPx
                                     scaleX = stretchX
-                                    rotationZ = leanSkewDeg * 0.16f
+                                    scaleY = squashY
+                                    rotationZ = leanSkewDeg * 0.22f
                                 }
                                 .clip(CircleShape)
                                 .background(cs.primaryContainer),
