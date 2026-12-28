@@ -11,8 +11,6 @@ import com.habitat.companion.v4.core.domain.repository.CurboxRepository
 import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
-import com.habitat.companion.v4.core.domain.repository.TaskRepository
-import com.habitat.companion.v4.core.domain.tasks.DetectedTaskProvider
 import com.habitat.companion.v4.core.domain.timebank.BumTimeCategory
 import com.habitat.companion.v4.core.domain.util.SingleFlightAction
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +36,6 @@ data class SettingsUiState(
     val pingIsError: Boolean = false,
     val pendingFrictionChange: PendingFrictionChange? = null,
     val curbox: CurboxSnapshot = CurboxSnapshot(),
-    val tasksProviders: List<DetectedTaskProvider> = emptyList(),
     val canUndoTheme: Boolean = false,
 )
 
@@ -47,7 +44,6 @@ class SettingsViewModel(
     curboxRepository: CurboxRepository,
     proofRepository: ProofRepository,
     private val backupManager: BackupManager,
-    taskRepository: TaskRepository? = null,
     singleFlight: SingleFlightAction = SingleFlightAction(),
 ) : ViewModel() {
 
@@ -71,7 +67,6 @@ class SettingsViewModel(
             pingIsError = local.pingIsError,
             pendingFrictionChange = local.pendingFrictionChange,
             curbox = curbox,
-            tasksProviders = local.tasksProviders,
             canUndoTheme = local.themeUndoStack.isNotEmpty(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -95,7 +90,6 @@ class SettingsViewModel(
         settingsRepository = settingsRepository,
         curboxRepository = curboxRepository,
         proofRepository = proofRepository,
-        taskRepository = taskRepository,
         singleFlight = singleFlight,
         scope = viewModelScope,
         onPingState = { running, msg, err ->
@@ -103,7 +97,6 @@ class SettingsViewModel(
         },
         onKeyState = { has -> localState.update { it.copy(hasApiKey = has) } },
         onStatus = ::reportExportResult,
-        onProvidersDiscovered = { list -> localState.update { it.copy(tasksProviders = list) } },
     )
 
     // Back-compat concise forwarders used by existing screens
@@ -112,7 +105,6 @@ class SettingsViewModel(
     fun setEarlyRelockSnapFocus(on: Boolean) = modules.setEarlyRelockSnapFocus(on)
     fun setAutoDndOnHardLock(on: Boolean) = modules.setAutoDndOnHardLock(on)
     fun setTamperNotifications(on: Boolean) = modules.setTamperNotifications(on)
-    fun setTasksOrgSync(on: Boolean) = modules.setTasksOrgSync(on)
     fun setVoiceAiRefine(on: Boolean) = modules.setVoiceAiRefine(on)
     fun setCompanionHost(on: Boolean) = modules.setCompanionHost(on)
     fun discoverCurbox() = modules.discoverCurbox()
@@ -123,6 +115,8 @@ class SettingsViewModel(
     fun saveApiKey(raw: String) = modules.saveApiKey(raw)
     fun clearApiKey() = modules.clearApiKey()
     fun setGeminiModelId(raw: String) = modules.setGeminiModelId(raw)
+    fun setGeminiOcrHighDetail(on: Boolean) = modules.setGeminiOcrHighDetail(on)
+    fun setGeminiRpdBudget(budget: Int) = modules.setGeminiRpdBudget(budget)
     fun testGeminiConnection() = modules.testGeminiConnection()
 
     fun applyDailyCap(category: BumTimeCategory, next: Int) = viewModelScope.launch {
@@ -182,7 +176,6 @@ class SettingsViewModel(
         val pingMessage: String? = null,
         val pingIsError: Boolean = false,
         val pendingFrictionChange: PendingFrictionChange? = null,
-        val tasksProviders: List<DetectedTaskProvider> = emptyList(),
         val themeUndoStack: List<Pair<String, HarmonyStyle>> = emptyList(),
     )
 
@@ -192,12 +185,11 @@ class SettingsViewModel(
             curboxRepository: CurboxRepository,
             proofRepository: ProofRepository,
             backupManager: BackupManager,
-            taskRepository: TaskRepository? = null,
             singleFlight: SingleFlightAction = SingleFlightAction(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                SettingsViewModel(settingsRepository, curboxRepository, proofRepository, backupManager, taskRepository, singleFlight) as T
+                SettingsViewModel(settingsRepository, curboxRepository, proofRepository, backupManager, singleFlight) as T
         }
     }
 }

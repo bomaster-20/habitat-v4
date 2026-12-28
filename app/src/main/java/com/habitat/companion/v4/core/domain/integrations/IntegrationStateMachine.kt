@@ -50,25 +50,6 @@ enum class IntegrationHealthTone {
 
 /** Pure resolver helpers guaranteeing impossible false "Connected" badges. */
 object IntegrationStateResolver {
-    fun resolveTasksOrg(
-        bridgeEnabled: Boolean,
-        hasReadPermission: Boolean,
-        providerInstalled: Boolean,
-        rawCount: Int,
-        importedCount: Int,
-        lastError: String? = null,
-    ): IntegrationState = when {
-        lastError != null -> IntegrationState.Fault("READ", lastError)
-        !providerInstalled -> IntegrationState.NotInstalled
-        !hasReadPermission -> IntegrationState.NeedsPermission("Grant READ_TASKS")
-        !bridgeEnabled -> IntegrationState.BoundIdle("Bridge toggle is OFF")
-        importedCount <= 0 -> IntegrationState.GrantedEmpty(
-            rawCount = rawCount,
-            dropSummary = if (rawCount == 0) "Provider returned 0 rows" else "All $rawCount raw rows filtered",
-        )
-        else -> IntegrationState.Connected("$importedCount tasks live")
-    }
-
     fun resolveGemini(hasApiKey: Boolean, lastPingOk: Boolean?): IntegrationState = when {
         !hasApiKey -> IntegrationState.NeedsPermission("Add API key")
         lastPingOk == false -> IntegrationState.Fault("PING", "Last ping failed")

@@ -86,6 +86,8 @@ internal fun SettingsStudyAiRoute(
         onClearApiKey = viewModel::clearApiKey,
         onTestConnection = viewModel::testGeminiConnection,
         onSelectModelId = viewModel::setGeminiModelId,
+        onOcrHighDetailChange = viewModel::setGeminiOcrHighDetail,
+        onRpdBudgetChange = viewModel::setGeminiRpdBudget,
         onRequestQuickMinutes = { next ->
             val dir = FrictionRuleRegistry.classifyNumericIncrease(s.proofQuickMinutes, next)
             if (gate != null) gate.request(FrictionRuleRegistry.PROOF_PAYOUT, dir, "Quick ${s.proofQuickMinutes}m", "Quick ${next}m") { viewModel.applyQuickMinutes(next) }
@@ -120,7 +122,6 @@ internal fun SettingsStudyAiRoute(
 
     SettingsTasksCard(
         settings = s,
-        onTasksOrgSyncChanged = viewModel::setTasksOrgSync,
         onVoiceAiRefineChanged = viewModel::setVoiceAiRefine,
         onRequestSubtaskPayoutEnabled = { next ->
             val dir = FrictionRuleRegistry.classifyBooleanEnableIsLoosening(s.subtaskMicroPayoutEnabled, next)

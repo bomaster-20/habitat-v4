@@ -5,11 +5,10 @@ import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportPreview
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgQuerySpec
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 enum class TaskFilter(val label: String) {
     TODAY("Today"),
@@ -39,18 +38,20 @@ data class TasksUiState(
     val dumpSheetOpen: Boolean = false,
     val importSheetOpen: Boolean = false,
     val detailTask: TaskItem? = null,
-    val syncReport: TasksOrgProbeReport? = null,
     val importPreview: TasksOrgImportPreview? = null,
     val importing: Boolean = false,
     val feedbackMessage: String? = null,
     val undoCandidate: TaskItem? = null,
     val celebrationTrigger: Int = 0,
-) {
-    val syncStatus: TasksOrgSyncStatus get() = syncReport?.status ?: TasksOrgSyncStatus.DISABLED
-}
+)
 
-internal fun taskDueDateOf(task: TaskItem, zone: ZoneId): LocalDate? =
-    TasksOrgQuerySpec.dueLocalDate(task.dueEpochMs, !task.hasDueTime, zone)
+internal fun taskDueDateOf(task: TaskItem, zone: ZoneId): LocalDate? {
+    val raw = task.dueEpochMs ?: return null
+    if (raw <= 0L) return null
+    val epochMs = if (raw < 10_000_000_000L) raw * 1000L else raw
+    val targetZone = if (!task.hasDueTime) ZoneOffset.UTC else zone
+    return Instant.ofEpochMilli(epochMs).atZone(targetZone).toLocalDate()
+}
 
 internal fun filterAndSortTasks(
     tasks: List<TaskItem>,

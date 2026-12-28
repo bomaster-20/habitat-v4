@@ -1,5 +1,7 @@
 package com.habitat.companion.v4.feature.settings
 
+import android.content.ClipboardManager
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -52,6 +55,8 @@ fun SettingsGeminiCard(
     onClearApiKey: () -> Unit,
     onTestConnection: () -> Unit,
     onSelectModelId: (String) -> Unit,
+    onOcrHighDetailChange: (Boolean) -> Unit = {},
+    onRpdBudgetChange: (Int) -> Unit = {},
     onRequestQuickMinutes: (Int) -> Unit,
     onRequestDeepMinutes: (Int) -> Unit,
     onRequestHeavyMinutes: (Int) -> Unit,
@@ -60,9 +65,12 @@ fun SettingsGeminiCard(
     onRequestVerificationEnabled: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     var apiKeyDraft by remember { mutableStateOf("") }
     var keyVisible by remember { mutableStateOf(false) }
     var customModelDraft by remember(settings.geminiModelId) { mutableStateOf(settings.geminiModelId) }
+    val displayPingMsg = pingMessage ?: settings.geminiLastPingSummary
+    val displayPingErr = if (pingMessage != null) pingIsError else (settings.geminiLastPingOk == false)
 
     HabitatSurfaceCard(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -71,18 +79,20 @@ fun SettingsGeminiCard(
                 tint = MaterialTheme.colorScheme.primary,
                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
                 active = hasApiKey,
-                passiveKey = hasApiKey to pingIsError,
+                passiveKey = hasApiKey to displayPingErr,
                 motionKind = IconMotionKind.PULSE_LOCK,
                 badgeSize = 36.dp,
                 iconSize = 18.dp,
             )
-            Text("Gemini & Proof Economy", style = MaterialTheme.typography.titleMedium)
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Gemini & AI", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = if (hasApiKey) "Stored in AndroidKeyStore vault (noBackupFilesDir)." else "No key saved. Tasks & Focus work 100% offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (hasApiKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
-        Text(
-            text = if (hasApiKey) "Key stored in AndroidKeyStore vault (noBackupFilesDir)." else "No key saved yet. Never backed up or logged.",
-            style = MaterialTheme.typography.bodySmall,
-            color = if (hasApiKey) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = apiKeyDraft,
@@ -103,65 +113,81 @@ fun SettingsGeminiCard(
             modifier = Modifier.fillMaxWidth().testTag("setting_gemini_key_input"),
         )
         Spacer(Modifier.height(6.dp))
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HabitatLiquidButton(
-                    onClick = {
-                        if (apiKeyDraft.isNotBlank()) {
-                            onSaveApiKey(apiKeyDraft)
-                            apiKeyDraft = ""
-                        }
-                    },
-                    enabled = apiKeyDraft.isNotBlank(),
-                    modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
-                ) { Text("Save Key", maxLines = 1, softWrap = false) }
-                if (hasApiKey) {
-                    HabitatLiquidButton(
-                        onClick = onClearApiKey,
-                        outlined = true,
-                        contentColor = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.testTag("setting_gemini_clear_key"),
-                    ) { Text("Clear", maxLines = 1, softWrap = false) }
-                }
-            }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HabitatLiquidButton(
-                onClick = onTestConnection,
-                enabled = hasApiKey && !pinging,
-                busy = pinging,
+                onClick = {
+                    val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    val pasted = clip?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                    if (pasted.isNotEmpty()) apiKeyDraft = pasted
+                },
                 tonal = true,
-                modifier = Modifier.fillMaxWidth().testTag("setting_gemini_test_ping"),
-            ) {
-                HabitatMorphIcon(
-                    idleIcon = Icons.Outlined.Key,
-                    activeIcon = Icons.Outlined.VerifiedUser,
-                    active = pingMessage != null && !pingIsError,
-                    passiveKey = pingMessage,
-                    motionKind = IconMotionKind.PULSE_LOCK,
-                    contentDescription = null,
-                    iconSize = 16.dp,
-                )
-                Text("Test Ping", maxLines = 1, softWrap = false)
+                modifier = Modifier.testTag("setting_gemini_paste_key"),
+            ) { Text("Paste", maxLines = 1, softWrap = false) }
+            HabitatLiquidButton(
+                onClick = {
+                    if (apiKeyDraft.isNotBlank()) {
+                        onSaveApiKey(apiKeyDraft)
+                        apiKeyDraft = ""
+                    }
+                },
+                enabled = apiKeyDraft.isNotBlank(),
+                modifier = Modifier.weight(1f).testTag("setting_gemini_save_key"),
+            ) { Text("Save Key", maxLines = 1, softWrap = false) }
+            if (hasApiKey) {
+                HabitatLiquidButton(
+                    onClick = onClearApiKey,
+                    outlined = true,
+                    contentColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.testTag("setting_gemini_clear_key"),
+                ) { Text("Clear", maxLines = 1, softWrap = false) }
             }
         }
-        pingMessage?.let { msg ->
+        Spacer(Modifier.height(6.dp))
+        HabitatLiquidButton(
+            onClick = onTestConnection,
+            enabled = hasApiKey && !pinging,
+            busy = pinging,
+            tonal = true,
+            modifier = Modifier.fillMaxWidth().testTag("setting_gemini_test_ping"),
+        ) {
+            HabitatMorphIcon(
+                idleIcon = Icons.Outlined.Key,
+                activeIcon = Icons.Outlined.VerifiedUser,
+                active = displayPingMsg != null && !displayPingErr,
+                passiveKey = displayPingMsg,
+                motionKind = IconMotionKind.PULSE_LOCK,
+                contentDescription = null,
+                iconSize = 16.dp,
+            )
+            Text("Test Ping", maxLines = 1, softWrap = false)
+        }
+        displayPingMsg?.let { msg ->
             Text(
                 text = msg,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (pingIsError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall.tabular(),
+                color = if (displayPingErr) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("setting_gemini_ping_status"),
             )
         }
 
         Spacer(Modifier.height(10.dp))
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(10.dp))
-        Text("Model ID", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(8.dp))
+        Text("Model Preset", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val modelPresets = remember { GeminiModelPresets.presets }
+        val activePreset = modelPresets.firstOrNull { it.id == settings.geminiModelId }
         val modelIdx = modelPresets.indexOfFirst { it.id == settings.geminiModelId }.coerceAtLeast(-1)
         HabitatLiquidButtonGroup(
             options = modelPresets.map { it.label },
             selectedIndex = modelIdx,
             onSelect = { idx -> onSelectModelId(modelPresets[idx].id) },
             modifier = Modifier.testTag("setting_gemini_model_group"),
+        )
+        Text(
+            text = activePreset?.let { p -> buildString { append(p.note); if (!p.promoNote.isNullOrBlank()) append(" · ${p.promoNote}") } }
+                ?: "Custom model: ${settings.geminiModelId}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(6.dp))
         Row(
@@ -183,30 +209,25 @@ fun SettingsGeminiCard(
             ) { Text("Use", maxLines = 1, softWrap = false) }
         }
 
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(8.dp))
+        SettingsGeminiQuotaSection(
+            settings = settings,
+            onOcrHighDetailChange = onOcrHighDetailChange,
+            onRpdBudgetChange = onRpdBudgetChange,
+        )
+
         Spacer(Modifier.height(10.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Spacer(Modifier.height(8.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Proof Payouts & Friction", style = MaterialTheme.typography.titleSmall)
             HabitatFrictionBadge(FrictionRuleRegistry.PROOF_PAYOUT)
         }
-        Text(
-            text = "Tightening applies immediately. Loosening triggers the bold 30s -> 0s countdown.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(6.dp))
         PayoutStepperRow("Quick", settings.proofQuickMinutes, 5, 5..60, onRequestQuickMinutes, "quick")
         PayoutStepperRow("Deep", settings.proofDeepMinutes, 5, 5..120, onRequestDeepMinutes, "deep")
         PayoutStepperRow("Heavy", settings.proofHeavyMinutes, 5, 10..180, onRequestHeavyMinutes, "heavy")
         PayoutStepperRow("On FAIL", settings.proofFailMinutes, 1, 0..15, onRequestFailMinutes, "fail")
-
-        Spacer(Modifier.height(8.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Proof Strictness", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            HabitatFrictionBadge(FrictionRuleRegistry.PROOF_STRICTNESS)
-        }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         val strictnessEntries = ProofStrictness.entries
         HabitatLiquidButtonGroup(
             options = strictnessEntries.map { it.label },
@@ -214,19 +235,10 @@ fun SettingsGeminiCard(
             onSelect = { idx -> onRequestStrictness(strictnessEntries[idx]) },
             modifier = Modifier.testTag("setting_proof_strictness_group"),
         )
-        Text(settings.proofStrictness.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Require Gemini Proof Verification", style = MaterialTheme.typography.bodyMedium)
-                    HabitatFrictionBadge(FrictionRuleRegistry.PROOF_VERIFICATION_TOGGLE)
-                }
-                Text("Turning OFF saves proofs without grading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Require Gemini Proof Verification", style = MaterialTheme.typography.bodyMedium)
+                Text("OFF saves proofs without grading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HabitatLiquidToggle(
                 checked = settings.proofVerificationEnabled,

@@ -30,7 +30,6 @@ fun SettingsScreen(
     onSubRouteChanged: (String?) -> Unit = {},
     proofLogSlot: @Composable () -> Unit = {},
     calendarSettingsSlot: @Composable () -> Unit = {},
-    tasksDiagnosticSlot: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -108,7 +107,6 @@ fun SettingsScreen(
             onSubRouteChanged = onSubRouteChanged,
             proofLogSlot = proofLogSlot,
             calendarSettingsSlot = calendarSettingsSlot,
-            tasksDiagnosticSlot = tasksDiagnosticSlot,
             modifier = Modifier.habitatSheetBackdropDepth(if (state.backupSheetOpen) 1f else 0f),
         )
 

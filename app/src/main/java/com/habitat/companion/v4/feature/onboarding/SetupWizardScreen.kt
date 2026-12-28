@@ -80,9 +80,7 @@ fun SetupWizardScreen(
         val cam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         val notif = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-        val tasksInst = runCatching { context.packageManager.getPackageInfo("org.tasks", 0) }.isSuccess
-        val tasksRead = ContextCompat.checkSelfPermission(context, "org.tasks.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED
-        viewModel.updateOsStatus(cam, notif, tasksInst, tasksRead)
+        viewModel.updateOsStatus(cam, notif)
     }
 
     LaunchedEffect(Unit) { refreshOs() }
@@ -90,7 +88,7 @@ fun SetupWizardScreen(
     val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { refreshOs() }
     val curboxPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { viewModel.discoverCurbox() }
 
-    val steps = listOf("Permissions", "Curbox Link", "Gemini Key", "Tasks.org", "System Check")
+    val steps = listOf("Permissions", "Curbox Link", "Gemini Key", "Local Tasks", "System Check")
 
     Box(modifier = modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
         Column(
@@ -161,7 +159,7 @@ fun SetupWizardScreen(
                         }
                     }
                     1 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("2 · Curbox Option C & Group", style = MaterialTheme.typography.titleMedium)
+                        Text("2 · Curbox Link & Group", style = MaterialTheme.typography.titleMedium)
                         Text("Status: ${state.curbox.connection.status.name} · API v${state.curbox.connection.apiVersion}", style = MaterialTheme.typography.labelMedium.tabular(), color = MaterialTheme.colorScheme.primary)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = viewModel::discoverCurbox, shape = CircleShape, modifier = Modifier.weight(1f)) { Text("Discover") }
@@ -197,14 +195,8 @@ fun SetupWizardScreen(
                         }
                     }
                     3 -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("4 · Tasks.org Live Pull", style = MaterialTheme.typography.titleMedium)
-                        Text("${state.localTaskCount} task(s) in habitat.db. Grant Tasks.org read access to pull live lists, or import a .json backup in Tasks.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                permLauncher.launch(arrayOf("org.tasks.permission.READ_TASKS", "org.tasks.permission.WRITE_TASKS"))
-                            }, shape = CircleShape, modifier = Modifier.weight(1f)) { Text("Grant Access") }
-                            Button(onClick = viewModel::pullTasksOrg, enabled = state.tasksOrgReadGranted && !state.busy, shape = CircleShape, modifier = Modifier.weight(1f)) { Text("Pull Now") }
-                        }
+                        Text("4 · Local Tasks (Room v6)", style = MaterialTheme.typography.titleMedium)
+                        Text("${state.localTaskCount} task(s) stored locally in habitat.db. Zero external task permissions required. Optional manual .json snapshot import lives in the Tasks tab.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("5 · System Check", style = MaterialTheme.typography.titleMedium)

@@ -19,12 +19,12 @@ import com.habitat.companion.v4.core.design.components.HabitatSurfaceCard
 import com.habitat.companion.v4.core.design.theme.tabular
 import com.habitat.companion.v4.core.domain.meta.AppDbMeta
 import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.tasks.LocalRoomOnly
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SettingsTasksCard(
     settings: AppSettings,
-    onTasksOrgSyncChanged: (Boolean) -> Unit,
     onVoiceAiRefineChanged: (Boolean) -> Unit,
     onRequestSubtaskPayoutEnabled: (Boolean) -> Unit,
     onRequestSubtaskPayoutMinutes: (Int) -> Unit,
@@ -32,16 +32,9 @@ internal fun SettingsTasksCard(
     HabitatSurfaceCard {
         Text("Tasks & Voice Dump", style = MaterialTheme.typography.titleMedium)
         Text(
-            text = "Local-first in ${AppDbMeta.DB_NAME} (${AppDbMeta.SCHEMA_LABEL}). Voice Yap uses in-app SpeechRecognizer (zero audio stored).",
+            text = "Storage: ${LocalRoomOnly.displayLabel} · ${AppDbMeta.DB_NAME} (${AppDbMeta.SCHEMA_LABEL}). Manual .json snapshot import stays inside Tasks.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TaskSettingToggleRow(
-            title = "Tasks.org ContentProvider bridge",
-            subtitle = "Optional push when Tasks.org is installed and grants access.",
-            checked = settings.tasksOrgSyncEnabled,
-            tag = "settings_tasks_org_sync",
-            onCheckedChange = onTasksOrgSyncChanged,
         )
         TaskSettingToggleRow(
             title = "Gemini voice/text dump refine",

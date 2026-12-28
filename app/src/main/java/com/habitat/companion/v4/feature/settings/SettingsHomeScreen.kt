@@ -61,29 +61,20 @@ internal fun SettingsHomeScreen(
     searchQuery: String,
     selectedRouteForTablet: SettingsRoute?,
     onSearchChange: (String) -> Unit,
-    onOpenRoute: (SettingsRoute) -> Unit,
-    onOpenSetupWizard: () -> Unit = { onOpenRoute(SettingsRoute.HELP) },
+    onOpenRoute: (SettingsRoute, String?, String?) -> Unit,
+    onOpenSetupWizard: () -> Unit = { onOpenRoute(SettingsRoute.HELP, null, null) },
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
     val cs = MaterialTheme.colorScheme
     val context = LocalContext.current
 
-    val curboxState = remember(state.curbox.connection.status) {
-        when (state.curbox.connection.status) {
-            CurboxConnectionStatus.CONNECTED -> IntegrationState.Connected("Bound")
-            CurboxConnectionStatus.PERMISSION_NEEDED -> IntegrationState.NeedsPermission()
-            CurboxConnectionStatus.NOT_INSTALLED -> IntegrationState.NotInstalled
-            else -> IntegrationState.BoundIdle()
-        }
-    }
-    val tasksPerm = remember(context) {
-        ContextCompat.checkSelfPermission(context, "org.tasks.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED
-    }
-    val tasksState = remember(tasksPerm, state.tasksProviders, state.settings.tasksOrgSyncEnabled) {
-        val total = state.tasksProviders.sumOf { it.taskCount }
-        val installed = state.tasksProviders.any { it.reachable }
-        IntegrationStateResolver.resolveTasksOrg(state.settings.tasksOrgSyncEnabled, tasksPerm, installed, total, total)
+    val curboxState = remember(state.curbox, state.settings.curboxMode) {
+        val c = state.curbox
+        IntegrationStateResolver.resolveCurbox(
+            c.connection.status, c.connection.isGranted, c.connection.isBound,
+            c.integrityReport.hasTamper, c.activeUnlockEndsAtMs > 0L, c.unlockConditionRegistered, state.settings.curboxMode,
+        )
     }
     val calRead = remember(context) {
         ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -92,16 +83,21 @@ internal fun SettingsHomeScreen(
         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
     }
     val calState = remember(calRead, calWrite) { IntegrationStateResolver.resolveCalendar(calRead, calWrite, 0) }
-    val geminiState = remember(state.hasApiKey) { IntegrationStateResolver.resolveGemini(state.hasApiKey, null) }
+    val geminiState = remember(state.hasApiKey, state.settings.geminiLastPingOk) {
+        IntegrationStateResolver.resolveGemini(state.hasApiKey, state.settings.geminiLastPingOk)
+    }
 
     var filterMode by remember { mutableStateOf("All") }
     var filterRowOpen by remember { mutableStateOf(false) }
 
-    val summaries = remember(state.settings, curboxState, geminiState) {
+    val summaries = remember(state.settings, curboxState, geminiState, calState) {
         val cfg = state.settings.themeConfig
+        val cbOk = curboxState is IntegrationState.Connected || curboxState is IntegrationState.PendingExternalDelay
+        val gmOk = geminiState is IntegrationState.Connected
+        val clOk = calState is IntegrationState.Connected
         mapOf(
             SettingsRoute.STUDIO to "${cfg.baseMode.label} · ${cfg.fontPairing.label}",
-            SettingsRoute.INTEGRATIONS to "${if (curboxState is IntegrationState.Connected) "CB" else "CB!"} · ${if (geminiState is IntegrationState.Connected) "GM" else "GM!"} · ${state.settings.economyMode.label}",
+            SettingsRoute.INTEGRATIONS to "${if (cbOk) "CB" else "CB!"} · ${if (gmOk) "GM" else "GM!"} · ${if (clOk) "CL" else "CL!"}",
             SettingsRoute.FEATURES to "${state.settings.enabledModules.size} live · Ledger ${if (cfg.showLedgerTab) "ON" else "Hidden"}",
             SettingsRoute.BACKUPS to "Proof history, filters & JSON backup",
             SettingsRoute.HELP to "Guided check & notes",
@@ -182,11 +178,10 @@ internal fun SettingsHomeScreen(
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                ReadinessDotPill("Curbox", curboxState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS) }
-                ReadinessDotPill("Gemini", geminiState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS) }
-                ReadinessDotPill("Tasks.org", tasksState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS) }
-                ReadinessDotPill("Calendar", calState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS) }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReadinessDotPill("Gemini", geminiState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS, null, "gemini_card") }
+                ReadinessDotPill("Curbox", curboxState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS, null, "curbox_card") }
+                ReadinessDotPill("Calendar", calState.tone, Modifier.weight(1f)) { onOpenRoute(SettingsRoute.INTEGRATIONS, null, "calendar_card") }
             }
 
             Surface(
@@ -202,13 +197,17 @@ internal fun SettingsHomeScreen(
                         } else {
                             searchHits.forEachIndexed { idx, hit ->
                                 if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-                                SettingsIndexRow(hit.label, hit.route.title, hit.route.icon, selectedRouteForTablet == hit.route, "settings_search_hit_${hit.route.name.lowercase()}") { onOpenRoute(hit.route) }
+                                SettingsIndexRow(hit.label, hit.route.title, hit.route.icon, selectedRouteForTablet == hit.route, "settings_search_hit_${hit.route.name.lowercase()}") {
+                                    onOpenRoute(hit.route, hit.targetDeck, hit.focusAnchorId)
+                                }
                             }
                         }
                     } else {
                         mainRoutes.forEachIndexed { idx, route ->
                             if (idx > 0) HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
-                            SettingsIndexRow(route.title, summaries[route].orEmpty(), route.icon, selectedRouteForTablet == route, "settings_row_${route.name.lowercase()}") { onOpenRoute(route) }
+                            SettingsIndexRow(route.title, summaries[route].orEmpty(), route.icon, selectedRouteForTablet == route, "settings_row_${route.name.lowercase()}") {
+                                onOpenRoute(route, null, null)
+                            }
                         }
                     }
                 }
@@ -220,7 +219,9 @@ internal fun SettingsHomeScreen(
                 border = BorderStroke(tokens.hairlineWidth, cs.outlineVariant.copy(alpha = 0.7f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SettingsIndexRow(footerRoute.title, summaries[footerRoute].orEmpty(), footerRoute.icon, selectedRouteForTablet == footerRoute, "settings_row_${footerRoute.name.lowercase()}") { onOpenRoute(footerRoute) }
+                SettingsIndexRow(footerRoute.title, summaries[footerRoute].orEmpty(), footerRoute.icon, selectedRouteForTablet == footerRoute, "settings_row_${footerRoute.name.lowercase()}") {
+                    onOpenRoute(footerRoute, null, null)
+                }
             }
 
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {

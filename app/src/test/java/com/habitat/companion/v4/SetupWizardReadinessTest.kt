@@ -12,7 +12,7 @@ import org.junit.Test
 class SetupWizardReadinessTest {
 
     @Test
-    fun evaluatesAllNeedsActionWhenNothingConfigured() {
+    fun evaluatesNeedsActionWhenExternalIntegrationsUnconfigured() {
         val report = SetupWizardReadiness.evaluate(
             SetupReadinessInput(
                 cameraGranted = false,
@@ -21,15 +21,18 @@ class SetupWizardReadinessTest {
                 curboxPermissionGranted = false,
                 curboxGroupSelected = false,
                 geminiKeyPresent = false,
-                tasksOrgInstalled = false,
-                tasksOrgReadGranted = false,
                 tasksImportedCount = 0,
             ),
         )
+        val byId = report.nodes.associateBy { it.id }
         assertEquals(5, report.nodes.size)
-        assertEquals(0, report.readyCount)
+        assertEquals(1, report.readyCount)
         assertFalse(report.allCoreReady)
-        assertTrue(report.nodes.all { it.status == SetupNodeStatus.NEEDS_ACTION })
+        assertEquals(SetupNodeStatus.READY, byId[SetupNodeId.TASKS_LOCAL]?.status)
+        assertEquals(SetupNodeStatus.NEEDS_ACTION, byId[SetupNodeId.CAMERA_X]?.status)
+        assertEquals(SetupNodeStatus.NEEDS_ACTION, byId[SetupNodeId.GEMINI]?.status)
+        assertEquals(SetupNodeStatus.NEEDS_ACTION, byId[SetupNodeId.CURBOX]?.status)
+        assertEquals(SetupNodeStatus.NEEDS_ACTION, byId[SetupNodeId.BUM_TIME]?.status)
     }
 
     @Test
@@ -42,8 +45,6 @@ class SetupWizardReadinessTest {
                 curboxPermissionGranted = true,
                 curboxGroupSelected = false,
                 geminiKeyPresent = true,
-                tasksOrgInstalled = true,
-                tasksOrgReadGranted = false,
                 tasksImportedCount = 3,
             ),
         )
@@ -51,9 +52,9 @@ class SetupWizardReadinessTest {
         assertEquals(SetupNodeStatus.PARTIAL, byId[SetupNodeId.CAMERA_X]?.status)
         assertEquals(SetupNodeStatus.READY, byId[SetupNodeId.GEMINI]?.status)
         assertEquals(SetupNodeStatus.PARTIAL, byId[SetupNodeId.CURBOX]?.status)
-        assertEquals(SetupNodeStatus.PARTIAL, byId[SetupNodeId.TASKS_ORG]?.status)
+        assertEquals(SetupNodeStatus.READY, byId[SetupNodeId.TASKS_LOCAL]?.status)
         assertEquals(SetupNodeStatus.PARTIAL, byId[SetupNodeId.BUM_TIME]?.status)
-        assertEquals(1, report.readyCount)
+        assertEquals(2, report.readyCount)
         assertTrue(report.allCoreReady)
     }
 
@@ -67,8 +68,6 @@ class SetupWizardReadinessTest {
                 curboxPermissionGranted = true,
                 curboxGroupSelected = true,
                 geminiKeyPresent = true,
-                tasksOrgInstalled = true,
-                tasksOrgReadGranted = true,
                 tasksImportedCount = 12,
             ),
         )

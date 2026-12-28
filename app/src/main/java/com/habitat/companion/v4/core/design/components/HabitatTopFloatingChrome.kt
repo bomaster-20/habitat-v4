@@ -225,8 +225,6 @@ fun HabitatTopFloatingChrome(
                             Text("·", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = cs.onSurfaceVariant.copy(alpha = 0.45f))
                             MiniBadge(if (data.geminiReady) "GM" else "GM!", data.geminiReady)
                             Text("·", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = cs.onSurfaceVariant.copy(alpha = 0.45f))
-                            MiniBadge(if (data.tasksOrgReady) "TK" else "TK!", data.tasksOrgReady)
-                            Text("·", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp), color = cs.onSurfaceVariant.copy(alpha = 0.45f))
                             MiniBadge(if (data.calendarReady) "CL" else "CL!", data.calendarReady)
                         }
                     }

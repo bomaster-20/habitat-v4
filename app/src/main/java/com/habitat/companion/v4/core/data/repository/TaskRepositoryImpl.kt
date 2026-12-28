@@ -14,19 +14,16 @@ import com.habitat.companion.v4.core.domain.repository.SecretVault
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import com.habitat.companion.v4.core.domain.repository.TaskImportOutcome
 import com.habitat.companion.v4.core.domain.repository.TaskRepository
-import com.habitat.companion.v4.core.domain.repository.TasksOrgBridge
-import com.habitat.companion.v4.core.domain.tasks.DetectedTaskProvider
 import com.habitat.companion.v4.core.domain.tasks.DuplicatePreviewSummary
 import com.habitat.companion.v4.core.domain.tasks.DuplicateResolutionMode
+import com.habitat.companion.v4.core.domain.tasks.LocalRoomOnly
 import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.SubtaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
+import com.habitat.companion.v4.core.domain.tasks.TaskSyncAdapter
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportedTask
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncResult
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgSyncStatus
 import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.timebank.TimeBankCapsAndPiggyBank
 import com.habitat.companion.v4.core.domain.timebank.TimeBankEntryType
@@ -50,8 +47,8 @@ class TaskRepositoryImpl(
     private val settingsRepository: SettingsRepository,
     private val secretVault: SecretVault,
     private val geminiClient: GeminiProofClient,
-    private val tasksOrgBridge: TasksOrgBridge,
     private val clock: HabitatClock,
+    override val syncAdapter: TaskSyncAdapter = LocalRoomOnly,
 ) : TaskRepository {
 
     private val importCoordinator = TaskImportCoordinator(database, taskDao, clock)
@@ -196,21 +193,6 @@ class TaskRepositoryImpl(
         }
     }
 
-    override suspend fun syncTaskToTasksOrg(taskId: String): TasksOrgSyncResult = withContext(Dispatchers.IO) {
-        val entity = taskDao.getById(taskId)
-            ?: return@withContext TasksOrgSyncResult(TasksOrgSyncStatus.ERROR, message = "Task not found.")
-        val subs = subtaskDao.listForTask(taskId).map(SubtaskEntity::toDomain)
-        val syncEnabled = settingsRepository.settings.first().tasksOrgSyncEnabled
-        val result = tasksOrgBridge.pushTask(entity.toDomain(subs), syncEnabled)
-        if (result.status == TasksOrgSyncStatus.SYNCED && !result.remoteId.isNullOrBlank()) {
-            taskDao.updateRemoteId(taskId, result.remoteId, clock.wallNowMs())
-        }
-        result
-    }
-
-    override suspend fun discoverTasksOrgProviders(): List<DetectedTaskProvider> =
-        tasksOrgBridge.discoverProviders()
-
     override suspend fun previewImportDuplicates(items: List<TasksOrgImportedTask>): DuplicatePreviewSummary =
         importCoordinator.previewDuplicates(items)
 
@@ -220,22 +202,6 @@ class TaskRepositoryImpl(
         resolutionMode: DuplicateResolutionMode,
         conflictWinner: TasksConflictWinner,
     ): TaskImportOutcome = importCoordinator.importBatch(items, resolutionMode, conflictWinner)
-
-    override suspend fun pullFromTasksOrg(
-        skipDuplicates: Boolean,
-        selectedAuthorities: Set<String>,
-        conflictWinner: TasksConflictWinner,
-    ): Result<TaskImportOutcome> =
-        tasksOrgBridge.pullTasks(selectedAuthorities).map { imported ->
-            val mode = if (skipDuplicates) DuplicateResolutionMode.SKIP else DuplicateResolutionMode.MERGE
-            importCoordinator.importBatch(imported, mode, conflictWinner)
-        }
-
-    override suspend fun probeTasksOrgReport(syncEnabled: Boolean): TasksOrgProbeReport =
-        tasksOrgBridge.probeReport(syncEnabled)
-
-    override fun probeTasksOrgStatus(syncEnabled: Boolean): TasksOrgSyncStatus =
-        tasksOrgBridge.probeStatus(syncEnabled)
 
     override suspend fun refineWithGemini(rawDump: String): GeminiTaskRefineResult = withContext(Dispatchers.IO) {
         val settings = settingsRepository.settings.first()

@@ -52,35 +52,34 @@ class Slice47CoreContractsTest {
 
     @Test
     fun integrationStateResolverNeverFalselyReportsConnected() {
-        val rawZero = IntegrationStateResolver.resolveTasksOrg(
-            bridgeEnabled = true,
-            hasReadPermission = true,
-            providerInstalled = true,
-            rawCount = 0,
-            importedCount = 0,
-        )
-        assertTrue(rawZero is IntegrationState.GrantedEmpty)
-        assertEquals(IntegrationHealthTone.AMBER, rawZero.tone)
+        val noKey = IntegrationStateResolver.resolveGemini(hasApiKey = false, lastPingOk = null)
+        assertTrue(noKey is IntegrationState.NeedsPermission)
+        assertEquals(IntegrationHealthTone.AMBER, noKey.tone)
 
-        val bridgeOff = IntegrationStateResolver.resolveTasksOrg(
-            bridgeEnabled = false,
-            hasReadPermission = true,
-            providerInstalled = true,
-            rawCount = 41,
-            importedCount = 41,
-        )
-        assertTrue(bridgeOff is IntegrationState.BoundIdle)
-        assertEquals(IntegrationHealthTone.AMBER, bridgeOff.tone)
+        val failedPing = IntegrationStateResolver.resolveGemini(hasApiKey = true, lastPingOk = false)
+        assertTrue(failedPing is IntegrationState.Fault)
+        assertEquals("Error (PING)", failedPing.label)
+        assertEquals(IntegrationHealthTone.CORAL, failedPing.tone)
 
-        val healthy = IntegrationStateResolver.resolveTasksOrg(
-            bridgeEnabled = true,
-            hasReadPermission = true,
-            providerInstalled = true,
-            rawCount = 41,
-            importedCount = 41,
+        val geminiReady = IntegrationStateResolver.resolveGemini(hasApiKey = true, lastPingOk = true)
+        assertTrue(geminiReady is IntegrationState.Connected)
+        assertEquals(IntegrationHealthTone.EMERALD, geminiReady.tone)
+
+        val calReadOnly = IntegrationStateResolver.resolveCalendar(hasRead = true, hasWrite = false, count = 2)
+        assertTrue(calReadOnly is IntegrationState.BoundIdle)
+        assertEquals(IntegrationHealthTone.AMBER, calReadOnly.tone)
+
+        val curboxIdle = IntegrationStateResolver.resolveCurbox(
+            status = com.habitat.companion.v4.core.domain.curbox.CurboxConnectionStatus.CONNECTED,
+            isGranted = true,
+            isBound = true,
+            hasTamper = false,
+            activeUnlock = false,
+            unlockKeyRegistered = false,
+            mode = com.habitat.companion.v4.core.domain.curbox.CurboxMode.UNLOCK_PROVIDER,
         )
-        assertTrue(healthy is IntegrationState.Connected)
-        assertEquals(IntegrationHealthTone.EMERALD, healthy.tone)
+        assertTrue(curboxIdle is IntegrationState.BoundIdle)
+        assertEquals(IntegrationHealthTone.AMBER, curboxIdle.tone)
     }
 
     @Test

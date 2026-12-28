@@ -10,19 +10,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.habitat.companion.v4.core.domain.model.AppSettings
 import com.habitat.companion.v4.core.domain.proof.ProofTier
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgDiagnostic
 import com.habitat.companion.v4.feature.calendar.CalendarIntent
 import com.habitat.companion.v4.feature.calendar.CalendarPickerSheet
 import com.habitat.companion.v4.feature.calendar.CalendarViewModel
 import com.habitat.companion.v4.feature.proof.ProofGallerySheet
 import com.habitat.companion.v4.feature.proof.ProofViewModel
 import com.habitat.companion.v4.feature.settings.SettingsCalendarIntegrationCard
-import com.habitat.companion.v4.feature.settings.SettingsTasksDiagnosticCard
 import kotlinx.coroutines.launch
 
 /**
- * App-layer slot builders bridging Settings sub-pages to Proof Log, Calendar Integration,
- * and Tasks.org live diagnostics without any cross-feature imports.
+ * App-layer slot builders bridging Settings sub-pages to Proof Log and Calendar Integration
+ * without any cross-feature imports.
  */
 @Composable
 internal fun SettingsProofLogSlot(
@@ -80,24 +78,4 @@ internal fun SettingsCalendarSlot(container: AppContainer) {
             onDismiss = { pickerOpen = false },
         )
     }
-}
-
-@Composable
-internal fun SettingsTasksDiagnosticSlot(container: AppContainer) {
-    val scope = rememberCoroutineScope()
-    var syncing by remember { mutableStateOf(false) }
-    var diag by remember { mutableStateOf<TasksOrgDiagnostic>(container.tasksOrgBridgeImpl.lastDiagnostic) }
-    SettingsTasksDiagnosticCard(
-        diagnostic = diag,
-        isSyncing = syncing,
-        onForceReimport = {
-            if (syncing) return@SettingsTasksDiagnosticCard
-            syncing = true
-            scope.launch {
-                container.taskRepository.pullFromTasksOrg()
-                diag = container.tasksOrgBridgeImpl.lastDiagnostic
-                syncing = false
-            }
-        },
-    )
 }

@@ -10,6 +10,8 @@ data class HabitatChromeCommand(
     val action: TabGestureAction? = null,
     val seq: Int = 0,
     val settingsTargetRoute: String? = null,
+    val settingsTargetDeck: String? = null,
+    val settingsFocusAnchorId: String? = null,
     val settingsSeq: Int = 0,
 )
 

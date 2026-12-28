@@ -68,25 +68,6 @@ data class ParsedTaskDump(
 )
 
 @Serializable
-enum class TasksOrgSyncStatus(val label: String) {
-    DISABLED("Sync Off"),
-    SYNCED("Synced"),
-    NOT_INSTALLED("Not Installed"),
-    PERMISSION_REQUIRED("Permission Needed"),
-    ERROR("Provider Error"),
-}
-
-@Serializable
-data class TasksOrgProbeReport(
-    val status: TasksOrgSyncStatus,
-    val packageInstalled: Boolean,
-    val resolvedAuthority: String?,
-    val readPermissionGranted: Boolean,
-    val writePermissionGranted: Boolean,
-    val diagnosticMessage: String,
-)
-
-@Serializable
 data class TasksOrgImportedTask(
     val remoteId: String,
     val title: String,
@@ -99,11 +80,4 @@ data class TasksOrgImportedTask(
     val sourceList: String = "Tasks.org",
     val category: String = "General",
     val recurrenceRule: String? = null,
-)
-
-@Serializable
-data class TasksOrgSyncResult(
-    val status: TasksOrgSyncStatus,
-    val remoteId: String? = null,
-    val message: String,
 )

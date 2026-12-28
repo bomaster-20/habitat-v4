@@ -22,7 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,6 +60,8 @@ fun TasksScreen(
     onOpenProofCamera: (TaskItem) -> Unit,
     onScheduleTask: ((TaskItem) -> Unit)? = null,
     todayAgendaSlot: (@Composable () -> Unit)? = null,
+    hasGeminiKey: Boolean = true,
+    onConfigureGeminiKey: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -142,7 +143,7 @@ fun TasksScreen(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     HabitatMorphIconButton(actionId = HabitatActionId.VOICE_YAP, onClick = { voiceYapOpen = true }, contentDescription = "Voice Yap", modifier = Modifier.testTag("tasks_yap_btn"))
-                    HabitatMorphIconButton(actionId = HabitatActionId.IMPORT_TASKS, onClick = viewModel::openImportSheet, contentDescription = "Import Tasks.org", modifier = Modifier.testTag("tasks_import_btn"))
+                    HabitatMorphIconButton(actionId = HabitatActionId.IMPORT_TASKS, onClick = viewModel::openImportSheet, contentDescription = "Import snapshot JSON", modifier = Modifier.testTag("tasks_import_btn"))
                     HabitatMorphIconButton(actionId = HabitatActionId.SEARCH_OPEN, onClick = viewModel::toggleSearchOpen, contentDescription = "Search tasks")
                 }
             }
@@ -172,16 +173,11 @@ fun TasksScreen(
                 }
             }
 
-            PullToRefreshBox(
-                isRefreshing = state.importing,
-                onRefresh = viewModel::pullLiveFromTasksOrg,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
+                contentPadding = PaddingValues(start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 128.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(top = 6.dp),
-                    contentPadding = PaddingValues(start = tokens.screenHorizontalPadding, end = tokens.screenHorizontalPadding, bottom = 128.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
                     if (todayAgendaSlot != null && state.activeFilter == TaskFilter.TODAY) {
                         item(key = "today_agenda_slot", contentType = "agenda") { todayAgendaSlot() }
                     }
@@ -224,7 +220,6 @@ fun TasksScreen(
                         }
                     } else {
                         items(state.filteredTasks, key = { it.id }, contentType = { if (it.isFrog) "frog" else "task" }) { task -> renderTaskRow(task) }
-                    }
                 }
             }
         }
@@ -249,10 +244,12 @@ fun TasksScreen(
             onApplyTranscript = { spoken -> viewModel.onVoiceTranscriptReceived(spoken); if (!state.dumpSheetOpen) viewModel.openDumpSheet() },
             onDismiss = { voiceYapOpen = false },
             onApplyBatch = { batch -> viewModel.saveDumpBatch(batch) },
+            hasGeminiKey = hasGeminiKey,
+            onConfigureGeminiKey = onConfigureGeminiKey,
         )
     }
     if (state.importSheetOpen) {
-        TasksImportSheet(state.syncReport, state.importPreview, state.importing, viewModel::pullLiveFromTasksOrg, viewModel::previewJsonBackup, { viewModel.confirmJsonImport(true) }, viewModel::refreshTasksOrgProbe, viewModel::dismissImportSheet)
+        TasksImportSheet(state.importPreview, state.importing, viewModel::previewJsonBackup, { viewModel.confirmJsonImport(true) }, viewModel::dismissImportSheet)
     }
     state.detailTask?.let { t ->
         TaskDetailSheet(

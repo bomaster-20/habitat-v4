@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -52,30 +54,37 @@ internal fun SettingsNavHost(
     onSubRouteChanged: (String?) -> Unit = {},
     proofLogSlot: @Composable () -> Unit = {},
     calendarSettingsSlot: @Composable () -> Unit = {},
-    tasksDiagnosticSlot: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var activeRouteName by rememberSaveable { mutableStateOf<String?>(null) }
+    var targetDeck by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusAnchorId by rememberSaveable { mutableStateOf<String?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val chromeCommand = LocalHabitatChromeCommand.current
 
+    fun openRoute(route: SettingsRoute, deck: String? = null, anchor: String? = null) {
+        activeRouteName = route.name
+        targetDeck = deck
+        focusAnchorId = anchor
+    }
+
     LaunchedEffect(initialSection) {
         when (initialSection?.lowercase()) {
-            "studio", "appearance", "motion" -> activeRouteName = SettingsRoute.STUDIO.name
-            "integrations", "lockdown", "study_ai" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
-            "features" -> activeRouteName = SettingsRoute.FEATURES.name
-            "backups", "proof_log" -> activeRouteName = SettingsRoute.BACKUPS.name
-            "help", "wizard" -> activeRouteName = SettingsRoute.HELP.name
+            "studio", "appearance", "motion" -> openRoute(SettingsRoute.STUDIO)
+            "integrations", "lockdown", "study_ai" -> openRoute(SettingsRoute.INTEGRATIONS)
+            "features" -> openRoute(SettingsRoute.FEATURES)
+            "backups", "proof_log" -> openRoute(SettingsRoute.BACKUPS)
+            "help", "wizard" -> openRoute(SettingsRoute.HELP)
         }
     }
 
     LaunchedEffect(chromeCommand.settingsSeq) {
         if (chromeCommand.settingsSeq > 0) {
             when (chromeCommand.settingsTargetRoute) {
-                "ROOT" -> activeRouteName = null
-                "INTEGRATIONS" -> activeRouteName = SettingsRoute.INTEGRATIONS.name
-                "STUDIO" -> activeRouteName = SettingsRoute.STUDIO.name
-                "PROOF_LOG", "BACKUPS" -> activeRouteName = SettingsRoute.BACKUPS.name
+                "ROOT" -> { activeRouteName = null; targetDeck = null; focusAnchorId = null }
+                "INTEGRATIONS" -> openRoute(SettingsRoute.INTEGRATIONS, chromeCommand.settingsTargetDeck, chromeCommand.settingsFocusAnchorId)
+                "STUDIO" -> openRoute(SettingsRoute.STUDIO, chromeCommand.settingsTargetDeck, chromeCommand.settingsFocusAnchorId)
+                "PROOF_LOG", "BACKUPS" -> openRoute(SettingsRoute.BACKUPS)
             }
         }
     }
@@ -96,20 +105,21 @@ internal fun SettingsNavHost(
                     searchQuery = searchQuery,
                     selectedRouteForTablet = detailRoute,
                     onSearchChange = { searchQuery = it },
-                    onOpenRoute = { activeRouteName = it.name },
+                    onOpenRoute = ::openRoute,
                     onOpenSetupWizard = onOpenSetupWizard,
                     modifier = Modifier.weight(0.38f).fillMaxHeight(),
                 )
                 VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsDetailPane(
                     route = detailRoute, state = state, viewModel = viewModel, showBackArrow = false, onBack = {},
+                    targetDeck = targetDeck, focusAnchorId = focusAnchorId,
                     onExportFile = onExportFile, onImportFile = onImportFile, onOpenSetupWizard = onOpenSetupWizard,
-                    proofLogSlot = proofLogSlot, calendarSettingsSlot = calendarSettingsSlot, tasksDiagnosticSlot = tasksDiagnosticSlot,
+                    proofLogSlot = proofLogSlot, calendarSettingsSlot = calendarSettingsSlot,
                     modifier = Modifier.weight(0.62f).fillMaxHeight(),
                 )
             }
         } else {
-            BackHandler(enabled = activeRoute != null) { activeRouteName = null }
+            BackHandler(enabled = activeRoute != null) { activeRouteName = null; targetDeck = null; focusAnchorId = null }
             AnimatedContent(
                 targetState = activeRoute,
                 transitionSpec = {
@@ -118,9 +128,15 @@ internal fun SettingsNavHost(
                 label = "settings_drilldown",
             ) { route ->
                 if (route == null) {
-                    SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, { activeRouteName = it.name }, onOpenSetupWizard)
+                    SettingsHomeScreen(state, searchQuery, null, { searchQuery = it }, ::openRoute, onOpenSetupWizard)
                 } else {
-                    SettingsDetailPane(route, state, viewModel, true, { activeRouteName = null }, onExportFile, onImportFile, onOpenSetupWizard, proofLogSlot, calendarSettingsSlot, tasksDiagnosticSlot)
+                    SettingsDetailPane(
+                        route = route, state = state, viewModel = viewModel, showBackArrow = true,
+                        onBack = { activeRouteName = null; targetDeck = null; focusAnchorId = null },
+                        targetDeck = targetDeck, focusAnchorId = focusAnchorId,
+                        onExportFile = onExportFile, onImportFile = onImportFile, onOpenSetupWizard = onOpenSetupWizard,
+                        proofLogSlot = proofLogSlot, calendarSettingsSlot = calendarSettingsSlot,
+                    )
                 }
             }
         }
@@ -134,12 +150,13 @@ private fun SettingsDetailPane(
     viewModel: SettingsViewModel,
     showBackArrow: Boolean,
     onBack: () -> Unit,
+    targetDeck: String?,
+    focusAnchorId: String?,
     onExportFile: () -> Unit,
     onImportFile: () -> Unit,
     onOpenSetupWizard: () -> Unit,
     proofLogSlot: @Composable () -> Unit = {},
     calendarSettingsSlot: @Composable () -> Unit = {},
-    tasksDiagnosticSlot: @Composable () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tokens = LocalHabitatDesignTokens.current
@@ -148,11 +165,19 @@ private fun SettingsDetailPane(
             modifier = modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = tokens.screenHorizontalPadding, vertical = 10.dp),
         ) {
             DetailHeader(route, showBackArrow, onBack)
             Spacer(Modifier.height(8.dp))
-            ThemeStudioScreen(state = state, viewModel = viewModel, modifier = Modifier.weight(1f))
+            ThemeStudioScreen(
+                state = state,
+                viewModel = viewModel,
+                requestedDeck = targetDeck,
+                focusAnchorId = focusAnchorId,
+                modifier = Modifier.weight(1f),
+            )
         }
     } else {
         Column(
@@ -160,6 +185,8 @@ private fun SettingsDetailPane(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = tokens.screenHorizontalPadding, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(tokens.sectionGap),
         ) {
@@ -169,7 +196,7 @@ private fun SettingsDetailPane(
                     SettingsIntegrationsScreen(
                         state = state,
                         viewModel = viewModel,
-                        tasksDiagnosticSlot = tasksDiagnosticSlot,
+                        focusAnchorId = focusAnchorId,
                         calendarSettingsSlot = calendarSettingsSlot,
                     )
                 }

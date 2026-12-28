@@ -29,14 +29,12 @@ data class SetupWizardUiState(
     val stepIndex: Int = 0,
     val cameraGranted: Boolean = false,
     val notificationsGranted: Boolean = false,
-    val tasksOrgInstalled: Boolean = false,
-    val tasksOrgReadGranted: Boolean = false,
     val localTaskCount: Int = 0,
     val hasApiKey: Boolean = false,
     val statusMessage: String? = null,
     val busy: Boolean = false,
     val report: SetupReadinessReport = SetupWizardReadiness.evaluate(
-        SetupReadinessInput(false, false, false, false, false, false, false, false, 0),
+        SetupReadinessInput(false, false, false, false, false, false, 0),
     ),
 )
 
@@ -66,8 +64,6 @@ class SetupWizardViewModel(
                 curboxPermissionGranted = curboxGranted,
                 curboxGroupSelected = groupSelected,
                 geminiKeyPresent = ui.hasApiKey,
-                tasksOrgInstalled = ui.tasksOrgInstalled,
-                tasksOrgReadGranted = ui.tasksOrgReadGranted,
                 tasksImportedCount = tasks.size,
             ),
         )
@@ -77,8 +73,6 @@ class SetupWizardViewModel(
             stepIndex = ui.stepIndex,
             cameraGranted = ui.cameraGranted,
             notificationsGranted = ui.notificationsGranted,
-            tasksOrgInstalled = ui.tasksOrgInstalled,
-            tasksOrgReadGranted = ui.tasksOrgReadGranted,
             localTaskCount = tasks.size,
             hasApiKey = ui.hasApiKey,
             statusMessage = ui.statusMessage,
@@ -89,13 +83,11 @@ class SetupWizardViewModel(
 
     fun selectStep(index: Int) = local.update { it.copy(stepIndex = index.coerceIn(0, 4), statusMessage = null) }
 
-    fun updateOsStatus(camera: Boolean, notifications: Boolean, tasksInstalled: Boolean, tasksRead: Boolean) {
+    fun updateOsStatus(camera: Boolean, notifications: Boolean) {
         local.update {
             it.copy(
                 cameraGranted = camera,
                 notificationsGranted = notifications,
-                tasksOrgInstalled = tasksInstalled,
-                tasksOrgReadGranted = tasksRead,
                 hasApiKey = proofRepository.hasApiKey(),
             )
         }
@@ -105,7 +97,7 @@ class SetupWizardViewModel(
         viewModelScope.launch {
             val saved = settingsRepository.settings.first().selectedCurboxPackage
             curboxRepository.discoverAndConnect(saved)
-            local.update { it.copy(statusMessage = "Probing Curbox Option C services...") }
+            local.update { it.copy(statusMessage = "Probing Curbox services...") }
         }
     }
 
@@ -129,19 +121,6 @@ class SetupWizardViewModel(
         }
     }
 
-    fun pullTasksOrg() {
-        viewModelScope.launch {
-            local.update { it.copy(busy = true, statusMessage = "Pulling from Tasks.org...") }
-            val msg = taskRepository.pullFromTasksOrg().fold(
-                onSuccess = { outcome ->
-                    "Imported ${outcome.insertedCount} new, ${outcome.updatedCount} updated, ${outcome.skippedCount} skipped."
-                },
-                onFailure = { err -> err.message ?: "Tasks.org pull failed." },
-            )
-            local.update { it.copy(busy = false, statusMessage = msg) }
-        }
-    }
-
     fun finishWizard(onDone: () -> Unit) {
         viewModelScope.launch {
             settingsRepository.setOnboardingComplete(true)
@@ -153,8 +132,6 @@ class SetupWizardViewModel(
         val stepIndex: Int = 0,
         val cameraGranted: Boolean = false,
         val notificationsGranted: Boolean = false,
-        val tasksOrgInstalled: Boolean = false,
-        val tasksOrgReadGranted: Boolean = false,
         val hasApiKey: Boolean = false,
         val statusMessage: String? = null,
         val busy: Boolean = false,

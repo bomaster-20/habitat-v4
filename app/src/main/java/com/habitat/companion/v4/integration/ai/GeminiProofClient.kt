@@ -30,6 +30,7 @@ class GeminiProofClient {
         strictness: ProofStrictness,
         jpegBase64: String,
         antiCheatChallenge: String = "",
+        mediaResolution: String = "MEDIA_RESOLUTION_LOW",
     ): GeminiParseResult = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) return@withContext GeminiParseResult.Failure(GeminiError.MissingKey)
         val safeModel = GeminiModelPresets.sanitizeModelId(modelId)
@@ -39,6 +40,7 @@ class GeminiProofClient {
             strictness = strictness,
             jpegBase64 = jpegBase64,
             antiCheatChallenge = antiCheatChallenge,
+            mediaResolution = mediaResolution,
         )
         executePost(safeModel, apiKey, payload).fold(
             onSuccess = { (code, body) -> GeminiResponseParser.parseProofResponse(code, body) },

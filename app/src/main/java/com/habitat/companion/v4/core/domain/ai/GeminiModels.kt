@@ -7,6 +7,9 @@ data class GeminiModelPreset(
     val id: String,
     val label: String,
     val note: String,
+    val inputUsdPerM: Double = 0.30,
+    val outputUsdPerM: Double = 2.50,
+    val promoNote: String? = null,
 )
 
 object GeminiModelPresets {
@@ -16,13 +19,32 @@ object GeminiModelPresets {
     val presets: List<GeminiModelPreset> = listOf(
         GeminiModelPreset(
             id = "gemini-3.5-flash-lite",
-            label = "Gemini 3.5 Flash-Lite",
-            note = "Default — fast, low-cost proof grading with MINIMAL thinking.",
+            label = "3.5 Flash-Lite",
+            note = "Default · \$0.30 / \$2.50 per 1M tokens · fast MINIMAL thinking.",
+            inputUsdPerM = 0.30,
+            outputUsdPerM = 2.50,
         ),
         GeminiModelPreset(
             id = "gemini-3.8-flash",
-            label = "Gemini 3.8 Flash",
-            note = "Higher reasoning accuracy for dense notes or tricky photos.",
+            label = "3.8 Flash",
+            note = "Stronger reasoning · \$0.75/\$3.75 promo -> \$1.50/\$7.50.",
+            inputUsdPerM = 0.75,
+            outputUsdPerM = 3.75,
+            promoNote = "Promo ends Dec 31, 2026 (\$1.50/\$7.50 standard)",
+        ),
+        GeminiModelPreset(
+            id = "gemini-4-hydrogen",
+            label = "4 Hydrogen",
+            note = "Flagship accuracy · \$1.50 / \$7.50 per 1M tokens.",
+            inputUsdPerM = 1.50,
+            outputUsdPerM = 7.50,
+        ),
+        GeminiModelPreset(
+            id = "gemini-2.5-flash-lite",
+            label = "2.5 Flash-Lite",
+            note = "Legacy fallback · \$0.10 / \$0.40 per 1M tokens.",
+            inputUsdPerM = 0.10,
+            outputUsdPerM = 0.40,
         ),
     )
 
@@ -40,27 +62,33 @@ sealed interface GeminiError {
     }
 
     data class InvalidKey(val code: Int, val detail: String? = null) : GeminiError {
-        override val userMessage: String =
-            "API key rejected (HTTP $code). Double-check it in Settings."
+        override val userMessage: String = buildString {
+            append("HTTP $code · API key rejected")
+            if (!detail.isNullOrBlank()) append(": ${detail.take(100)}")
+        }
     }
 
     data class RateLimited(val detail: String? = null) : GeminiError {
-        override val userMessage: String =
-            "Gemini rate limit hit (HTTP 429). Photo saved to Pending Retry."
+        override val userMessage: String = buildString {
+            append("HTTP 429 · Daily or burst quota hit")
+            if (!detail.isNullOrBlank()) append(": ${detail.take(100)}")
+        }
     }
 
     data class Offline(val detail: String? = null) : GeminiError {
         override val userMessage: String =
-            "No network connection. Photo saved safely to Pending Retry."
+            "Offline (${detail?.take(48) ?: "network error"}). Saved to Pending Retry."
     }
 
     data class MalformedResponse(val detail: String) : GeminiError {
         override val userMessage: String =
-            "Unexpected Gemini response ($detail). Saved to Pending Retry."
+            "Malformed Gemini response ($detail). Saved to Pending Retry."
     }
 
     data class HttpError(val code: Int, val detail: String? = null) : GeminiError {
-        override val userMessage: String =
-            "Gemini request failed (HTTP $code). Photo saved to Pending Retry."
+        override val userMessage: String = buildString {
+            append("HTTP $code · Request failed")
+            if (!detail.isNullOrBlank()) append(": ${detail.take(100)}")
+        }
     }
 }

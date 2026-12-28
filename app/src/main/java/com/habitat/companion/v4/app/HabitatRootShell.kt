@@ -1,0 +1,254 @@
+package com.habitat.companion.v4.app
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.habitat.companion.v4.core.design.components.HabitatBottomNavigation
+import com.habitat.companion.v4.core.design.components.HabitatChromeCommand
+import com.habitat.companion.v4.core.design.components.HabitatInlineStatusData
+import com.habitat.companion.v4.core.design.components.HabitatSideNavigationRail
+import com.habitat.companion.v4.core.design.components.HabitatStaticGradientBackdrop
+import com.habitat.companion.v4.core.design.components.HabitatTopFloatingChrome
+import com.habitat.companion.v4.core.design.components.HabitatUndoController
+import com.habitat.companion.v4.core.design.components.HabitatUndoHost
+import com.habitat.companion.v4.core.design.components.LocalFrictionGate
+import com.habitat.companion.v4.core.design.components.LocalHabitatChromeCommand
+import com.habitat.companion.v4.core.design.components.LocalHabitatInlineStatus
+import com.habitat.companion.v4.core.design.components.LocalHabitatUndo
+import com.habitat.companion.v4.core.design.components.rememberHabitatChromeScrollController
+import com.habitat.companion.v4.core.design.layout.HabitatLayoutProfile
+import com.habitat.companion.v4.core.design.layout.LocalHabitatLayout
+import com.habitat.companion.v4.core.design.motion.HabitatPageTransitions
+import com.habitat.companion.v4.core.design.motion.habitatSheetBackdropDepth
+import com.habitat.companion.v4.core.design.theme.HabitatTheme
+import com.habitat.companion.v4.core.design.theme.LocalHabitatDesignTokens
+import com.habitat.companion.v4.core.design.theme.LocalReducedMotion
+import com.habitat.companion.v4.core.domain.curbox.CurboxDualModeEngine
+import com.habitat.companion.v4.core.domain.integrations.IntegrationState
+import com.habitat.companion.v4.core.domain.integrations.IntegrationStateResolver
+import com.habitat.companion.v4.core.domain.model.AppSettings
+import com.habitat.companion.v4.core.domain.model.HabitatBaseMode
+import com.habitat.companion.v4.core.domain.model.HabitatNavBarStyle
+import com.habitat.companion.v4.core.domain.model.TabGestureAction
+import com.habitat.companion.v4.core.domain.proof.ProofTier
+import com.habitat.companion.v4.core.domain.repository.CurboxSnapshot
+import com.habitat.companion.v4.core.domain.timebank.TimeBankSummary
+import com.habitat.companion.v4.feature.calendar.CalendarViewModel
+import kotlinx.coroutines.launch
+
+/**
+ * Extracted root shell owning navigation chrome, floating pill persistence on Settings->Integrations,
+ * deterministic pendingTab routing, and theme-synced edge-to-edge bar styling.
+ */
+@Composable
+internal fun HabitatRootShell(
+    container: AppContainer,
+    onApplyEdgeToEdge: (Boolean) -> Unit,
+) {
+    val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+    val curbox by container.curboxRepository.snapshot.collectAsStateWithLifecycle(initialValue = CurboxSnapshot())
+    val bank by container.timeBankRepository.summary.collectAsStateWithLifecycle(initialValue = TimeBankSummary())
+    val tasks by container.taskRepository.tasks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val proofs by container.proofRepository.proofs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val calendarVm: CalendarViewModel = viewModel(
+        factory = CalendarViewModel.factory(container.calendarRepository, container.settingsRepository, container.clock, container.singleFlight),
+    )
+    val calState by calendarVm.uiState.collectAsStateWithLifecycle()
+
+    val isSystemDark = isSystemInDarkTheme()
+    val effectiveDark = when (settings.themeConfig.baseMode) {
+        HabitatBaseMode.LIGHT -> false
+        HabitatBaseMode.DARK, HabitatBaseMode.AMOLED_DARK -> true
+        HabitatBaseMode.SYSTEM -> isSystemDark
+    }
+    LaunchedEffect(effectiveDark) { onApplyEdgeToEdge(effectiveDark) }
+
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+    val onTabsRoute = currentRoute == null || currentRoute == ROUTE_TABS
+    val isFullscreenRoute = currentRoute == ROUTE_FOCUS_DIAL || currentRoute == ROUTE_SETUP_WIZARD
+    var settingsSubRoute by remember { mutableStateOf<String?>(null) }
+    // Keep floating pill visible on Settings -> Integrations (only hide inside fullscreen Studio workbench).
+    val hideNavForSettingsSub = currentRoute == ROUTE_SETTINGS && settingsSubRoute == "STUDIO"
+
+    var selectedTabName by rememberSaveable { mutableStateOf(HabitatDestination.HOME.name) }
+    val selectedTab = HabitatDestination.entries.firstOrNull { it.name == selectedTabName } ?: HabitatDestination.HOME
+    var pendingTab by remember { mutableStateOf<HabitatDestination?>(null) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var heatmapOpen by remember { mutableStateOf(false) }
+    var floatingProofOpen by remember { mutableStateOf(false) }
+    var floatingProofTitle by remember { mutableStateOf<String?>(null) }
+    var floatingProofTier by remember { mutableStateOf<ProofTier?>(null) }
+    var chromeCommand by remember { mutableStateOf(HabitatChromeCommand()) }
+    var commandSeq by remember { mutableIntStateOf(0) }
+    var settingsSeq by remember { mutableIntStateOf(0) }
+    val appScope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, container) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) appScope.launch { container.curboxRepository.rebindOnResume() }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val undoController = remember(container.singleFlight, appScope) { HabitatUndoController(container.singleFlight, appScope) }
+
+    val openFloatingProof: (String?, ProofTier?) -> Unit = remember {
+        { title, tier -> floatingProofTitle = title; floatingProofTier = tier; floatingProofOpen = true }
+    }
+    val visibleTabs = remember(settings.themeConfig.showLedgerTab) { HabitatDestination.visibleTabs(settings.themeConfig.showLedgerTab) }
+    val pillItems = remember(visibleTabs) { visibleTabs.map { it.toChromeItem() } }
+    val settingsItem = remember { HabitatDestination.SETTINGS.toChromeItem() }
+    val railItems = remember(visibleTabs) { (visibleTabs + HabitatDestination.SETTINGS).map { it.toChromeItem() } }
+
+    val jumpSettingsTo: (String, String?, String?) -> Unit = remember(navController) {
+        { target, deck, anchor ->
+            settingsSeq++
+            chromeCommand = chromeCommand.copy(settingsTargetRoute = target, settingsTargetDeck = deck, settingsFocusAnchorId = anchor, settingsSeq = settingsSeq)
+            selectedTabName = HabitatDestination.SETTINGS.name
+            if (navController.currentDestination?.route != ROUTE_SETTINGS) navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true }
+        }
+    }
+    val selectTab: (HabitatDestination) -> Unit = remember(navController, jumpSettingsTo) {
+        { dest ->
+            if (dest == HabitatDestination.SETTINGS) {
+                if (navController.currentDestination?.route == ROUTE_SETTINGS) jumpSettingsTo("ROOT", null, null)
+                else { selectedTabName = dest.name; navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } }
+            } else {
+                selectedTabName = dest.name
+                if (navController.currentDestination?.route != ROUTE_TABS) { pendingTab = dest; navController.popBackStack(ROUTE_TABS, false) }
+            }
+        }
+    }
+    val selectTabByRoute: (String) -> Unit = remember(selectTab, navController, jumpSettingsTo, openFloatingProof) {
+        { route ->
+            when (route) {
+                ROUTE_FOCUS_DIAL -> navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true }
+                ROUTE_SETUP_WIZARD -> navController.navigate(ROUTE_SETUP_WIZARD) { launchSingleTop = true }
+                "proof_floating" -> openFloatingProof(null, null)
+                "settings_proof_log" -> jumpSettingsTo("PROOF_LOG", null, null)
+                "settings_integrations" -> jumpSettingsTo("INTEGRATIONS", null, null)
+                else -> selectTab(HabitatDestination.fromRoute(route))
+            }
+        }
+    }
+    val handleGestureAction: (TabGestureAction) -> Unit = remember(selectTab, navController, jumpSettingsTo, openFloatingProof) {
+        { action ->
+            when (action) {
+                TabGestureAction.FOCUS_DIAL -> navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true }
+                TabGestureAction.CAMERA_1_1 -> openFloatingProof(null, null)
+                TabGestureAction.PROOF_VAULT -> jumpSettingsTo("PROOF_LOG", null, null)
+                TabGestureAction.GLOBAL_SEARCH -> searchOpen = true
+                TabGestureAction.SETTINGS_ROOT -> jumpSettingsTo("ROOT", null, null)
+                TabGestureAction.USE_BUM_TIME -> { selectTab(HabitatDestination.HOME); commandSeq++; chromeCommand = chromeCommand.copy(action = action, seq = commandSeq) }
+                TabGestureAction.JUMP_TO_FROG, TabGestureAction.VOICE_YAP -> { selectTab(HabitatDestination.TASKS); commandSeq++; chromeCommand = chromeCommand.copy(action = action, seq = commandSeq) }
+                TabGestureAction.NONE -> Unit
+            }
+        }
+    }
+
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val chromeController = rememberHabitatChromeScrollController(
+        autoHideEnabled = settings.themeConfig.autoHideBottomNav && settings.themeConfig.smartChromeAutoHide,
+        urgentTimerActive = curbox.focusState.active || bank.activeSession != null,
+        forceHidden = isFullscreenRoute || imeVisible || hideNavForSettingsSub,
+    )
+    val calendarReady = container.calendarRepository.hasReadPermission()
+    val hasGeminiKey = container.proofRepository.hasApiKey()
+    val inlineStatus = remember(curbox, bank, calendarReady, hasGeminiKey, settings.geminiLastPingOk, settings.curboxMode, settings.themeConfig.statusClusterMode, settings.themeConfig.playfulVibesEnabled) {
+        val resolvedCurbox = IntegrationStateResolver.resolveCurbox(curbox.connection.status, curbox.connection.isGranted, curbox.connection.isBound, curbox.integrityReport.hasTamper, curbox.activeUnlockEndsAtMs > 0L, curbox.unlockConditionRegistered, settings.curboxMode)
+        val resolvedGemini = IntegrationStateResolver.resolveGemini(hasGeminiKey, settings.geminiLastPingOk)
+        HabitatInlineStatusData(
+            isFocusing = CurboxDualModeEngine.isActuallyBlocking(curbox.focusState),
+            focusEndsAtEpochMs = curbox.focusState.endsAtEpochMs.takeIf { it > 0L },
+            unlockEndsAtEpochMs = curbox.activeUnlockEndsAtMs.takeIf { it > 0L } ?: bank.activeSession?.endsAtEpochMs,
+            bankMinutes = bank.balanceMinutes, todayActiveMinutes = bank.earnedTodayMinutes,
+            curboxReady = resolvedCurbox is IntegrationState.Connected || resolvedCurbox is IntegrationState.PendingExternalDelay,
+            geminiReady = resolvedGemini is IntegrationState.Connected, calendarReady = calendarReady,
+            mode = settings.themeConfig.statusClusterMode, playfulVibesEnabled = settings.themeConfig.playfulVibesEnabled,
+            onRoastMessage = undoController::showMessage,
+            onTapStatus = { navController.navigate(ROUTE_FOCUS_DIAL) { launchSingleTop = true } },
+            onTapHeatmap = { heatmapOpen = true }, onTapDots = { jumpSettingsTo("INTEGRATIONS", null, null) },
+        )
+    }
+
+    HabitatTheme(config = settings.themeConfig, accentSlot = selectedTab.accentSlot) {
+        val tokens = LocalHabitatDesignTokens.current
+        val reduced = LocalReducedMotion.current
+        CompositionLocalProvider(LocalFrictionGate provides container.frictionGate, LocalHabitatInlineStatus provides inlineStatus, LocalHabitatChromeCommand provides chromeCommand, LocalHabitatUndo provides undoController) {
+            HabitatStaticGradientBackdrop {
+                BoxWithConstraints(modifier = Modifier.fillMaxSize().nestedScroll(chromeController.connection).habitatSheetBackdropDepth(if (searchOpen || heatmapOpen) 1f else 0f)) {
+                    val layoutProfile = HabitatLayoutProfile.fromConstraints(maxWidth, maxHeight)
+                    val navStyle = settings.themeConfig.navBarStyle
+                    val useRail = navStyle == HabitatNavBarStyle.SIDE_RAIL || (navStyle == HabitatNavBarStyle.AUTO_RAIL_PILL && layoutProfile.isTwoPane)
+                    val floatingStyle = !useRail && navStyle != HabitatNavBarStyle.DOCKED
+                    val showBottomChrome = !useRail && (onTabsRoute || currentRoute == ROUTE_SETTINGS) && !imeVisible && !hideNavForSettingsSub
+                    val currentNavId = if (currentRoute == ROUTE_SETTINGS) HabitatDestination.SETTINGS.route else selectedTab.route
+                    val showTopFloating = !isFullscreenRoute && !floatingProofOpen && currentRoute != ROUTE_SETTINGS
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Scaffold(
+                            containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0f),
+                            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                            bottomBar = {
+                                if (showBottomChrome && !floatingStyle) {
+                                    HabitatBottomNavigation(pillItems, currentNavId, navStyle, selectTabByRoute, { searchOpen = true }, settingsItem, settings.themeConfig.gearOnLeft, settings.themeConfig.tabGestures, handleGestureAction, { jumpSettingsTo("ROOT", null, null) }, chromeController::revealFromSlim, chromeController.state.bottomChromeVisible)
+                                }
+                            },
+                        ) { innerPadding ->
+                            Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                                if (useRail && !isFullscreenRoute) {
+                                    HabitatSideNavigationRail(railItems, currentNavId, this@BoxWithConstraints.maxWidth >= 720.dp, settings.themeConfig.tabGestures, selectTabByRoute, handleGestureAction, { searchOpen = true }, { jumpSettingsTo("ROOT", null, null) })
+                                }
+                                CompositionLocalProvider(LocalHabitatLayout provides layoutProfile) {
+                                    AppNavHost(navController, container, selectedTab, pendingTab, { pendingTab = null }, selectTab, openFloatingProof, { jumpSettingsTo("PROOF_LOG", null, null) }, { jumpSettingsTo("INTEGRATIONS", null, "gemini_card") }, { settingsSubRoute = it }, Modifier.weight(1f).fillMaxSize())
+                                }
+                            }
+                        }
+                        if (showTopFloating) {
+                            HabitatTopFloatingChrome(visible = chromeController.state.topChromeVisible, onRevealStatusZone = chromeController::revealTop, modifier = Modifier.align(Alignment.TopCenter))
+                        }
+                        if (floatingStyle) {
+                            AnimatedVisibility(visible = showBottomChrome, enter = HabitatPageTransitions.floatingPillEnter(reduced, tokens.motionScale), exit = HabitatPageTransitions.floatingPillExit(reduced, tokens.motionScale), modifier = Modifier.align(Alignment.BottomCenter)) {
+                                HabitatBottomNavigation(pillItems, currentNavId, navStyle, selectTabByRoute, { searchOpen = true }, settingsItem, settings.themeConfig.gearOnLeft, settings.themeConfig.tabGestures, handleGestureAction, { jumpSettingsTo("ROOT", null, null) }, chromeController::revealFromSlim, chromeController.state.bottomChromeVisible)
+                            }
+                        }
+                        HabitatUndoHost(controller = undoController, modifier = Modifier.align(Alignment.TopCenter))
+                    }
+                }
+                HabitatRootOverlays(container, searchOpen, heatmapOpen, floatingProofOpen, floatingProofTitle, floatingProofTier, settings.enabledModules, tasks, calState.events, proofs, bank.earnedTodayMinutes, container.clock, container.frictionGate, selectTabByRoute, { jumpSettingsTo("PROOF_LOG", null, null) }, { jumpSettingsTo("INTEGRATIONS", null, null) }, { searchOpen = false }, { heatmapOpen = false }, { floatingProofOpen = false })
+            }
+        }
+    }
+}

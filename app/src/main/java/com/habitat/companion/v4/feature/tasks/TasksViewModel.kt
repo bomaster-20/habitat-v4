@@ -11,11 +11,10 @@ import com.habitat.companion.v4.core.domain.tasks.ParsedTaskDump
 import com.habitat.companion.v4.core.domain.tasks.TaskItem
 import com.habitat.companion.v4.core.domain.tasks.TaskPriority
 import com.habitat.companion.v4.core.domain.tasks.TaskStatus
+import com.habitat.companion.v4.core.domain.tasks.TasksOrgBackupParser
 import com.habitat.companion.v4.core.domain.tasks.TasksOrgImportPreview
-import com.habitat.companion.v4.core.domain.tasks.TasksOrgProbeReport
 import com.habitat.companion.v4.core.domain.time.FakeClock
 import com.habitat.companion.v4.core.domain.time.HabitatClock
-import com.habitat.companion.v4.core.domain.util.SingleFlightAction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,13 +28,9 @@ class TasksViewModel(
     private val settingsRepository: SettingsRepository,
     private val taskRepository: TaskRepository,
     private val clock: HabitatClock = FakeClock(),
-    private val singleFlight: SingleFlightAction = SingleFlightAction(),
 ) : ViewModel() {
 
-    private val importDelegate = TasksOrgImportDelegate(settingsRepository, taskRepository, singleFlight)
     private val local = MutableStateFlow(LocalTasksState())
-
-    init { refreshTasksOrgProbe() }
 
     val uiState: StateFlow<TasksUiState> = combine(
         settingsRepository.settings,
@@ -63,15 +58,11 @@ class TasksViewModel(
             activeFilter = ui.activeFilter, searchQuery = ui.searchQuery, searchOpen = ui.searchOpen,
             dumpDraft = ui.dumpDraft, parsedPreview = ui.parsedPreview, refinedNote = ui.refinedNote,
             refiningWithAi = ui.refiningWithAi, dumpSheetOpen = ui.dumpSheetOpen, importSheetOpen = ui.importSheetOpen,
-            detailTask = liveDetail, syncReport = ui.syncReport, importPreview = ui.importPreview,
+            detailTask = liveDetail, importPreview = ui.importPreview,
             importing = ui.importing, feedbackMessage = ui.feedbackMessage, undoCandidate = ui.undoCandidate,
             celebrationTrigger = ui.celebrationTrigger,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TasksUiState())
-
-    fun refreshTasksOrgProbe() = viewModelScope.launch {
-        local.update { it.copy(syncReport = importDelegate.probeReport()) }
-    }
 
     fun onFilterSelected(f: TaskFilter) = local.update { it.copy(activeFilter = f) }
     fun onListSelected(listName: String) = local.update { it.copy(selectedList = listName) }
@@ -79,7 +70,7 @@ class TasksViewModel(
     fun toggleSearchOpen() = local.update { it.copy(searchOpen = !it.searchOpen, searchQuery = if (it.searchOpen) "" else it.searchQuery) }
     fun openDumpSheet() = local.update { it.copy(dumpSheetOpen = true) }
     fun dismissDumpSheet() = local.update { it.copy(dumpSheetOpen = false) }
-    fun openImportSheet() { local.update { it.copy(importSheetOpen = true, importPreview = null) }; refreshTasksOrgProbe() }
+    fun openImportSheet() = local.update { it.copy(importSheetOpen = true, importPreview = null) }
     fun dismissImportSheet() = local.update { it.copy(importSheetOpen = false, importPreview = null) }
     fun openTaskDetail(task: TaskItem) = local.update { it.copy(detailTaskId = task.id) }
     fun dismissTaskDetail() = local.update { it.copy(detailTaskId = null) }
@@ -201,28 +192,22 @@ class TasksViewModel(
         viewModelScope.launch { taskRepository.restoreTask(item) }
     }
 
-    fun pullLiveFromTasksOrg() = viewModelScope.launch {
-        local.update { it.copy(importing = true) }
-        val outcome = importDelegate.pullLive()
-        if (outcome != null) {
-            local.update { it.copy(importing = false, importSheetOpen = outcome.first, feedbackMessage = outcome.second) }
-        } else {
-            local.update { it.copy(importing = false) }
-        }
-        refreshTasksOrgProbe()
-    }
-
     fun previewJsonBackup(rawJson: String) {
-        val (preview, err) = importDelegate.previewBackupJson(rawJson, uiState.value.allTasks)
-        local.update { it.copy(importPreview = preview, feedbackMessage = err) }
+        val current = uiState.value.allTasks
+        val remoteIds = current.mapNotNull { it.tasksOrgRemoteId }.toSet()
+        val titles = current.map { it.title.trim().lowercase() }.toSet()
+        val parsed = TasksOrgBackupParser.parseBackupJson(rawJson, remoteIds, titles)
+        val preview = parsed.getOrNull()
+        val err = parsed.exceptionOrNull()?.message ?: "Could not parse snapshot JSON."
+        local.update { it.copy(importPreview = preview, feedbackMessage = if (preview == null) err else null) }
     }
 
     fun confirmJsonImport(skipDuplicates: Boolean = true) {
         val preview = local.value.importPreview ?: return
         viewModelScope.launch {
             local.update { it.copy(importing = true) }
-            val msg = importDelegate.confirmImport(preview, skipDuplicates)
-            local.update { it.copy(importing = false, importPreview = null, importSheetOpen = false, feedbackMessage = msg) }
+            val outcome = taskRepository.importTasksBatch(preview.tasks, skipDuplicates = skipDuplicates)
+            local.update { it.copy(importing = false, importPreview = null, importSheetOpen = false, feedbackMessage = outcome.message) }
         }
     }
 
@@ -232,7 +217,7 @@ class TasksViewModel(
         val dumpDraft: String = "", val parsedPreview: ParsedTaskDump? = null,
         val refinedNote: String = "", val refiningWithAi: Boolean = false,
         val dumpSheetOpen: Boolean = false, val importSheetOpen: Boolean = false,
-        val detailTaskId: String? = null, val syncReport: TasksOrgProbeReport? = null,
+        val detailTaskId: String? = null,
         val importPreview: TasksOrgImportPreview? = null, val importing: Boolean = false,
         val feedbackMessage: String? = null, val undoCandidate: TaskItem? = null,
         val celebrationTrigger: Int = 0,
@@ -243,11 +228,10 @@ class TasksViewModel(
             settingsRepository: SettingsRepository,
             taskRepository: TaskRepository,
             clock: HabitatClock = FakeClock(),
-            singleFlight: SingleFlightAction = SingleFlightAction(),
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
-                TasksViewModel(settingsRepository, taskRepository, clock, singleFlight) as T
+                TasksViewModel(settingsRepository, taskRepository, clock) as T
         }
     }
 }

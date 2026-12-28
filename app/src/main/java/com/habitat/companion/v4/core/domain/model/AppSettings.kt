@@ -46,6 +46,13 @@ data class AppSettings(
     val weekendDays: Set<HabitatWeekday> = DEFAULT_WEEKEND_DAYS,
     val onboardingComplete: Boolean = false,
     val geminiModelId: String = DEFAULT_GEMINI_MODEL,
+    val geminiOcrHighDetail: Boolean = false,
+    val geminiRpdBudget: Int = DEFAULT_GEMINI_RPD_BUDGET,
+    val geminiUsedToday: Int = 0,
+    val geminiQuotaResetDatePt: String = "",
+    val geminiQuotaExhausted429: Boolean = false,
+    val geminiLastPingOk: Boolean? = null,
+    val geminiLastPingSummary: String = "",
     val proofQuickMinutes: Int = ProofPayoutConfig.DEFAULT_QUICK_MINUTES,
     val proofDeepMinutes: Int = ProofPayoutConfig.DEFAULT_DEEP_MINUTES,
     val proofHeavyMinutes: Int = ProofPayoutConfig.DEFAULT_HEAVY_MINUTES,
@@ -104,6 +111,7 @@ data class AppSettings(
 
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+        const val DEFAULT_GEMINI_RPD_BUDGET = 20
         const val DEFAULT_UNLOCK_CONDITION_ID = "habitat_timebank_v1"
         const val DEFAULT_ROLLOVER_HOUR = 4
         const val DEFAULT_USAGE_TOLERANCE_MINUTES = 2

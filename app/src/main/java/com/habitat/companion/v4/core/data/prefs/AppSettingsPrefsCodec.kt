@@ -189,6 +189,7 @@ internal object AppSettingsPrefsCodec {
         p[K_MODULES] = settings.enabledModules.map { it.name }.toSet()
         AppSettingsCalendarExtCodec.write(p, settings)
         AppSettingsCurboxExtCodec.write(p, settings)
+        AppSettingsGeminiExtCodec.write(p, settings)
     }
 
     fun decode(prefs: Preferences): AppSettings {
@@ -267,5 +268,6 @@ internal object AppSettingsPrefsCodec {
             enabledModules = parseModules(prefs[K_MODULES]),
         ).let { AppSettingsCalendarExtCodec.applyTo(it, prefs) }
             .let { AppSettingsCurboxExtCodec.applyTo(it, prefs) }
+            .let { AppSettingsGeminiExtCodec.applyTo(it, prefs) }
     }
 }

@@ -1,7 +1,7 @@
 package com.habitat.companion.v4.core.domain.onboarding
 
 enum class SetupNodeId(val label: String, val stepNumber: Int) {
-    TASKS_ORG("Tasks.org", 4),
+    TASKS_LOCAL("Tasks", 4),
     CAMERA_X("CameraX", 1),
     GEMINI("Gemini", 3),
     BUM_TIME("Bum Time", 5),
@@ -27,8 +27,6 @@ data class SetupReadinessInput(
     val curboxPermissionGranted: Boolean,
     val curboxGroupSelected: Boolean,
     val geminiKeyPresent: Boolean,
-    val tasksOrgInstalled: Boolean,
-    val tasksOrgReadGranted: Boolean,
     val tasksImportedCount: Int,
 )
 
@@ -40,24 +38,11 @@ data class SetupReadinessReport(
 
 object SetupWizardReadiness {
     fun evaluate(input: SetupReadinessInput): SetupReadinessReport {
-        val tasksNode = when {
-            input.tasksOrgInstalled && input.tasksOrgReadGranted -> SetupNodeState(
-                SetupNodeId.TASKS_ORG,
-                SetupNodeStatus.READY,
-                "Live Tasks.org bridge authorized (${input.tasksImportedCount} local tasks)",
-            )
-            input.tasksOrgInstalled || input.tasksImportedCount > 0 -> SetupNodeState(
-                SetupNodeId.TASKS_ORG,
-                SetupNodeStatus.PARTIAL,
-                if (input.tasksOrgInstalled) "Installed — grant read permission or import JSON"
-                else "${input.tasksImportedCount} imported/local tasks ready",
-            )
-            else -> SetupNodeState(
-                SetupNodeId.TASKS_ORG,
-                SetupNodeStatus.NEEDS_ACTION,
-                "Optional: install Tasks.org or import a .json backup",
-            )
-        }
+        val tasksNode = SetupNodeState(
+            SetupNodeId.TASKS_LOCAL,
+            SetupNodeStatus.READY,
+            "Local Room v6 ready (${input.tasksImportedCount} task(s), zero permissions)",
+        )
 
         val cameraNode = when {
             input.cameraGranted && input.notificationsGranted -> SetupNodeState(
@@ -87,7 +72,7 @@ object SetupWizardReadiness {
             input.curboxInstalled && input.curboxPermissionGranted && input.curboxGroupSelected -> SetupNodeState(
                 SetupNodeId.CURBOX,
                 SetupNodeStatus.READY,
-                "Option C linked with Focus Group",
+                "Curbox linked with Focus Group",
             )
             input.curboxInstalled && input.curboxPermissionGranted -> SetupNodeState(
                 SetupNodeId.CURBOX,
@@ -97,7 +82,7 @@ object SetupWizardReadiness {
             input.curboxInstalled -> SetupNodeState(
                 SetupNodeId.CURBOX,
                 SetupNodeStatus.PARTIAL,
-                "Installed — request Option C permission",
+                "Installed — request Curbox permission",
             )
             else -> SetupNodeState(
                 SetupNodeId.CURBOX,

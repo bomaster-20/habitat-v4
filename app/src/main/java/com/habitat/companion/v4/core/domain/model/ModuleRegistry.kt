@@ -5,7 +5,7 @@ object ModuleRegistry {
     val all: List<ModuleSpec> = listOf(
         ModuleSpec(
             id = ModuleId.CURBOX,
-            title = "Curbox Option C",
+            title = "Curbox",
             sliceLabel = "Slice 1",
             defaultEnabled = true,
             status = ModuleStatus.PLANNED_SLICE_1,
@@ -23,12 +23,12 @@ object ModuleRegistry {
         ),
         ModuleSpec(
             id = ModuleId.TASKS,
-            title = "Tasks.org Bridge",
-            sliceLabel = "Slice 3",
-            defaultEnabled = false,
+            title = "Local Tasks (Room v6)",
+            sliceLabel = "Live",
+            defaultEnabled = true,
             status = ModuleStatus.PLANNED_SLICE_3,
-            summary = "Nested subtasks, Google Tasks metadata bridge, and voice capture via intent.",
-            requiresPermissionNote = "Will request Tasks.org provider permission only when enabled in Slice 3.",
+            summary = "Local-only tasks, nested subtasks, Voice Yap & manual .json snapshot import.",
+            requiresPermissionNote = "Zero external task permissions required.",
         ),
         ModuleSpec(
             id = ModuleId.CALENDAR,

@@ -11,7 +11,7 @@ data class TodayUiState(
     val settings: AppSettings = AppSettings(),
     val greeting: GreetingCopy = GreetingCopy(
         headline = "Good morning.",
-        subtext = "Earn Bum Time, lock in with Curbox Option C, verify with Gemini.",
+        subtext = "Earn Bum Time, lock in with Curbox, verify with Gemini.",
         isMidnightOil = false,
     ),
     val timeBank: TimeBankSummary = TimeBankSummary(),

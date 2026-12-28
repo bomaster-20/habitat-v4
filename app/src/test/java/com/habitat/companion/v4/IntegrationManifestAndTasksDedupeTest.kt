@@ -13,11 +13,12 @@ class IntegrationManifestAndTasksDedupeTest {
 
     @Test
     fun manifestSeparatesLiveAndUpcomingModulesHonestly() {
-        assertEquals(4, HabitatModuleManifest.liveEntries().size)
+        assertEquals(3, HabitatModuleManifest.liveEntries().size)
         assertEquals(4, HabitatModuleManifest.upcomingEntries().size)
-        assertEquals(8, HabitatModuleManifest.count())
+        assertEquals(7, HabitatModuleManifest.count())
+        assertEquals(null, HabitatModuleManifest.byId("tasks_org"))
+        assertEquals("Curbox", HabitatModuleManifest.byId("curbox")?.title)
         assertTrue(HabitatModuleManifest.byId("kvaesitso") != null)
-        assertTrue(HabitatModuleManifest.byId("tasks_org")!!.honestyNote!!.contains("OAuth"))
         assertTrue(HabitatModuleManifest.byId("ankidroid")!!.honestyNote!!.contains("READ_WRITE_DATABASE"))
     }
 

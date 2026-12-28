@@ -6,32 +6,27 @@ import com.habitat.companion.v4.core.domain.copy.HabitatPersonality
 import com.habitat.companion.v4.core.domain.model.EconomyMode
 import com.habitat.companion.v4.core.domain.model.ModuleId
 import com.habitat.companion.v4.core.domain.model.SpeechLanguageMode
-import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
 import com.habitat.companion.v4.core.domain.repository.CurboxRepository
 import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
-import com.habitat.companion.v4.core.domain.repository.TaskRepository
-import com.habitat.companion.v4.core.domain.tasks.DetectedTaskProvider
 import com.habitat.companion.v4.core.domain.util.SingleFlightAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Extracted delegate owning Curbox, Gemini BYOK, Tasks.org dual-provider discovery,
- * speech preferences, focus dial config, and module toggles.
+ * Extracted delegate owning Curbox, Gemini BYOK, speech preferences,
+ * focus dial config, and module toggles.
  */
 class SettingsModulesDelegate(
     private val settingsRepository: SettingsRepository,
     private val curboxRepository: CurboxRepository,
     private val proofRepository: ProofRepository,
-    private val taskRepository: TaskRepository?,
     private val singleFlight: SingleFlightAction,
     private val scope: CoroutineScope,
     private val onPingState: (Boolean, String?, Boolean) -> Unit,
     private val onKeyState: (Boolean) -> Unit,
     private val onStatus: (String, Boolean) -> Unit,
-    private val onProvidersDiscovered: (List<DetectedTaskProvider>) -> Unit,
 ) {
     fun setEconomyMode(mode: EconomyMode) = scope.launch { settingsRepository.setEconomyMode(mode) }
     fun setPersonality(p: HabitatPersonality) = scope.launch { settingsRepository.setPersonality(p) }
@@ -39,27 +34,11 @@ class SettingsModulesDelegate(
     fun setEarlyRelockSnapFocus(enabled: Boolean) = scope.launch { settingsRepository.setEarlyRelockSnapFocusEnabled(enabled) }
     fun setAutoDndOnHardLock(enabled: Boolean) = scope.launch { settingsRepository.setAutoDndOnHardLock(enabled) }
     fun setTamperNotifications(enabled: Boolean) = scope.launch { settingsRepository.setTamperNotificationsEnabled(enabled) }
-    fun setTasksOrgSync(enabled: Boolean) = scope.launch { settingsRepository.setTasksOrgSyncEnabled(enabled) }
-    fun setTasksConflictWinner(winner: TasksConflictWinner) = scope.launch { settingsRepository.setTasksConflictWinner(winner) }
     fun setVoiceAiRefine(enabled: Boolean) = scope.launch { settingsRepository.setVoiceAiRefineEnabled(enabled) }
     fun setSpeechLanguageMode(mode: SpeechLanguageMode) = scope.launch { settingsRepository.setSpeechLanguageMode(mode) }
     fun setSpeechAutoRestart(enabled: Boolean) = scope.launch { settingsRepository.setSpeechAutoRestart(enabled) }
     fun setDialCapMinutes(minutes: Int) = scope.launch { settingsRepository.setDialCapMinutes(minutes) }
     fun setDialTickStepMinutes(step: Int) = scope.launch { settingsRepository.setDialTickStepMinutes(step) }
-
-    fun toggleTasksProvider(authority: String) = scope.launch {
-        settingsRepository.updateSettings { s ->
-            val next = if (authority in s.tasksSelectedProviders) s.tasksSelectedProviders - authority
-            else s.tasksSelectedProviders + authority
-            s.copy(tasksSelectedProviders = next)
-        }
-    }
-
-    fun probeAllTasksProviders() = scope.launch {
-        val repo = taskRepository ?: return@launch
-        val providers = singleFlight.runExclusive("tasks_probe") { repo.discoverTasksOrgProviders() } ?: return@launch
-        onProvidersDiscovered(providers)
-    }
 
     fun setCompanionHost(enabled: Boolean) = scope.launch {
         settingsRepository.setCompanionHostEnabled(enabled)
@@ -158,12 +137,15 @@ class SettingsModulesDelegate(
         onPingState(false, "Active model: $safe", false)
     }
 
+    fun setGeminiOcrHighDetail(enabled: Boolean) = scope.launch { settingsRepository.setGeminiOcrHighDetail(enabled) }
+    fun setGeminiRpdBudget(budget: Int) = scope.launch { settingsRepository.setGeminiRpdBudget(budget) }
+
     fun testGeminiConnection() = scope.launch {
         singleFlight.runExclusive("gemini_ping") {
             val modelId = settingsRepository.settings.first().geminiModelId
             onPingState(true, null, false)
             when (val res = proofRepository.testConnection(modelId)) {
-                is GeminiPingResult.Ok -> onPingState(false, "OK • ${res.modelId} (${res.latencyMs}ms)", false)
+                is GeminiPingResult.Ok -> onPingState(false, "HTTP 200 · ${res.modelId} (${res.latencyMs}ms)", false)
                 is GeminiPingResult.Failed -> onPingState(false, res.error.userMessage, true)
             }
         }

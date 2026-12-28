@@ -37,7 +37,6 @@ data class HabitatInlineStatusData(
     val todayActiveMinutes: Int = 0,
     val curboxReady: Boolean = false,
     val geminiReady: Boolean = false,
-    val tasksOrgReady: Boolean = false,
     val calendarReady: Boolean = false,
     val mode: StatusClusterMode = StatusClusterMode.CONTRACTIONS,
     val playfulVibesEnabled: Boolean = true,
@@ -163,9 +162,6 @@ fun HabitatInlineStatusCluster(
             val gmToken = if (effectiveMode == StatusClusterMode.LABELED) {
                 if (data.geminiReady) "GM ok" else "GM!"
             } else if (data.geminiReady) "GM" else "GM!"
-            val tkToken = if (effectiveMode == StatusClusterMode.LABELED) {
-                if (data.tasksOrgReady) "TK ok" else "TK!"
-            } else if (data.tasksOrgReady) "TK" else "TK!"
             val clToken = if (effectiveMode == StatusClusterMode.LABELED) {
                 if (data.calendarReady) "CL ok" else "CL!"
             } else if (data.calendarReady) "CL" else "CL!"
@@ -175,7 +171,7 @@ fun HabitatInlineStatusCluster(
                     .clip(CircleShape)
                     .clickable(onClick = data.onTapDots)
                     .semantics {
-                        contentDescription = "Integrations: Curbox ${if (data.curboxReady) "ready" else "attention"}, Gemini ${if (data.geminiReady) "ready" else "attention"}, Tasks ${if (data.tasksOrgReady) "ready" else "attention"}, Calendar ${if (data.calendarReady) "ready" else "attention"}"
+                        contentDescription = "Integrations: Curbox ${if (data.curboxReady) "ready" else "attention"}, Gemini ${if (data.geminiReady) "ready" else "attention"}, Calendar ${if (data.calendarReady) "ready" else "attention"}"
                     }
                     .testTag("inline_status_contractions"),
                 shape = CircleShape,
@@ -190,8 +186,6 @@ fun HabitatInlineStatusCluster(
                     ContractionText(cbToken, data.curboxReady)
                     StatusSep()
                     ContractionText(gmToken, data.geminiReady)
-                    StatusSep()
-                    ContractionText(tkToken, data.tasksOrgReady)
                     StatusSep()
                     ContractionText(clToken, data.calendarReady)
                 }

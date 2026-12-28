@@ -55,11 +55,14 @@ import kotlinx.coroutines.launch
 @Composable
 fun HabitatTabPager(
     selectedTab: HabitatDestination,
+    pendingTab: HabitatDestination? = null,
+    onPendingTabConsumed: () -> Unit = {},
     onSelectTab: (HabitatDestination) -> Unit,
     container: AppContainer,
     onOpenFocusDial: () -> Unit,
     onOpenFloatingProof: (String?, ProofTier?) -> Unit,
     onOpenProofLog: () -> Unit,
+    onConfigureGeminiKey: () -> Unit = {},
     onOpenWrapped: () -> Unit,
     onOpenSetupWizard: () -> Unit,
     modifier: Modifier = Modifier,
@@ -81,7 +84,17 @@ fun HabitatTabPager(
         if (chromeCommand.seq > 0 && chromeCommand.action == TabGestureAction.USE_BUM_TIME) bumTimeBankOpen = true
     }
 
+    LaunchedEffect(pendingTab, tabs) {
+        val requested = pendingTab ?: return@LaunchedEffect
+        val target = tabs.indexOf(requested).takeIf { it >= 0 }
+        if (target != null) {
+            pagerState.scrollToPage(target)
+        }
+        onPendingTabConsumed()
+    }
+
     LaunchedEffect(safeTab, tokens.pageTransitionStyle, reduced, tokens.motionScale) {
+        if (pendingTab != null) return@LaunchedEffect
         val target = tabs.indexOf(safeTab).coerceAtLeast(0)
         if (pagerState.currentPage != target) {
             if (reduced) pagerState.scrollToPage(target)
@@ -94,7 +107,9 @@ fun HabitatTabPager(
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.distinctUntilChanged().collect { page ->
-            tabs.getOrNull(page)?.let { dest -> if (dest != currentTab) onSelectTab(dest) }
+            if (pendingTab == null) {
+                tabs.getOrNull(page)?.let { dest -> if (dest != currentTab) onSelectTab(dest) }
+            }
         }
     }
 
@@ -150,7 +165,7 @@ fun HabitatTabPager(
             }
             HabitatDestination.TASKS -> {
                 val vm: TasksViewModel = viewModel(
-                    factory = TasksViewModel.factory(container.settingsRepository, container.taskRepository, container.clock, container.singleFlight),
+                    factory = TasksViewModel.factory(container.settingsRepository, container.taskRepository, container.clock),
                 )
                 TasksScreen(
                     viewModel = vm,
@@ -178,6 +193,8 @@ fun HabitatTabPager(
                             )
                         }
                     } else null,
+                    hasGeminiKey = container.proofRepository.hasApiKey(),
+                    onConfigureGeminiKey = onConfigureGeminiKey,
                     modifier = pageModifier,
                 )
             }
@@ -257,6 +274,8 @@ fun HabitatTabPager(
                 }
             },
             onDismiss = { calendarVoiceYapOpen = false },
+            hasGeminiKey = container.proofRepository.hasApiKey(),
+            onConfigureGeminiKey = onConfigureGeminiKey,
         )
     }
 }

@@ -65,6 +65,39 @@ class ProofPhotoStore(context: Context) {
         }.getOrNull()
     }
 
+    /**
+     * Re-encodes proof image for Gemini upload at 384px (standard) or 768px (OCR),
+     * never upscaling, and stripping EXIF metadata via fresh JPEG compression.
+     */
+    fun readCompressedBase64Jpeg(localPath: String, ocrHighDetail: Boolean): String? {
+        val file = resolveConfinedFile(localPath) ?: return null
+        if (!file.exists() || !file.isFile) return null
+        val tier = com.habitat.companion.v4.core.domain.proof.GeminiMediaResolution.forOcr(ocrHighDetail)
+        val bitmap = decodeSampledFromFile(file, tier.maxEdgePx) ?: return null
+        return try {
+            val spec = com.habitat.companion.v4.core.domain.proof.GeminiImageCompressor.computeSpec(
+                rawWidth = bitmap.width,
+                rawHeight = bitmap.height,
+                ocrHighDetail = ocrHighDetail,
+            )
+            val scaled = if (spec.didDownscale) {
+                Bitmap.createScaledBitmap(bitmap, spec.targetWidth, spec.targetHeight, true)
+            } else {
+                bitmap
+            }
+            val bytes = ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, spec.jpegQuality, out)
+                out.toByteArray()
+            }
+            if (scaled !== bitmap) scaled.recycle()
+            bitmap.recycle()
+            Base64.encodeToString(bytes, Base64.NO_WRAP)
+        } catch (_: Exception) {
+            bitmap.recycle()
+            null
+        }
+    }
+
     fun decodeThumbnail(localPath: String, maxEdgePx: Int = THUMB_EDGE_PX): Bitmap? {
         val file = resolveConfinedFile(localPath) ?: return null
         if (!file.exists() || !file.isFile) return null

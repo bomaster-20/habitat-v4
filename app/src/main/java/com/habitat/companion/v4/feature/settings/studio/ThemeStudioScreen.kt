@@ -51,6 +51,8 @@ private enum class StudioDeckTab(val label: String) {
 internal fun ThemeStudioScreen(
     state: SettingsUiState,
     viewModel: SettingsViewModel,
+    requestedDeck: String? = null,
+    focusAnchorId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val config = state.settings.themeConfig
@@ -60,8 +62,15 @@ internal fun ThemeStudioScreen(
     var cardPulseActive by remember { mutableStateOf(false) }
     var activeDeck by remember { mutableStateOf(StudioDeckTab.VIBE) }
 
+    LaunchedEffect(requestedDeck, focusAnchorId) {
+        val target = requestedDeck?.let { name -> StudioDeckTab.entries.firstOrNull { it.name == name } }
+        if (target != null) {
+            activeDeck = target
+            cardPulseActive = true
+        }
+    }
     LaunchedEffect(cardPulseActive) {
-        if (cardPulseActive) { delay(650L); cardPulseActive = false }
+        if (cardPulseActive) { delay(1_200L); cardPulseActive = false }
     }
 
     val previewBlock: @Composable () -> Unit = {

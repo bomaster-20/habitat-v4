@@ -25,7 +25,6 @@ import com.habitat.companion.v4.core.domain.repository.ProofRepository
 import com.habitat.companion.v4.core.domain.repository.SecretVault
 import com.habitat.companion.v4.core.domain.repository.SettingsRepository
 import com.habitat.companion.v4.core.domain.repository.TaskRepository
-import com.habitat.companion.v4.core.domain.repository.TasksOrgBridge
 import com.habitat.companion.v4.core.domain.repository.TimeBankRepository
 import com.habitat.companion.v4.core.domain.time.HabitatClock
 import com.habitat.companion.v4.core.domain.util.SingleFlightAction
@@ -35,7 +34,6 @@ import com.habitat.companion.v4.integration.curbox.CurboxRepositoryImpl
 import com.habitat.companion.v4.integration.curbox.CurboxTamperNotifier
 import com.habitat.companion.v4.integration.icon.AppIconSwitcher
 import com.habitat.companion.v4.integration.speech.HabitatSpeechController
-import com.habitat.companion.v4.integration.tasks.TasksOrgBridgeImpl
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,7 +43,7 @@ import kotlinx.coroutines.launch
 /**
  * Runtime dependency container wired exclusively to REAL DataStore, Room v6,
  * SystemHabitatClock, SingleFlightAction, HabitatDomainEventBus, FrictionGateController,
- * SpeechRecognizer, LocalSecretVault, BYOK Gemini REST, Tasks.org bridge, CalendarContract,
+ * SpeechRecognizer, LocalSecretVault, BYOK Gemini REST, CalendarContract,
  * AppIconSwitcher, and Curbox AIDL v7.
  */
 class AppContainer(context: Context) {
@@ -97,8 +95,6 @@ class AppContainer(context: Context) {
         notifier = tamperNotifier,
         clock = clock,
     )
-    val tasksOrgBridgeImpl: TasksOrgBridgeImpl = TasksOrgBridgeImpl(appContext, clock)
-    val tasksOrgBridge: TasksOrgBridge = tasksOrgBridgeImpl
     val taskRepository: TaskRepository = TaskRepositoryImpl(
         database = database,
         taskDao = database.taskDao(),
@@ -107,7 +103,6 @@ class AppContainer(context: Context) {
         settingsRepository = settingsRepository,
         secretVault = secretVault,
         geminiClient = geminiProofClient,
-        tasksOrgBridge = tasksOrgBridge,
         clock = clock,
     )
     val calendarProviderBridge: CalendarProviderBridge = CalendarProviderBridge(appContext)

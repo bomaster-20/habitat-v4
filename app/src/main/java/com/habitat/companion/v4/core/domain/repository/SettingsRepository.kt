@@ -56,6 +56,21 @@ interface SettingsRepository {
     suspend fun setPersonality(personality: HabitatPersonality) = updateSettings { it.copy(personality = personality) }
     suspend fun setOnboardingComplete(complete: Boolean) = updateSettings { it.copy(onboardingComplete = complete) }
     suspend fun setGeminiModelId(modelId: String) = updateSettings { it.copy(geminiModelId = modelId) }
+    suspend fun setGeminiOcrHighDetail(enabled: Boolean) = updateSettings { it.copy(geminiOcrHighDetail = enabled) }
+    suspend fun setGeminiRpdBudget(budget: Int) = updateSettings {
+        it.copy(geminiRpdBudget = budget.coerceIn(com.habitat.companion.v4.core.domain.ai.GeminiQuotaState.MIN_RPD_BUDGET, com.habitat.companion.v4.core.domain.ai.GeminiQuotaState.MAX_RPD_BUDGET))
+    }
+    suspend fun setGeminiQuotaState(state: com.habitat.companion.v4.core.domain.ai.GeminiQuotaState) = updateSettings {
+        it.copy(
+            geminiUsedToday = state.usedToday,
+            geminiRpdBudget = state.rpdBudget,
+            geminiQuotaResetDatePt = state.lastResetDatePt,
+            geminiQuotaExhausted429 = state.exhaustedUntilReset,
+        )
+    }
+    suspend fun setGeminiLastPing(ok: Boolean?, summary: String) = updateSettings {
+        it.copy(geminiLastPingOk = ok, geminiLastPingSummary = summary.take(180))
+    }
     suspend fun setProofQuickMinutes(minutes: Int) = updateSettings { it.copy(proofQuickMinutes = minutes.coerceIn(0, 180)) }
     suspend fun setProofDeepMinutes(minutes: Int) = updateSettings { it.copy(proofDeepMinutes = minutes.coerceIn(0, 240)) }
     suspend fun setProofHeavyMinutes(minutes: Int) = updateSettings { it.copy(proofHeavyMinutes = minutes.coerceIn(0, 360)) }

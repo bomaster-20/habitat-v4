@@ -22,7 +22,7 @@ enum class SettingsRoute(
     ),
     INTEGRATIONS(
         title = "Integrations",
-        subtitle = "Curbox, Gemini BYOK, Tasks.org, rates & daily caps",
+        subtitle = "Gemini & AI, Curbox, Calendar & OS permissions",
         icon = Icons.Outlined.Hub,
     ),
     FEATURES(
@@ -47,23 +47,25 @@ data class SettingsSearchEntry(
     val label: String,
     val keywords: String,
     val route: SettingsRoute,
+    val targetDeck: String? = null,
+    val focusAnchorId: String? = null,
 )
 
 object SettingsSearchIndex {
     val entries: List<SettingsSearchEntry> = listOf(
-        SettingsSearchEntry("Themes, AMOLED Mesh & Gradient Strength", "theme gallery hex seed wheel harmony reroll lock undo amoled gradient mesh opacity strength", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Corner Mesh, Aurora & Seasonal Corners", "backdrop gradient opacity strength snow leaves petals sparks blur frost", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Bundled Fonts & Home Hero Preset", "inter newsreader jetbrains jakarta space lora ttf otf vault ticket bento", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Navigation Bar, Slim Bar, Progress Bar & Gestures", "bar nav pill slim bar auto hide scroll rail gear teeth double-tap long-press cb gm tk camera flip progress waveform", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Icon Morph Curve, Gear Teeth, Boat-Tilt & Haptics", "gear teeth morph search skew elastic mechanical dial tilt whisper vibration test pad swipe", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Celebrations, App Icons, Collapse Delay & Snapshots", "tier pulse kinetic burst implode explode shard icon launcher pixel personality vibe code reset heatmap", SettingsRoute.STUDIO),
-        SettingsSearchEntry("Curbox Option C & Diagnostic Console", "curbox discover bind unlock condition focus group tamper camera mic notifications diagnostic", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Gemini BYOK API Key, Model & Proof Strictness", "secret vault keystore ping flash lite custom model strictness payout fail micro", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Tasks.org Dual-Provider Bridge & Diagnostics", "tasks org.tasks opentasks google tasks conflict winner probe sync", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Calendar Read/Write & Default Write Calendar", "calendar event lecture exam lab write default overlap", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Economy Mode, Rates & Daily Caps", "exam bottleneck normal release proof payout labs lectures anki bank", SettingsRoute.INTEGRATIONS),
-        SettingsSearchEntry("Tasks Defaults, Repeating Tasks, Tags & Voice Yap", "tasks repeat weekly gain voice yap mic split subtask tag preset language", SettingsRoute.FEATURES),
-        SettingsSearchEntry("Show Ledger Tab & Module Toggles", "ledger hide tab roadmap rpg heatmap", SettingsRoute.FEATURES),
+        SettingsSearchEntry("Themes, AMOLED Mesh & Gradient Strength", "theme gallery hex seed wheel harmony reroll lock undo amoled gradient mesh opacity strength", SettingsRoute.STUDIO, "VIBE", "studio_vibe"),
+        SettingsSearchEntry("Corner Mesh, Aurora & Seasonal Corners", "backdrop gradient opacity strength snow leaves petals sparks blur frost", SettingsRoute.STUDIO, "SCENE", "studio_scene"),
+        SettingsSearchEntry("Bundled Fonts & Home Hero Preset", "inter newsreader jetbrains jakarta space lora ttf otf vault ticket bento", SettingsRoute.STUDIO, "TYPE", "studio_type"),
+        SettingsSearchEntry("Navigation Bar, Slim Bar, Progress Bar & Gestures", "bar nav pill slim bar auto hide scroll rail gear teeth double-tap long-press cb gm cl camera flip progress waveform", SettingsRoute.STUDIO, "CHROME", "studio_chrome"),
+        SettingsSearchEntry("Icon Morph Curve, Gear Teeth, Boat-Tilt & Haptics", "gear teeth morph search skew elastic mechanical dial tilt whisper vibration test pad swipe", SettingsRoute.STUDIO, "FEEL", "studio_feel"),
+        SettingsSearchEntry("Celebrations, App Icons, Collapse Delay & Snapshots", "tier pulse kinetic burst implode explode shard icon launcher pixel personality vibe code reset heatmap", SettingsRoute.STUDIO, "ICON", "studio_icon"),
+        SettingsSearchEntry("Gemini & AI Key, Model Presets & Ping", "gemini api key byok secret vault keystore ping flash lite hydrogen custom model strictness payout fail micro", SettingsRoute.INTEGRATIONS, focusAnchorId = "gemini_card"),
+        SettingsSearchEntry("Gemini Quota, RPD Budget & 768px OCR", "quota rpd budget 429 reset ocr 768 compression tokens cost", SettingsRoute.INTEGRATIONS, focusAnchorId = "gemini_quota"),
+        SettingsSearchEntry("Curbox Gatekeeper & Focus Lock", "curbox discover bind unlock condition focus group tamper watchdog diagnostic", SettingsRoute.INTEGRATIONS, focusAnchorId = "curbox_card"),
+        SettingsSearchEntry("Calendar Read/Write & Default Write Calendar", "calendar event lecture exam lab write default overlap agenda", SettingsRoute.INTEGRATIONS, focusAnchorId = "calendar_card"),
+        SettingsSearchEntry("Economy Mode, Rates & Daily Caps", "exam bottleneck normal release proof payout labs lectures anki bank", SettingsRoute.INTEGRATIONS, focusAnchorId = "gemini_card"),
+        SettingsSearchEntry("Tasks Defaults, Repeating Tasks, Tags & Voice Yap", "tasks repeat weekly gain voice yap mic split subtask tag preset language", SettingsRoute.FEATURES, focusAnchorId = "tasks_defaults"),
+        SettingsSearchEntry("Show Ledger Tab & Module Toggles", "ledger hide tab roadmap rpg heatmap", SettingsRoute.FEATURES, focusAnchorId = "features_nav"),
         SettingsSearchEntry("Export / Import Settings JSON & Proof Log", "backup restore saf clipboard schema v2 room v6 proof history", SettingsRoute.BACKUPS),
         SettingsSearchEntry("Guided Setup Wizard & Help", "onboarding nodes permissions walkthrough version", SettingsRoute.HELP),
     )

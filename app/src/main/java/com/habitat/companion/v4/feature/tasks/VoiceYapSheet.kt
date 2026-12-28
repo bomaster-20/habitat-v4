@@ -62,6 +62,8 @@ fun VoiceYapSheet(
     onApplyTranscript: (String) -> Unit,
     onDismiss: () -> Unit,
     onApplyBatch: ((List<ParsedTaskDump>) -> Unit)? = null,
+    hasGeminiKey: Boolean = true,
+    onConfigureGeminiKey: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
@@ -147,6 +149,19 @@ fun VoiceYapSheet(
                             selectedIndex = if (useAiBadge) 1 else 0,
                             onSelect = { useAiBadge = it == 1 },
                         )
+                        if (!hasGeminiKey && onConfigureGeminiKey != null) {
+                            HabitatLiquidButton(
+                                onClick = {
+                                    controller.stop()
+                                    onDismiss()
+                                    onConfigureGeminiKey()
+                                },
+                                tonal = true,
+                                modifier = Modifier.fillMaxWidth().testTag("yap_configure_gemini_btn"),
+                            ) {
+                                Text("Configure Gemini key", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text("Auto-restart after pauses", style = MaterialTheme.typography.bodyMedium)
                             HabitatLiquidToggle(checked = autoRestart, onCheckedChange = { autoRestart = it })

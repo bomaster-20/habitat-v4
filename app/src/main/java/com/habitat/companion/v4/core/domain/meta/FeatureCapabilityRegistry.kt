@@ -22,7 +22,7 @@ object FeatureCapabilityRegistry {
         FeatureCapabilityEntry("material_kolor", "Dynamic Color Palette", CapabilityStatus.FALLBACK, "HabitatPalette WCAG AA/AAA seed generator avoids Kotlin 2.2.21 conflict"),
         FeatureCapabilityEntry("backdrop_glass", "Optical Liquid Glass", CapabilityStatus.FALLBACK, "GPU specular rim & frosted overlay avoids API 33+ dep bloat"),
         FeatureCapabilityEntry("curbox_v7", "Curbox AIDL API v7", CapabilityStatus.ACTIVE, "SingleFlightBinderClient + two-phase spend guard"),
-        FeatureCapabilityEntry("tasks_org", "Tasks.org ContentProvider", CapabilityStatus.ACTIVE, "SafeCursorProbe + DropStats + dynamic columnNames"),
+        FeatureCapabilityEntry("tasks_local", "Local Tasks (Room v6)", CapabilityStatus.ACTIVE, "Local-only tasks, subtasks & manual .json snapshot import"),
         FeatureCapabilityEntry("gemini_byok", "Gemini BYOK REST", CapabilityStatus.ACTIVE, "AndroidKeyStore vault + AiParseValidator"),
     )
 }

@@ -17,12 +17,12 @@ internal fun buildHabitatSearchIndex(
     proofs: List<ProofRecord>,
     extraTags: List<Pair<String, String>> = emptyList(),
 ): List<HabitatSearchItem> = buildList {
-    add(HabitatSearchItem("act_focus", SearchResultKind.ACTION, "Start Focus Dial", "180° dial lock-in with Curbox Option C", listOf("lock", "timer", "pomodoro"), routeHint = "focus_dial"))
+    add(HabitatSearchItem("act_focus", SearchResultKind.ACTION, "Start Focus Dial", "180° dial lock-in with Curbox", listOf("lock", "timer", "pomodoro"), routeHint = "focus_dial"))
     add(HabitatSearchItem("act_proof", SearchResultKind.ACTION, "Snap Proof", "Bottom CameraX drawer with live AI check", listOf("photo", "camera", "gemini"), routeHint = "proof_floating"))
     add(HabitatSearchItem("act_wizard", SearchResultKind.ACTION, "Setup Wizard", "Guided permissions & integration link", listOf("onboard", "permissions"), routeHint = "setup_wizard"))
     add(HabitatSearchItem("act_proof_log", SearchResultKind.ACTION, "Open Proof Log", "Full verification history in Settings", listOf("vault", "history", "log"), routeHint = "settings_proof_log"))
     add(HabitatSearchItem("tab_home", SearchResultKind.NAVIGATE, "Home", "Bum Time Bank, focus status & Frog task", listOf("bank", "today"), routeHint = "home"))
-    add(HabitatSearchItem("tab_tasks", SearchResultKind.NAVIGATE, "Tasks", "Overdue, Today, Upcoming & Tasks.org", listOf("todo", "dump"), routeHint = "tasks"))
+    add(HabitatSearchItem("tab_tasks", SearchResultKind.NAVIGATE, "Tasks", "Overdue, Today, Upcoming & local Room v6", listOf("todo", "dump"), routeHint = "tasks"))
     add(HabitatSearchItem("tab_calendar", SearchResultKind.NAVIGATE, "Calendar", "Agenda, Day, Week, Month & device sync", listOf("events", "schedule", "exams", "labs"), routeHint = "calendar"))
     add(HabitatSearchItem("tab_settings", SearchResultKind.NAVIGATE, "Settings", "Customization Studio, Integrations & Proof Log", listOf("theme", "studio", "gear"), routeHint = "settings"))
 

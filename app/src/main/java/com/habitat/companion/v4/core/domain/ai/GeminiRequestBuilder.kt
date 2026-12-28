@@ -22,6 +22,7 @@ object GeminiRequestBuilder {
         strictness: ProofStrictness,
         jpegBase64: String,
         antiCheatChallenge: String = "",
+        mediaResolution: String = "MEDIA_RESOLUTION_LOW",
     ): String {
         val prompt = buildPrompt(taskTitle, selectedTier, strictness, antiCheatChallenge)
         val body: JsonObject = buildJsonObject {
@@ -52,7 +53,7 @@ object GeminiRequestBuilder {
                     )
                 },
             )
-            put("generationConfig", buildProofGenerationConfig())
+            put("generationConfig", buildProofGenerationConfig(mediaResolution))
         }
         return body.toString()
     }
@@ -86,8 +87,9 @@ object GeminiRequestBuilder {
         return body.toString()
     }
 
-    private fun buildProofGenerationConfig(): JsonObject = buildJsonObject {
+    private fun buildProofGenerationConfig(mediaResolution: String): JsonObject = buildJsonObject {
         put("thinkingConfig", buildJsonObject { put("thinkingLevel", "MINIMAL") })
+        put("mediaResolution", mediaResolution)
         put("responseMimeType", "application/json")
         put(
             "responseSchema",

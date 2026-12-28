@@ -31,9 +31,12 @@ fun AppNavHost(
     navController: NavHostController,
     container: AppContainer,
     selectedTab: HabitatDestination,
+    pendingTab: HabitatDestination?,
+    onPendingTabConsumed: () -> Unit,
     onSelectTab: (HabitatDestination) -> Unit,
     onOpenFloatingProof: (String?, ProofTier?) -> Unit,
     onOpenProofLog: () -> Unit,
+    onConfigureGeminiKey: () -> Unit,
     onSettingsSubRouteChanged: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -51,11 +54,14 @@ fun AppNavHost(
         composable(ROUTE_TABS) {
             HabitatTabPager(
                 selectedTab = selectedTab,
+                pendingTab = pendingTab,
+                onPendingTabConsumed = onPendingTabConsumed,
                 onSelectTab = onSelectTab,
                 container = container,
                 onOpenFocusDial = { navController.navigate(ROUTE_FOCUS_DIAL) },
                 onOpenFloatingProof = onOpenFloatingProof,
                 onOpenProofLog = onOpenProofLog,
+                onConfigureGeminiKey = onConfigureGeminiKey,
                 onOpenWrapped = { navController.navigate(ROUTE_WRAPPED) },
                 onOpenSetupWizard = { navController.navigate(ROUTE_SETUP_WIZARD) },
             )
@@ -69,14 +75,13 @@ fun AppNavHost(
             WrappedRecapSheet(viewModel = vm, onBack = { navController.popBackStack() })
         }
         composable(ROUTE_SETTINGS) {
-            val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container.settingsRepository, container.curboxRepository, container.proofRepository, container.backupManager, container.taskRepository, container.singleFlight))
+            val vm: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container.settingsRepository, container.curboxRepository, container.proofRepository, container.backupManager, container.singleFlight))
             SettingsScreen(
                 viewModel = vm,
                 onOpenSetupWizard = { navController.navigate(ROUTE_SETUP_WIZARD) },
                 onSubRouteChanged = onSettingsSubRouteChanged,
                 proofLogSlot = { SettingsProofLogSlot(container, onOpenFloatingProof) { navController.navigate(ROUTE_WRAPPED) } },
                 calendarSettingsSlot = { SettingsCalendarSlot(container) },
-                tasksDiagnosticSlot = { SettingsTasksDiagnosticSlot(container) },
             )
         }
         composable(ROUTE_SETUP_WIZARD) {

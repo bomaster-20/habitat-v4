@@ -1,8 +1,28 @@
 # Changelog — Habitat Companion V4 (`com.habitat.companion.v4`)
 
-**Build Line:** `v0.2.0-dev` (Slices `0` – `4.7`, `A`)  
+**Build Line:** `v0.2.1-dev` (Slices `0` – `4.7`, `A`, `B`)  
 **Toolchain:** `compileSdk 37` • `targetSdk 36` • `minSdk 26` • AGP 9.x built-in Kotlin • JDK 21  
 **Verification Legend:** `[x]` Verified by code/JVM/lint/build • `[ ]` Not yet tested on physical device (strictly manual QA)
+
+---
+
+## Slice B — Gemini Restore, Photo Compression, Honest RPD Meter, Tasks.org Removal, 3-Card Hub & Nav/Edge-to-Edge Fixes
+
+| Feature | Code Written | Visible & Tappable | Tested on Device |
+| :--- | :---: | :---: | :---: |
+| Gemini Restore & Compression (`GeminiImageCompressor` 384px/768px, EXIF strip, `mediaResolution`, late-Dec 2026 presets & promo notes, clipboard `Paste`, HTTP ping readout) | `[x]` | `[x]` | `[ ]` |
+| Honest RPD Quota Meter (`GeminiQuotaTracker` PT DST-safe rollover, editable budget default `20`, HTTP `429` exhaustion tracking, `AppSettingsGeminiExtCodec`, `SettingsGeminiQuotaSection`) | `[x]` | `[x]` | `[ ]` |
+| `VoiceYapSheet` `"Configure Gemini key"` action (routes directly to `Settings -> Integrations -> gemini_card`; parser untouched) | `[x]` | `[x]` | `[ ]` |
+| Delete `Tasks.org` Live Bridge (`TasksOrgBridgeImpl`, `TasksOrgCursorReader`, `TasksOrgQuerySpec`, `SettingsTasksDiagnosticCard`, `TasksOrgImportDelegate`, `TasksOrgBridgeQueryTest` deleted; `TaskSyncAdapter` / `LocalRoomOnly` sole source) | `[x]` | `[x]` | `[ ]` |
+| Calm 3-Card Integrations Hub (`1 · Gemini & AI`, `2 · Curbox`, `3 · Calendar` + bottom `OS Permissions` strip; `CB · GM · CL` top pills; zero `"Option C"` jargon) | `[x]` | `[x]` | `[ ]` |
+| Search Deck/Anchor Wiring (`targetDeck`/`focusAnchorId` + `BringIntoViewRequester` + `1.2s` highlight), Floating Pill kept visible on `Settings -> Integrations`, `Settings -> Calendar` `pendingTab` fix | `[x]` | `[x]` | `[ ]` |
+| `MainActivity` Pre-Split (`HabitatRootShell.kt`) + Theme-Synced Edge-to-Edge Seam Fix (`SystemBarStyle.auto`, `isNavigationBarContrastEnforced = false`, `navigationBarsPadding()` + `imePadding()`) | `[x]` | `[x]` | `[ ]` |
+| Expanded `:app:habitatCheck` Anti-Orphan Gate + 5 New JVM Unit Test Suites (`GeminiImageCompressorTest`, `GeminiQuotaTrackerTest`, `SettingsSearchRouteWiringTest`, `SettingsToCalendarNavigationTest`, `TasksOrgRemovalGuardTest`) | `[x]` | `[x]` | `[ ]` |
+
+### Security & Privacy
+- **Permissions reduced 9 -> 7.** Removed `org.tasks.permission.READ_TASKS`, `org.tasks.permission.WRITE_TASKS`, and `org.tasks`/`org.dmfs.tasks` `<queries>` entries. Zero new `<uses-permission>` entries; zero `play-services-auth`.
+- Room stays strictly at `v6` (`1.json`–`6.json` untouched; zero schema bump).
+- Proof images are re-encoded locally in `ProofPhotoStore` to strip EXIF metadata before upload.
 
 ---
 
@@ -331,3 +351,4 @@
 | Slice 4.6: Zero Snackbars, Liquid M3E Spine, 2-Step Voice Yap, 24 Tags & Studio Multi-Tap | [x] | [x] | [ ] |
 | Slice 4.7: Core State/Safety Spine, Integrations Overhaul, 800ms Gear Morph & Static Mesh | [x] | [x] | [ ] |
 | Slice A: Curbox Dual-Mode Engine, Watchdog, Real Teeth & 4-Section Screen Rebuild | [x] | [x] | [ ] |
+| Slice B: Gemini Restore, RPD Meter, Tasks.org Removal, 3-Card Hub & Nav/Edge-to-Edge Fixes | [x] | [x] | [ ] |

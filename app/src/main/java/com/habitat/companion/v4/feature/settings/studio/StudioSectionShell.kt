@@ -210,7 +210,7 @@ internal fun StudioLivePreviewCard(
                             Text("42m Bum Time", style = MaterialTheme.typography.headlineSmall.tabular(), color = cs.onSurface)
                             Text("Boat-Tilt: ${config.boatTiltStrength.label} · ${config.cornerStyle.label}", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1)
                         }
-                        HabitatInlineStatusCluster(data = HabitatInlineStatusData(bankMinutes = 42, curboxReady = true, geminiReady = true, tasksOrgReady = false, mode = config.statusClusterMode), showBankPill = false)
+                        HabitatInlineStatusCluster(data = HabitatInlineStatusData(bankMinutes = 42, curboxReady = true, geminiReady = true, calendarReady = true, mode = config.statusClusterMode), showBankPill = false)
                     }
                     HabitatProgressBar(progress = 0.72f, height = 8.dp)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

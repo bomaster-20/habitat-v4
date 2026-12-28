@@ -241,12 +241,20 @@ tasks.register("habitatCheck") {
             }
         }
 
-        // Anti-orphan check for Slice A Curbox domain & integration classes
+        // Anti-orphan check across Curbox, Gemini/AI, proof, tasks, and prefs packages
         val allMainKt = srcRoot.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
         val mainTexts = allMainKt.associateWith { it.readText() }
         val manifestTextAll = if (manifestFile.exists()) manifestFile.readText() else ""
         val declRegex = Regex("""(?m)^((?:internal\s+|sealed\s+|data\s+|abstract\s+|open\s+|enum\s+)*)(?:class|object|interface)\s+([A-Z][A-Za-z0-9_]+)""")
-        listOf("core/domain/curbox", "integration/curbox").forEach { sub ->
+        listOf(
+            "core/domain/curbox",
+            "integration/curbox",
+            "core/domain/ai",
+            "core/domain/proof",
+            "core/domain/tasks",
+            "integration/ai",
+            "core/data/prefs",
+        ).forEach { sub ->
             val dir = File(srcRoot, sub)
             if (dir.exists()) {
                 dir.listFiles()?.filter { it.isFile && it.extension == "kt" }?.forEach { cf ->
@@ -257,11 +265,12 @@ tasks.register("habitatCheck") {
                         mainTexts.any { (other, text) -> other != cf && refRegex.containsMatchIn(text) } || refRegex.containsMatchIn(manifestTextAll)
                     }.map { it.second }.toSet()
                     if (decls.isNotEmpty() && usedList.isEmpty()) {
-                        violations += "CURBOX_ORPHAN: ${cf.relativeTo(srcRoot).invariantSeparatorsPath} has 0 non-test callers"
+                        violations += "ORPHAN: ${cf.relativeTo(srcRoot).invariantSeparatorsPath} has 0 non-test callers"
                     }
                     decls.forEach { (isData, sym) ->
-                        if (!isData && sym !in usedList) {
-                            violations += "CURBOX_ORPHAN: ${cf.relativeTo(srcRoot).invariantSeparatorsPath} declares '$sym' with 0 non-test callers"
+                        val sameFileReturnOrField = usedList.isNotEmpty() && Regex("""\b$sym\b""").findAll(ownText).count() > 1
+                        if (!isData && sym !in usedList && !sameFileReturnOrField) {
+                            violations += "ORPHAN: ${cf.relativeTo(srcRoot).invariantSeparatorsPath} declares '$sym' with 0 non-test callers"
                         }
                     }
                 }

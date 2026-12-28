@@ -4,23 +4,8 @@ import com.habitat.companion.v4.core.domain.model.TasksConflictWinner
 import kotlinx.serialization.Serializable
 
 /**
- * Clean source-adapter contract allowing Tasks.org (dual-authority) or future providers
- * to share composite dedupe keys and conflict resolution.
+ * Composite dedupe key & conflict resolution types used by manual JSON snapshot imports.
  */
-interface TaskSourceAdapter {
-    val providerId: String
-    suspend fun discoverProviders(): List<DetectedTaskProvider>
-    suspend fun pullFromProviders(selectedAuthorities: Set<String>): Result<List<TasksOrgImportedTask>>
-}
-
-@Serializable
-data class DetectedTaskProvider(
-    val authority: String,
-    val label: String,
-    val reachable: Boolean,
-    val taskCount: Int = 0,
-    val accountsOrLists: List<String> = emptyList(),
-)
 
 @Serializable
 data class DuplicatePreviewSummary(

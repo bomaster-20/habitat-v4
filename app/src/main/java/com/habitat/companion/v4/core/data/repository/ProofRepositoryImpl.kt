@@ -118,8 +118,33 @@ class ProofRepositoryImpl(
 
     override suspend fun testConnection(modelId: String): GeminiPingResult {
         val apiKey = secretVault.readApiKey()
-            ?: return GeminiPingResult.Failed(GeminiError.MissingKey)
-        return geminiClient.ping(apiKey = apiKey, modelId = modelId)
+            ?: run {
+                settingsRepository.setGeminiLastPing(false, GeminiError.MissingKey.userMessage)
+                return GeminiPingResult.Failed(GeminiError.MissingKey)
+            }
+        val res = geminiClient.ping(apiKey = apiKey, modelId = modelId)
+        recordPingAndQuota(res)
+        return res
+    }
+
+    private suspend fun recordPingAndQuota(res: GeminiPingResult) {
+        val s = settingsRepository.settings.first()
+        val now = clock.wallNowMs()
+        val quota = com.habitat.companion.v4.core.domain.ai.GeminiQuotaState(
+            s.geminiUsedToday, s.geminiRpdBudget, s.geminiQuotaResetDatePt, s.geminiQuotaExhausted429,
+        )
+        when (res) {
+            is GeminiPingResult.Ok -> {
+                settingsRepository.setGeminiQuotaState(com.habitat.companion.v4.core.domain.ai.GeminiQuotaTracker.recordSuccess(quota, now))
+                settingsRepository.setGeminiLastPing(true, "HTTP 200 · ${res.modelId} (${res.latencyMs}ms)")
+            }
+            is GeminiPingResult.Failed -> {
+                if (res.error is GeminiError.RateLimited) {
+                    settingsRepository.setGeminiQuotaState(com.habitat.companion.v4.core.domain.ai.GeminiQuotaTracker.recordRateLimited429(quota, now))
+                }
+                settingsRepository.setGeminiLastPing(false, res.error.userMessage)
+            }
+        }
     }
 
     private suspend fun gradeExisting(
@@ -133,40 +158,19 @@ class ProofRepositoryImpl(
         // Short-circuit obvious filler tasks with 0m without burning an API call.
         if (bumRoast != null) {
             val failed = draft.copy(
-                status = ProofStatus.FAILED,
-                category = "Filler",
-                tags = listOf("0m", "roast"),
-                verdictNote = bumRoast,
-                awardedMinutes = 0,
-                errorMessage = null,
-                gradedAtEpochMs = now,
+                status = ProofStatus.FAILED, category = "Filler", tags = listOf("0m", "roast"),
+                verdictNote = bumRoast, awardedMinutes = 0, errorMessage = null, gradedAtEpochMs = now,
             )
             proofDao.upsert(ProofRecordEntity.fromDomain(failed))
-            return ProofSubmissionResult.VerifiedFail(
-                record = failed,
-                whatISaw = "Filler task detected before upload.",
-                taskEvidencePresent = false,
-                antiCheatChallengeMet = false,
-            )
+            return ProofSubmissionResult.VerifiedFail(failed, "Filler task detected before upload.", false, false)
         }
 
         // Honest manual pass path ONLY when the user explicitly disabled verification (after FrictionWarningDialog).
         if (!settings.proofVerificationEnabled) {
-            val payout = ProofPayoutCalculator.calculatePayout(
-                taskTitle = draft.taskTitle,
-                tier = draft.tier,
-                passed = true,
-                economyMode = settings.economyMode,
-                config = settings.proofPayoutConfig,
-            )
+            val payout = ProofPayoutCalculator.calculatePayout(draft.taskTitle, draft.tier, true, settings.economyMode, settings.proofPayoutConfig)
             val saved = draft.copy(
-                status = ProofStatus.SAVED_PASS,
-                category = "Unverified",
-                tags = listOf("manual"),
-                verdictNote = "Verification disabled in Settings.",
-                awardedMinutes = payout,
-                errorMessage = null,
-                gradedAtEpochMs = now,
+                status = ProofStatus.SAVED_PASS, category = "Unverified", tags = listOf("manual"),
+                verdictNote = "Verification disabled in Settings.", awardedMinutes = payout, errorMessage = null, gradedAtEpochMs = now,
             )
             persistPassAtomically(saved, now)
             return ProofSubmissionResult.VerifiedPass(saved)
@@ -174,9 +178,12 @@ class ProofRepositoryImpl(
 
         val apiKey = secretVault.readApiKey()
             ?: return savePending(draft, GeminiError.MissingKey.userMessage)
-
-        val base64 = photoStore.readBase64Jpeg(draft.photoPath)
+        val tierRes = com.habitat.companion.v4.core.domain.proof.GeminiMediaResolution.forOcr(settings.geminiOcrHighDetail)
+        val base64 = photoStore.readCompressedBase64Jpeg(draft.photoPath, settings.geminiOcrHighDetail)
             ?: return ProofSubmissionResult.Error("Saved proof photo is missing or unreadable.")
+        val quota = com.habitat.companion.v4.core.domain.ai.GeminiQuotaState(
+            settings.geminiUsedToday, settings.geminiRpdBudget, settings.geminiQuotaResetDatePt, settings.geminiQuotaExhausted429,
+        )
 
         return when (
             val result = geminiClient.verifyProof(
@@ -187,10 +194,17 @@ class ProofRepositoryImpl(
                 strictness = settings.proofStrictness,
                 jpegBase64 = base64,
                 antiCheatChallenge = antiCheatChallenge,
+                mediaResolution = tierRes.apiValue,
             )
         ) {
-            is GeminiParseResult.Failure -> savePending(draft, result.error.userMessage)
+            is GeminiParseResult.Failure -> {
+                if (result.error is GeminiError.RateLimited) {
+                    settingsRepository.setGeminiQuotaState(com.habitat.companion.v4.core.domain.ai.GeminiQuotaTracker.recordRateLimited429(quota, now))
+                }
+                savePending(draft, result.error.userMessage)
+            }
             is GeminiParseResult.Success -> {
+                settingsRepository.setGeminiQuotaState(com.habitat.companion.v4.core.domain.ai.GeminiQuotaTracker.recordSuccess(quota, now))
                 val verdict = result.verdict
                 val passed = verdict.verdict == VerdictDecision.PASS &&
                     verdict.taskEvidencePresent &&

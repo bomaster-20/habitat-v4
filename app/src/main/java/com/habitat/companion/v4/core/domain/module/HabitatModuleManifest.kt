@@ -36,7 +36,7 @@ object HabitatModuleManifest {
     val entries: List<HabitatModuleManifestEntry> = listOf(
         HabitatModuleManifestEntry(
             id = "curbox",
-            title = "Curbox Option C",
+            title = "Curbox",
             subtitle = "App blocker gatekeeper & hard focus locks",
             availability = ModuleAvailability.LIVE,
             officialUrl = "https://github.com/nethical6/digipaws",
@@ -62,21 +62,6 @@ object HabitatModuleManifest {
             ),
             targetSliceLabel = "Live",
             honestyNote = "Key stays on-device in AndroidKeyStore AES-256-GCM and is never backed up.",
-        ),
-        HabitatModuleManifestEntry(
-            id = "tasks_org",
-            title = "Tasks.org",
-            subtitle = "Dual-provider tasks & Google Tasks bridge",
-            availability = ModuleAvailability.LIVE,
-            officialUrl = "https://tasks.org/docs/",
-            setupChecklist = listOf(
-                "Install Tasks.org on this device",
-                "Grant READ_TASKS & WRITE_TASKS permission",
-                "Choose active provider(s) & conflict policy",
-                "Pull or import backup JSON with dedupe preview",
-            ),
-            targetSliceLabel = "Live",
-            honestyNote = "Google Tasks syncs via Tasks.org account linking — zero separate OAuth SDKs.",
         ),
         HabitatModuleManifestEntry(
             id = "calendar",
