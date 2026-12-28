@@ -245,7 +245,7 @@ internal object AppSettingsPrefsCodec {
             proofStrictness = safeEnumValueOf(prefs[K_PROOF_STRICT], ProofStrictness.STRICT),
             proofVerificationEnabled = prefs[K_PROOF_VERIFY] ?: true,
             selectedCurboxPackage = prefs[K_CURBOX_PKG]?.takeIf { it.isNotBlank() },
-            curboxUnlockConditionId = prefs[K_CURBOX_COND]?.ifBlank { AppSettings.DEFAULT_UNLOCK_CONDITION_ID } ?: AppSettings.DEFAULT_UNLOCK_CONDITION_ID,
+            curboxUnlockConditionId = prefs[K_CURBOX_COND]?.takeIf { it.isNotBlank() && it != "habitat_timebank_v1" } ?: AppSettings.DEFAULT_UNLOCK_CONDITION_ID,
             earlyRelockSnapFocusEnabled = prefs[K_EARLY_RELOCK_SNAP] ?: false,
             earlyRelockFocusGroupId = prefs[K_EARLY_GROUP]?.takeIf { it.isNotBlank() },
             companionHostEnabled = prefs[K_COMPANION_HOST] ?: false,

@@ -95,7 +95,13 @@
         <!-- Lane 1 Curbox unlock requirement check activity: exported, enabled, default launch mode, NO permission -->
         <activity
             android:name=".integration.curbox.CheckRequirementActivity"
-            android:exported="true" />
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="neth.iecal.curbox.api.CHECK_UNLOCK_CONDITION" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
 
         <!-- Optional Curbox v6+ companion host service -->
         <service

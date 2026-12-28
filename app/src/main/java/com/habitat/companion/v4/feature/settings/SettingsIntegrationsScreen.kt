@@ -8,8 +8,8 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +22,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -227,14 +226,16 @@ internal fun SettingsIntegrationsScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PulseAnchorBox(pulsing: Boolean, requester: BringIntoViewRequester, tag: String, content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(requester).testTag(tag),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.background.copy(alpha = 0f),
-        border = if (pulsing) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-    ) {
-        Box(modifier = Modifier.padding(if (pulsing) 4.dp else 0.dp)) { content() }
-    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(requester)
+            .let { base ->
+                if (pulsing) base.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large).padding(4.dp)
+                else base
+            }
+            .testTag(tag),
+    ) { content() }
 }
 
 private fun hasPerm(context: android.content.Context, perm: String): Boolean =

@@ -112,7 +112,7 @@ data class AppSettings(
     companion object {
         const val DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_GEMINI_RPD_BUDGET = 20
-        const val DEFAULT_UNLOCK_CONDITION_ID = "habitat_timebank_v1"
+        const val DEFAULT_UNLOCK_CONDITION_ID = "bum_time_unlock_v4"
         const val DEFAULT_ROLLOVER_HOUR = 4
         const val DEFAULT_USAGE_TOLERANCE_MINUTES = 2
         const val DEFAULT_SUBTASK_MICRO_PAYOUT_MINUTES = 1

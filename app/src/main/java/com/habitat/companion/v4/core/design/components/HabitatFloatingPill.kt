@@ -174,7 +174,7 @@ internal fun HabitatFloatingPillBar(
             Surface(
                 modifier = Modifier.weight(1f).height(58.dp).testTag("nav_floating_pill"),
                 shape = CircleShape,
-                color = cs.surfaceContainerHigh.copy(alpha = if (tokens.isAmoled) 0.96f else 0.94f),
+                color = cs.surfaceContainerHigh,
                 border = BorderStroke(tokens.hairlineWidth, borderColor),
                 tonalElevation = 6.dp,
                 shadowElevation = 10.dp,

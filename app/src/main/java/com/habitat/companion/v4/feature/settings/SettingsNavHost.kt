@@ -208,7 +208,7 @@ private fun SettingsDetailPane(
                 SettingsRoute.HELP -> SettingsHelpSection(onOpenSetupWizard)
                 SettingsRoute.STUDIO -> Unit
             }
-            Spacer(Modifier.height(104.dp))
+            Spacer(Modifier.height(128.dp))
         }
     }
 }

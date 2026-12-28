@@ -176,13 +176,16 @@ fun SettingsGeminiCard(
         Text("Model Preset", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val modelPresets = remember { GeminiModelPresets.presets }
         val activePreset = modelPresets.firstOrNull { it.id == settings.geminiModelId }
-        val modelIdx = modelPresets.indexOfFirst { it.id == settings.geminiModelId }.coerceAtLeast(-1)
-        HabitatLiquidButtonGroup(
-            options = modelPresets.map { it.label },
-            selectedIndex = modelIdx,
-            onSelect = { idx -> onSelectModelId(modelPresets[idx].id) },
-            modifier = Modifier.testTag("setting_gemini_model_group"),
-        )
+        Column(modifier = Modifier.fillMaxWidth().testTag("setting_gemini_model_group"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            modelPresets.chunked(2).forEach { rowPresets ->
+                val rowIdx = rowPresets.indexOfFirst { it.id == settings.geminiModelId }.coerceAtLeast(-1)
+                HabitatLiquidButtonGroup(
+                    options = rowPresets.map { it.label },
+                    selectedIndex = rowIdx,
+                    onSelect = { idx -> onSelectModelId(rowPresets[idx].id) },
+                )
+            }
+        }
         Text(
             text = activePreset?.let { p -> buildString { append(p.note); if (!p.promoNote.isNullOrBlank()) append(" · ${p.promoNote}") } }
                 ?: "Custom model: ${settings.geminiModelId}",

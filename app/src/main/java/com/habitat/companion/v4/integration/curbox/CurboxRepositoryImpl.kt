@@ -148,8 +148,8 @@ class CurboxRepositoryImpl(
     }
 
     override suspend fun registerUnlockCondition(conditionId: String, label: String): String {
-        val version = client.apiVersion() ?: return "DISCONNECTED"
-        if (!CurboxCommandGuard.supportsUnlockConditions(version)) return "REQUIRES_API_V3"
+        val version = client.apiVersion() ?: run { setMessage("Unlock key registration: DISCONNECTED"); return "DISCONNECTED" }
+        if (!CurboxCommandGuard.supportsUnlockConditions(version)) { setMessage("Unlock key registration: REQUIRES_API_V3 (api=v$version)"); return "REQUIRES_API_V3" }
         val args = Bundle().apply { putString("id", conditionId); putString("label", label); putString("activity", CheckRequirementActivity::class.java.name) }
         val res = client.execute(CurboxCommandGuard.CMD_REGISTER_UNLOCK_CONDITION, args) ?: "FAILED"
         setMessage("Unlock key registration: $res"); refreshAll(); return res

@@ -199,6 +199,22 @@ internal fun SettingsIntegrationsCurboxSection(
                         modifier = Modifier.testTag("settings_curbox_remove_id"),
                     ) { Text("Remove") }
                 }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "ID: ${settings.curboxUnlockConditionId} · API v${conn.apiVersion}",
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                snap.lastMessage?.takeIf { it.isNotBlank() }?.let { raw ->
+                    val isOk = raw.endsWith("OK", ignoreCase = true) || raw.contains("verified", ignoreCase = true)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = raw,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = if (isOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("settings_curbox_registration_status"),
+                    )
+                }
             } else {
                 Spacer(Modifier.height(8.dp))
                 Text("Backup Mode (Focus Group): keeps Change Delay on separate App Blocker rules.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)

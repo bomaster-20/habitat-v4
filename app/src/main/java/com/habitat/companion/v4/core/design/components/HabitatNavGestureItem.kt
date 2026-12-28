@@ -225,7 +225,7 @@ internal fun HabitatDetachedGearButton(
             }
             .testTag(item.testTag),
         shape = CircleShape,
-        color = if (morphToSearch || selected) cs.primaryContainer else cs.surfaceContainerHigh.copy(alpha = if (tokens.isAmoled) 0.96f else 0.94f),
+        color = if (morphToSearch || selected) cs.primaryContainer else cs.surfaceContainerHigh,
         border = BorderStroke(tokens.hairlineWidth, borderColor),
         tonalElevation = 6.dp,
         shadowElevation = 10.dp,

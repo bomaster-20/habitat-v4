@@ -43,7 +43,7 @@ object HabitatModuleManifest {
             setupChecklist = listOf(
                 "Install Curbox (release or debug build)",
                 "Grant Habitat BIND & unlock permission",
-                "Register unlock condition habitat_timebank_v1",
+                "Register unlock condition bum_time_unlock_v4",
                 "Enable Time Bank Gatekeeper lane",
             ),
             targetSliceLabel = "Live",
